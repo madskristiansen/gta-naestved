@@ -4,11 +4,11 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 s, o = sys.argv[1:3]; os.makedirs(o, exist_ok=True); n = 2048; ld = lambda f: np.asarray(Image.open(f"{s}/{f}").convert("RGB")).astype(float) / 255
 Y, X = np.mgrid[0:n, 0:n] / n; TEAL = np.array([.10, .62, .60]); lum = lambda a: a @ [.3, .59, .11]
-FAIR = np.array([.985, .895, .850])   # wanted skin tone, sRGB
+FAIR = np.array([.775, .580, .465])   # wanted skin tone, sRGB: that of the player (p02)
 def fair(a, where):
-    """Lighter, evener skin: the broad tone is moved towards FAIR, the fine detail (lips, brows, creases) stays."""
+    """Evener skin: the broad tone is moved towards FAIR, the fine detail (lips, brows, creases) stays."""
     r, g, bl = a[..., 0], a[..., 1], a[..., 2]; m = where & (r > g) & (g > bl * .98) & (lum(a) > .26) & (r - bl > .08) & (r - bl < .55); q = ndi.gaussian_filter(m.astype(float), 24); low = np.stack([ndi.gaussian_filter(np.where(m, a[..., i], 0), 24) for i in range(3)], -1) / np.maximum(1e-3, q)[..., None]
-    return a + (np.clip(a * (FAIR / np.maximum(.05, low)) ** .95, 0, 1) - a) * np.clip(ndi.gaussian_filter(ndi.binary_closing(m, iterations=6).astype(float), 12), 0, 1)[..., None]
+    return a + (np.clip(a * (FAIR / np.maximum(.05, low)) ** 1.0, 0, 1) - a) * np.clip(ndi.gaussian_filter(ndi.binary_closing(m, iterations=6).astype(float), 12), 0, 1)[..., None]
 hands = (Y < .275) & ((X < .19) | (X > .81)); BODY = fair(ld("body_color.tga"), hands); b = BODY.copy(); L = lum(b)
 def flat(m, base): q = np.where(m, L, 0); k = ndi.gaussian_filter(q, 40) / np.maximum(1e-3, ndi.gaussian_filter(m.astype(float), 40)); return np.clip(L / np.maximum(.05, k), .55, 1.35)[..., None] * np.array(base)
 def put(m, c): b[m] = c[m]
