@@ -105,6 +105,19 @@ OWN = {325152683: "Paddehatten"}; marks = []; roads = [[T.transform(p["lon"], p[
 for e in load_osm(r):
     if e["type"] == "way" and e["id"] in OWN: P_ = np.array([T.transform(p["lon"], p["lat"]) for p in e["geometry"]])[:-1]; c = (P_.min(0) + P_.max(0)) / 2; q = np.array([p for w in roads for p in w]); d = q[np.argmin(np.hypot(*(q - c).T))] - c; marks.append([OWN[e["id"]], round(c[0], 2), round(c[1], 2), round(float(gr.sample(hg, c[:1], c[1:])[0]), 2), round(float(np.degrees(np.arctan2(-d[1], d[0]))), 1)]); print("size", np.ptp(P_, 0).round(1))
 print("masts", masts, "marks", marks)
-out = dict(marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
+# roller coasters: ground plan from OSM; heights are not mapped, so a lift and falling hills are assumed
+from shapely.ops import linemerge
+rides = []
+for q in (lambda g: getattr(g, "geoms", [g]))(linemerge([LineString([T.transform(p["lon"], p["lat"]) for p in e["geometry"]]) for e in load_osm(r) if (e.get("tags") or {}).get("roller_coaster") == "track" and len(e.get("geometry") or []) > 1] or [LineString([(0, 0), (1, 1)])])):
+    if q.length < 90: continue
+    c = np.array(q.coords)[:, :2]; c = c if q.is_ring or np.hypot(*(c[0] - c[-1])) > 25 else np.vstack([c, c[:1]]); q = LineString(c); s = np.arange(0, q.length, 1.5); X = np.array([q.interpolate(v).coords[0] for v in s]); ker = np.ones(3) / 3; shut = np.hypot(*(c[0] - c[-1])) < 1
+    for _ in range(2): Z_ = np.pad(X, ((1, 1), (0, 0)), mode="wrap" if shut else "edge"); X = np.stack([np.convolve(Z_[:, i], ker, "valid") for i in (0, 1)], 1)
+    L_ = q.length; top = float(np.clip(L_ * .042, 5.5, 20)); u = s / L_; k = max(3, round(L_ / 55)); h = np.where(u < .06, 1.6, np.where(u < .22, 1.6 + (top - 1.6) * (u - .06) / .16, 1.6 + (top - 1.6) * np.clip(1.05 - .85 * (u - .22) / .78, 0, 1) * (.5 + .5 * np.cos(2 * np.pi * k * (u - .22) / .78)))); h = np.where(u > .95, np.minimum(h, 1.6), h); h = np.convolve(np.pad(h, 4, mode="wrap" if shut else "edge"), np.ones(9) / 9, "valid"); g_ = gr.sample(hg, X[:, 0], X[:, 1]); z = g_.min() + (g_ - g_.min()) + h
+    rides.append(dict(shut=int(shut), p=[[round(a, 2), round(b, 2), round(float(d), 2), round(float(f), 2)] for (a, b), d, f in zip(X, z, g_)]))
+print("rides", [(len(a["p"]), round(max(p[2] - p[3] for p in a["p"]), 1)) for a in rides])
+REACH = dict(city=3200, town=2600, village=1100, suburb=0, hamlet=450)   # how far a place's name is taken to reach, metres (a judgement, OSM has no figure)
+towns = [[e["tags"]["name"], *[round(v, 1) for v in T.transform(e["lon"], e["lat"])], REACH[e["tags"]["place"]]] for e in load_osm(r) if e["type"] == "node" and (e.get("tags") or {}).get("place") in REACH and REACH[e["tags"]["place"]] and e["tags"].get("name")]
+print("towns", len(towns), [t[0] for t in towns if t[3] > 1000])
+out = dict(rides=rides, towns=towns, marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
 (WORLD / "regions" / r.name / "sites.json.gz").write_bytes(gzip.compress(json.dumps(out, ensure_ascii=False).encode(), 6))
 print("runways", air, "\nhangars", len(hs), "planes", planes, "\npiers", len(pr), "boats", len(boats), Counter(b[3] for b in boats), "per harbour", {(mar_[1] if j >= 0 else "none"): c for j, c in cnt.items() for mar_ in [[m for m in mar if m[0] == "marina"][j]]}, "\nplaces", places, "\nlevels", sorted({b[4] for b in boats})[:3], sorted({b[4] for b in boats})[-3:])

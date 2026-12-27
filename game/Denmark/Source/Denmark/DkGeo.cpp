@@ -5,6 +5,21 @@
 #include "Serialization/JsonSerializer.h"
 #include "Dom/JsonObject.h"
 
+FString DkGeo::Region()
+{ // the area with the most tiles, if several have been built
+	static const FString R = []
+	{
+		FString best; double most = 0; TSharedPtr<FJsonObject> J; FString T; const TSharedPtr<FJsonObject>* G = nullptr; if (FFileHelper::LoadFileToString(T, *(DataDir() / TEXT("manifest.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J) && J && J->TryGetObjectField(TEXT("regions"), G))
+			for (const auto& r : (*G)->Values) { const FString n(*r.Key); const TArray<TSharedPtr<FJsonValue>>* B = nullptr; const TSharedPtr<FJsonObject>* O = nullptr; if (!r.Value->TryGetObject(O) || !(*O)->TryGetArrayField(TEXT("bounds"), B) || B->Num() < 4 || !FPaths::FileExists(DataDir() / TEXT("regions") / n / TEXT("nav.json.gz"))) continue; const double a = ((*B)[2]->AsNumber() - (*B)[0]->AsNumber()) * ((*B)[3]->AsNumber() - (*B)[1]->AsNumber()); if (a > most) { most = a; best = n; } }
+		return best.IsEmpty() ? FString(TEXT("naestved")) : best;
+	}(); return R;
+}
+FString DkGeo::RegionDir() { return DataDir() / TEXT("regions") / Region(); }
+FString DkGeo::Town(const FVector2D& P)
+{
+	struct FTown { FString N; FVector2D P; double R; }; static const TArray<FTown> L = [] { TArray<FTown> Q; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (LoadGzJson(RegionDir() / TEXT("sites.json.gz"), J) && J->TryGetArrayField(TEXT("towns"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); Q.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); } return Q; }();
+	FString b = TEXT("N\u00e6stved"); double m = 1e18; for (const FTown& t : L) { const double d = FVector2D::Distance(t.P, P) / t.R; if (d < m) { m = d; b = t.N; } } return b;
+}
 FString DkGeo::DataDir()
 {
 	static const FString D = []

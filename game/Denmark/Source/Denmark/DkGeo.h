@@ -8,7 +8,7 @@ namespace DkGeo
 	constexpr double Tile = 500.0;
 	inline FVector ToWorld(double E, double N, double Z) { return FVector((E - OriginE) * 100.0, -(N - OriginN) * 100.0, Z * 100.0); }
 	inline FVector2D ToEN(const FVector& W) { return FVector2D(W.X / 100.0 + OriginE, -W.Y / 100.0 + OriginN); }
-	FString DataDir();
+	FString DataDir(); /** The largest area whose data is there; its name is Region(). */ FString RegionDir(); FString Region(); /** Nearest town or village to a point. */ FString Town(const FVector2D& EN);
 	bool LoadGzJson(const FString& Path, TSharedPtr<class FJsonObject>& Out);
 	/** Sun elevation/azimuth in degrees (azimuth from grid north, clockwise). */
 	void Sun(double Lat, double Lon, const FDateTime& Utc, double& Elev, double& Azim);

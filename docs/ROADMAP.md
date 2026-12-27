@@ -46,3 +46,15 @@ Placeholders: Unreal mannequin and sports car. Missing: traffic, pedestrians, so
 - Lumen with hardware ray tracing is on; 3D grass within 34 m of the viewer, on ground triangles only.
 - Measured (test window, pictures 1280x800): 3.5 km the home street to Nygade, arrived, 1 reverse, 82.8 fps average, worst frame 172 ms, 21 frames over 50 ms, peak 4.8 GB, lowest free memory 2.1 GB. Full-screen speed not measured.
 - Correction: earlier "1600x900" figures were also taken at 1280x800.
+
+## Status 2026-12-27
+Run and checked (packaged game, offscreen, automatic test `-DkLife`, plus pictures):
+- Traffic: 16 vehicles around the player (hatchback, estate, van, bus, CLA in other colours), mean 35-42 km/h in town, right lane, no pile-ups seen in 20 s. Hit at 75-85 km/h: becomes a loose body and is pushed away.
+- People can be run over (tested at 53-54 km/h): the body goes limp, blood marks on the ground and the car. About 2 in 5 jump aside. Bodies stay up to 3 minutes.
+- People's soles are within 0.3 cm of the paving (16 measured).
+- Transmitter mast 220.1 m: climbed to 206 m, stood on the top platform. Lattice up close, a plain pole beyond 1.1 km.
+- Paddehatten water tower, daughter (follows on foot, rides in the front seat, two outfits on G), player somewhat heavier.
+- Release: source on GitHub, version 1 published by the workflow; the unpacked download starts.
+- Engine sound measured from a written file: strongest tone 128 Hz at 3750 rpm (125 expected), no clipping. Nobody has judged it by ear.
+
+Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks, photo mode, falling from the mast, overtaking or junction right of way (traffic does not give way at junctions, it only keeps its distance), climbing pose (the player hangs in a standing pose).

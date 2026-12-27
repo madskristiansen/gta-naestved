@@ -1,4 +1,4 @@
-DENMARK - Næstved
+DENMARK - Næstved og omegn
 Pak hele mappen ud, og start Denmark.exe. Kræver Windows 10/11 og et grafikkort med DirectX 12 og ray tracing. 16 GB hukommelse anbefales.
 Spillet er ikke signeret, så Windows kan advare første gang.
 

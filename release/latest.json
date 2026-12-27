@@ -1,0 +1,35 @@
+{
+ "build": 1,
+ "version": "0.1",
+ "notes": "Første udgave: Næstved i 1:1 med biler i trafikken, folk der snakker bondsk, 173 butikker man kan gå ind i, fly, både, rigtigt vejr, Næstvedsenderen (kan bestiges) og Paddehatten. Din datter følger med overalt. Radio på Q, løb på Shift.",
+ "parts": [
+  {
+   "name": "game.zip",
+   "tree": "3df6eac470ff021067a14d9a2af0927b318b47056a473f1d13e9d59e1d1a92e7",
+   "sha256": "bd5c577149eeff9cf6148f998758b631cfa5f771163140be5cadf615222b38c6",
+   "size": 149707183,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/game.zip"
+  },
+  {
+   "name": "engine.zip",
+   "tree": "48b3003e59c2cde46ab88dd38427170a7fab946eccfd5920dc9b6a6d331ab19c",
+   "sha256": "ea3af02a236e540192e52b05927d87d35478dfcf65a1a9d1281a926af14230b5",
+   "size": 22045877,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/engine.zip"
+  },
+  {
+   "name": "content.zip",
+   "tree": "d29c3dcd5d4bdb5966eb3fc1a115851eb14d7ad9d6bb20ba6ad0c625e839b45c",
+   "sha256": "69551cd20ffa12e9a5ac6046ac892e39132de066ec8b8902383fbff835f13a0f",
+   "size": 485717831,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/content.zip"
+  },
+  {
+   "name": "map.zip",
+   "tree": "e9818905b895002d59464fb05bd3f667261725b697bce46ca2c9bd8916067cd9",
+   "sha256": "0297f30243cc263b35868afd7934bd4090ce9422cc0108550dea8cfdb91abc4a",
+   "size": 74027820,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/map.zip"
+  }
+ ]
+}

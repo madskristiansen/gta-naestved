@@ -1,5 +1,5 @@
-# Denmark – Næstved
-A driveable, walkable, flyable 1:1 copy of Næstved, generated from open map data and rendered in Unreal Engine 5.9. In-game text is Danish.
+# Denmark – Næstved and surroundings
+A driveable, walkable, flyable 1:1 copy of 24 × 12 km around Næstved, from the fjord to the Sydmotorvejen motorway, generated from open map data and rendered in Unreal Engine 5.9. In-game text is Danish.
 
 **Play:** get `Denmark-full.zip` from the [latest release](../../releases/latest), unpack it, start `Denmark.exe` (Windows 10/11, DirectX 12 ray tracing card, 16 GB memory recommended). The game tells you when there is a newer version and offers to install it.
 
