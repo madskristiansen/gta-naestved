@@ -8,7 +8,8 @@ try {
   $new = Get-Content (Join-Path $u 'version.json') -Raw -Encoding utf8 | ConvertFrom-Json; $stage = Join-Path $u 'new'; New-Item -ItemType Directory -Force $stage | Out-Null
   foreach ($p in $new.parts) {
     $z = Join-Path $u $p.name; if (-not (Test-Path $z)) { continue }
-    if ((Get-FileHash $z -Algorithm SHA256).Hash -ne $p.sha256) { throw "wrong checksum: $($p.name)" }
+    $f = [IO.File]::OpenRead($z); try { $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($f)).Replace('-', '') } finally { $f.Close() }   # not Get-FileHash: missing when started from PowerShell 7
+    if ($h -ne $p.sha256) { throw "wrong checksum: $($p.name)" }
     & "$env:SystemRoot\System32\tar.exe" -xf $z -C $stage; if ($LASTEXITCODE) { throw "cannot unpack $($p.name)" }; Say "unpacked $($p.name)"
   }
   robocopy $stage $root /E /MOVE /R:20 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw "copying failed ($LASTEXITCODE)" }

@@ -58,3 +58,10 @@ Run and checked (packaged game, offscreen, automatic test `-DkLife`, plus pictur
 - Engine sound measured from a written file: strongest tone 128 Hz at 3750 rpm (125 expected), no clipping. Nobody has judged it by ear.
 
 Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks, photo mode, falling from the mast, overtaking or junction right of way (traffic does not give way at junctions, it only keeps its distance), climbing pose (the player hangs in a standing pose).
+
+### Later on 2026-12-27
+- Map area `sydsj`: 24x12 km, 1152 tiles, 0 with problems, 40,583 buildings. The game picks the largest area that is present. Memory in the drives 2.6-4.3 GB.
+- Self-driven to BonBon-Land in two runs (stuck and reset twice in the first half, backed out twice in the second). Motorway: 2.6 km at the south end and 0.8 km at the north end, no reversing; the middle has not been driven. The test driver never exceeds 80 km/h, so motorway speed is untested.
+- Routes may start on roads that enter from the map's edge and end on roads that leave it.
+- Updater: complete run checked (found, downloaded, checksum, installed, tidied). Version 1's updater cannot install; it needs one manual download.
+- Roller coasters follow mapped ground plans; heights are guessed; not rideable.
