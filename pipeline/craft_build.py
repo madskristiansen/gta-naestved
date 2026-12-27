@@ -157,10 +157,18 @@ def loft(m, slot, S, n=96, wave=0., k=26, both=False):
     """S: (height, back x, front x, half width)"""
     A = np.linspace(0, 2 * np.pi, n + 1); H = np.linspace(0, len(S) - 1, 46); I = lambda j: np.interp(H, np.arange(len(S)), [s[j] for s in S]); G = np.array([np.stack([(a + b) / 2 + (b - a) / 2 * np.cos(A) * (1 + wave * np.sin(k * A + .9 * np.sin(y * 9))), np.full(n + 1, y), w * np.sin(A) * (1 + wave * np.sin(k * A + .9 * np.sin(y * 9)))], 1) for y, a, b, w in zip(I(0), I(1), I(2), I(3))])
     m.quads(slot, G); m.quads(slot, G, flip=True); return G
-HR = M("GirlHair"); G = loft(HR, "Hair", [(1.436, -.085, -.005, .045), (1.425, -.125, .012, .070), (1.395, -.155, .010, .084), (1.35, -.185, .000, .092), (1.29, -.208, -.012, .096), (1.22, -.214, -.030, .100), (1.14, -.205, -.095, .112), (1.05, -.192, -.118, .118), (.97, -.180, -.122, .112), (.91, -.168, -.128, .094), (.885, -.158, -.136, .070)], wave=.035)
-for s in (1, -1):
-    c = [np.array(p, float) * [1, 1, s] for p in ((.018, 1.385, .078), (.022, 1.33, .090), (.012, 1.26, .094), (.03, 1.18, .098), (.072, 1.10, .098), (.082, 1.02, .094), (.080, .96, .090))]; r = [.010, .015, .017, .018, .017, .013, .004]
-    for a, b, p, q in zip(c, c[1:], r, r[1:]): HR.tube("Hair", a, b, p, q, n=14, flat=.75)
+def lock(m, slot, C, R, k=11, amp=.13, n=44, fl=.8):
+    """A hanging bunch of hair along the points C with radii R, combed into strands."""
+    t = np.linspace(0, len(C) - 1, 34); C = np.stack([np.interp(t, np.arange(len(C)), np.array(C)[:, i]) for i in range(3)], 1)
+    for _ in range(3): C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4
+    R = np.interp(t, np.arange(len(R)), R); A = np.linspace(0, 2 * np.pi, n + 1); w = np.gradient(C, axis=0); w /= np.linalg.norm(w, axis=1)[:, None]; u = np.cross(w, [1., 0, 0]); u /= np.linalg.norm(u, axis=1)[:, None]; v = np.cross(w, u); q = 1 + amp * np.sin(k * A[None] + 1.1 * np.sin(np.linspace(0, 5, 34))[:, None]) + amp * .5 * np.sin(5 * A[None] + np.linspace(0, 3, 34)[:, None])
+    G = C[:, None] + (np.cos(A)[None] * q * R[:, None])[..., None] * u[:, None] + (np.sin(A)[None] * q * R[:, None] * fl)[..., None] * v[:, None]; m.quads(slot, G); m.quads(slot, G, flip=True)
+HR = M("GirlHair")
+for s in (1, -1): c = lambda *p: (p[0], p[1], p[2] * s); lock(HR, "HairBrown", [c(-.055, 1.388, .070), c(-.075, 1.398, .098), c(-.088, 1.375, .118), c(-.092, 1.31, .124), c(-.090, 1.23, .121), c(-.084, 1.15, .116), c(-.078, 1.09, .110)], [.016, .017, .027, .031, .028, .021, .004])
+ph = np.radians(np.linspace(-66, 66, 91)); F_ = []   # fringe
+for t, (rx, y, rz) in enumerate([(.012, 1.4405, .012), (.045, 1.437, .040), (.070, 1.422, .062), (.086, 1.396, .076), (.0925, 1.366, .0825), (.0945, 1.342, .0855)]): st = 1 + (.006 + .003 * t) * np.sin(ph * 34); F_.append(np.stack([-.030 + rx * np.cos(ph) * st, y - (.007 * np.abs(np.sin(ph * 17)) if t == 5 else 0) + 0 * ph, rz * np.sin(ph) * st], 1))
+HR.quads("HairBrown", np.array(F_)); HR.quads("HairBrown", np.array(F_), flip=True)
+for s in (1, -1): c = lambda *p: (p[0], p[1], p[2] * s); lock(HR, "HairBrown", [c(.010, 1.375, .080), c(.020, 1.33, .0885), c(.022, 1.285, .088), c(.020, 1.25, .084)], [.009, .010, .007, .002], k=5)
 HB = M("GirlBand"); A = np.linspace(-1.75, 1.75, 40); arc = np.array([[.012 - .012 * math.cos(a), 1.335 + .112 * math.cos(a), .0945 * math.sin(a)] for a in A])
 for a, b in zip(arc, arc[1:]): HB.tube("White", a, b, .0065, n=10)
 for s in (1, -1):
@@ -170,6 +178,12 @@ def blob(m, slot, c, r):
     u = np.linspace(0, np.pi, 13); v = np.linspace(0, 2 * np.pi, 21); P_ = np.array([[c + np.array(r) * [math.sin(a) * math.cos(b), math.cos(a), math.sin(a) * math.sin(b)] for b in v] for a in u]); m.quads(slot, P_); m.quads(slot, P_, flip=True)
 for s in (1, -1): blob(HB, "Red", bow + [0, .006 * s * -1 + .002, .024 * s], (.010, .019, .021))
 blob(HB, "Red", bow + [.004, 0, 0], (.011, .011, .010))
+BW = M("GirlBows")   # one lilac bow on each ponytail
+for s in (1, -1):
+    p_ = np.array([-.066, 1.402, .090 * s])
+    for q_ in (1, -1): blob(BW, "Lilac", p_ + [.020 * q_, .012, .006 * s], (.020, .015, .009)); blob(BW, "Lilac", p_ + [.012 * q_, -.012, .012 * s], (.007, .017, .005))
+    blob(BW, "Lilac", p_ + [0, .008, .010 * s], (.008, .009, .008))
+KN = M("GirlKnit"); A = np.linspace(0, 2 * np.pi, 385); rb = 1 + .022 * np.sign(np.sin(A * 48)) * np.abs(np.sin(A * 48)) ** .5; Gk = np.array([np.stack([-.016 + rx * np.cos(A) * rb, np.full(len(A), y), rz * np.sin(A) * rb], 1) for y, rx, rz in ((.80, .098, .136), (.76, .112, .146), (.70, .118, .149), (.64, .122, .152), (.628, .121, .151))]); KN.quads("Knit", Gk); KN.quads("Knit", Gk, flip=True)
 SK = M("GirlSkirt"); A = np.linspace(0, 2 * np.pi, 241); Hs = [(.885, 0, "Dark"), (.865, .0, "Teal"), (.80, .3, "Cloth"), (.70, .7, "Cloth"), (.60, 1., "Cloth"), (.585, 1.03, "Teal"), (.565, 1.06, "Teal")]
 def sk(y, f): w = .128 + .10 * f; q = 1 + .055 * f * np.abs(((A * 18 / (2 * np.pi)) % 1) * 2 - 1); return np.stack([-.010 + (.100 + .105 * f) * np.cos(A) * q, np.full(len(A), y), w * np.sin(A) * q], 1)
 for (y0, f0, _), (y1, f1, t) in zip(Hs, Hs[1:]): G = np.array([sk(y0, f0), sk(y1, f1)]); SK.quads(t, G); SK.quads(t, G, flip=True)
@@ -208,8 +222,8 @@ J["buffers"] = [{"byteLength": len(bb)}]; j = json.dumps(J).encode(); j += b" " 
 with open(out + "/craft.glb", "wb") as f: f.write(b"glTF" + np.array([2, 28 + len(j) + len(bb), len(j)], "<u4").tobytes() + b"JSON" + j + np.array([len(bb)], "<u4").tobytes() + b"BIN\0" + bytes(bb))
 if len(sys.argv) > 2:   # preview with backfaces dropped, so wrong windings show as holes
     from PIL import Image
-    COL = dict(White=(235, 235, 235), Blue=(30, 70, 170), Navy=(20, 30, 70), Red=(190, 30, 30), Dark=(60, 60, 62), Black=(30, 30, 30), Rubber=(35, 35, 35), Metal=(170, 170, 175), PGlass=(110, 150, 170), BGlass=(120, 160, 180), BGlassDark=(30, 40, 50), Teak=(160, 110, 60), Cream=(225, 215, 190), Yellow=(230, 200, 30), Green=(30, 160, 60), Sheet=(120, 140, 125), RoofSheet=(110, 112, 115), Door=(90, 110, 95), Orange=(235, 110, 20), Blur=(200, 200, 200), Paint=(150, 40, 45), GlassDark=(25, 35, 42), Lamp=(240, 240, 235), TailLamp=(200, 20, 20), Concrete=(150, 146, 138), ConcreteLight=(172, 169, 162), Hair=(95, 58, 34), Pink=(235, 150, 170), Teal=(40, 175, 170), Cloth=(35, 35, 40), PlateWhite=(240, 240, 240), BusYellow=(240, 190, 20), BusBlue=(20, 60, 140)); rng = np.random.default_rng(1); C = Image.new("RGB", (1800, 1200)); k = 0
-    for nm in ("Paddehatten", "GirlBand", "GirlSkirt", "Van", "Bus", "Hatch"):
+    COL = dict(White=(235, 235, 235), Blue=(30, 70, 170), Navy=(20, 30, 70), Red=(190, 30, 30), Dark=(60, 60, 62), Black=(30, 30, 30), Rubber=(35, 35, 35), Metal=(170, 170, 175), PGlass=(110, 150, 170), BGlass=(120, 160, 180), BGlassDark=(30, 40, 50), Teak=(160, 110, 60), Cream=(225, 215, 190), Yellow=(230, 200, 30), Green=(30, 160, 60), Sheet=(120, 140, 125), RoofSheet=(110, 112, 115), Door=(90, 110, 95), Orange=(235, 110, 20), Blur=(200, 200, 200), Paint=(150, 40, 45), GlassDark=(25, 35, 42), Lamp=(240, 240, 235), TailLamp=(200, 20, 20), Concrete=(150, 146, 138), ConcreteLight=(172, 169, 162), Lilac=(195, 160, 205), Knit=(215, 205, 190), HairBrown=(95, 58, 34), Pink=(235, 150, 170), Teal=(40, 175, 170), Cloth=(35, 35, 40), PlateWhite=(240, 240, 240), BusYellow=(240, 190, 20), BusBlue=(20, 60, 140)); rng = np.random.default_rng(1); C = Image.new("RGB", (1800, 1200)); k = 0
+    for nm in ("GirlHair", "GirlBows", "GirlKnit", "GirlBand", "GirlSkirt", "Hatch"):
         m = MESH[nm]; V = []; c = []; d = np.array([.62, .38, .68]) if nm != "Prop" else np.array([.8, .1, .5]); d = d / np.linalg.norm(d); r = np.cross([0, 1, 0], d); r /= np.linalg.norm(r); u = np.cross(d, r); sc = np.array([10, 1, 10]) if nm == "Hangar" else 1
         for s in m.t:
             T = np.concatenate(m.t[s]) * sc; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = np.linalg.norm(n, axis=1); f = (n @ d > 0) & (a > 1e-9); T, n, a = T[f], n[f] / a[f][:, None], a[f] / 2; K = rng.poisson(a / a.sum() * 4e5 if a.sum() else a) + 3; i = np.repeat(np.arange(len(T)), K); w = rng.random((len(i), 2)); g = w.sum(1) > 1; w[g] = 1 - w[g]; V.append(T[i, 0] + w[:, :1] * (T[i, 1] - T[i, 0]) + w[:, 1:] * (T[i, 2] - T[i, 0])); c.append(np.array(COL[s]) * (.45 + .55 * np.clip(n[i] @ np.array([.35, .85, .4]), 0, 1))[:, None])

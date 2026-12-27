@@ -10,10 +10,15 @@ def wipe(d):
 man = json.loads((R / "data/world/manifest.json").read_text("utf-8"))
 for r in man["regions"].values(): r["spawn"] = dict(address="Axeltorv, 4700 Næstved", e=675406.4, n=6123925.6)   # never the player's own start place
 tmp = Path(tempfile.mkdtemp()); (tmp / "manifest.json").write_text(json.dumps(man, indent=1), "utf-8")
+exe = tmp / "Denmark.exe"; b = (W / "Denmark/Binaries/Win64/Denmark.exe").read_bytes(); me = Path.home().name   # the compiler leaves the builder's own folder names in the program: same length, other letters
+for k in ("utf-8", "utf-16-le"):
+    for sep in ("\\", "/"): b = b.replace(f"Users{sep}{me}{sep}".encode(k), f"Users{sep}{'x' * len(me)}{sep}".encode(k))
+exe.write_bytes(b)
 parts = {
     "game.zip": [("Denmark.exe", W / "Denmark.exe"), ("Update.ps1", R / "release/Update.ps1"), ("LAES MIG.txt", R / "release/LAES MIG.txt"), ("LICENSES.md", R / "docs/SOURCES.md"), ("NOTICES.txt", W / "NOTICES.txt")] + under(W / "Denmark/Binaries", "Denmark/Binaries", (".pdb",)),
     "engine.zip": under(W / "Engine", "Engine", (".pdb",)), "content.zip": under(W / "Denmark/Content", "Denmark/Content"),
     "map.zip": [("data/world/manifest.json", tmp / "manifest.json")] + [x for x in under(R / "data/world", "data/world", (".part",)) if not x[0].endswith("/manifest.json")]}
+parts["game.zip"] = [(a, exe if a == "Denmark/Binaries/Win64/Denmark.exe" else p) for a, p in parts["game.zip"]]
 own = R / "release/private.txt"   # one private phrase per line; this file is not in git
 private = [s.encode(k) for s in own.read_text("utf-8").split("\n") if s.strip() for k in ("utf-8", "utf-16-le")]
 for n, L in parts.items():
