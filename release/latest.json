@@ -1,14 +1,14 @@
 {
- "build": 1,
- "version": "0.1",
- "notes": "Første udgave: Næstved i 1:1 med biler i trafikken, folk der snakker bondsk, 173 butikker man kan gå ind i, fly, både, rigtigt vejr, Næstvedsenderen (kan bestiges) og Paddehatten. Din datter følger med overalt. Radio på Q, løb på Shift.",
+ "build": 2,
+ "version": "0.2",
+ "notes": "Større kort: 24 x 12 km med BonBon-Land og dens rutsjebaner, Rønnede og Sydmotorvejen. Skærmen viser nu den nærmeste by. GPS'en finder rigtigt vej på motorvejen, det er lettere at sætte sig ind i bilen, og opdateringer bliver nu installeret. Har du version 0.1, skal denne version hentes i hånden.",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "3df6eac470ff021067a14d9a2af0927b318b47056a473f1d13e9d59e1d1a92e7",
-   "sha256": "bd5c577149eeff9cf6148f998758b631cfa5f771163140be5cadf615222b38c6",
-   "size": 149707183,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/game.zip"
+   "tree": "540b89e1d74e2c0470376057b2ee3c3494b4b7f25f16b64146d122a7b74c8338",
+   "sha256": "7375ee03469e481aac3dd57601120a0798b9d0ed7bdeef62aa793713a6edda55",
+   "size": 149713886,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v2/game.zip"
   },
   {
    "name": "engine.zip",
@@ -19,17 +19,17 @@
   },
   {
    "name": "content.zip",
-   "tree": "d29c3dcd5d4bdb5966eb3fc1a115851eb14d7ad9d6bb20ba6ad0c625e839b45c",
-   "sha256": "69551cd20ffa12e9a5ac6046ac892e39132de066ec8b8902383fbff835f13a0f",
-   "size": 485717831,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/content.zip"
+   "tree": "bd78d5d11a17b4abc3b9e8369d344d13b905b3f9f0ac5f9466df264584abc7d3",
+   "sha256": "6c6300b7374e9da3a2ed1493809ebcedf5654d0eee01ec163b0f9a69d0b9e3eb",
+   "size": 485717855,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v2/content.zip"
   },
   {
    "name": "map.zip",
-   "tree": "e9818905b895002d59464fb05bd3f667261725b697bce46ca2c9bd8916067cd9",
-   "sha256": "0297f30243cc263b35868afd7934bd4090ce9422cc0108550dea8cfdb91abc4a",
-   "size": 74027820,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v1/map.zip"
+   "tree": "0cf706aaa511e779aa435278875dbc9cde6609ac241775a5e0364a567270d3b4",
+   "sha256": "e8b2536774666f49a0aa80c6a93cd40520996ed16d572a3f2c712642c8b0f028",
+   "size": 160165206,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v2/map.zip"
   }
  ]
 }
