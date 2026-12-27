@@ -17,6 +17,9 @@ jobs:
             if ls "chunks/$n".* >/dev/null 2>&1; then cat "chunks/$n".* > "out/$n"; f="out/$n"; else curl -fsSL --retry 4 -o "full/$n" "$u"; f="full/$n"; fi
             echo "$s  $f" | sha256sum -c -
           done
+          jq -r '.patches[]? | [.file, .sha256] | @tsv' version.json | tr -d '\r' | while IFS=$'\t' read -r n s; do
+            if ls "chunks/$n".* >/dev/null 2>&1; then cat "chunks/$n".* > "out/$n"; echo "$s  out/$n" | sha256sum -c -; fi
+          done
           mkdir game; for z in out/*.zip full/*.zip; do [ -e "$z" ] && unzip -q -o "$z" -d game; done
           cp version.json game/; cp version.json out/; (cd game && zip -q -1 -r ../out/Denmark-full.zip .)
           gh release delete "v$B" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true

@@ -2,6 +2,7 @@
 Only parts that changed since the last release are uploaded. The game reads version.json from the latest release and offers the update."""
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
+import delta
 R = Path(__file__).resolve().parent.parent; W = R / "build/Windows"; REPO = "madskristiansen/gta-naestved"; SSH = f"git@github.com:{REPO}.git"; notes = sys.argv[1]; dry = "--dry" in sys.argv
 sys.stdout.reconfigure(encoding="utf-8"); U = R / "build/Upload"; last_f = R / "release/latest.json"; last = json.loads(last_f.read_text("utf-8")) if last_f.exists() else dict(build=0, parts=[])
 def under(d, to, skip=()): return [(f"{to}/{p.relative_to(d).as_posix()}", p) for p in sorted(d.rglob("*")) if p.is_file() and p.suffix not in skip]
@@ -24,12 +25,13 @@ private = [s.encode(k) for s in own.read_text("utf-8").split("\n") if s.strip() 
 for n, L in parts.items():
     for a, p in L:
         if p.suffix in (".exe", ".ps1", ".txt", ".md", ".json", ".ini") and any(x in p.read_bytes() for x in private): sys.exit(f"private text in {a}: not published")
+KEEP = R / "build/Releases"; KEEP.mkdir(parents=True, exist_ok=True); EXE = "Denmark/Binaries/Win64/Denmark.exe"; patches, trees = [], {}   # what earlier releases looked like, to make small updates from
 build = last["build"] + 1; old = {p["name"]: p for p in last["parts"]}; wipe(U); (U / "chunks").mkdir(parents=True); out = []
 for n, L in parts.items():
     h = hashlib.sha256()
     for a, p in L: h.update(a.encode()); h.update(hashlib.sha256(p.read_bytes()).digest())
-    tree = h.hexdigest()
-    if n in old and old[n]["tree"] == tree: out.append(old[n]); print(n, "unchanged"); continue
+    tree = trees[n] = h.hexdigest()
+    if n in old and old[n]["tree"] == tree: out.append(old[n]); patches += [q for q in last.get("patches", []) if q["name"] == n]; print(n, "unchanged"); continue
     z = tmp / n
     with zipfile.ZipFile(z, "w") as f:
         for a, p in L: f.write(p, a, zipfile.ZIP_STORED if p.suffix in (".ucas", ".dkt", ".gz") else zipfile.ZIP_DEFLATED, 6)
@@ -37,8 +39,22 @@ for n, L in parts.items():
     with z.open("rb") as f:
         i = 0
         while b := f.read(90 << 20): s.update(b); (U / "chunks" / f"{n}.{i:03}").write_bytes(b); i += 1
-    out.append(dict(name=n, tree=tree, sha256=s.hexdigest(), size=z.stat().st_size, url=f"https://github.com/{REPO}/releases/download/v{build}/{n}")); print(n, f"{z.stat().st_size / 1e6:.0f} MB in {i} pieces"); z.unlink()
-shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, parts=out), ensure_ascii=False, indent=1)
+    out.append(dict(name=n, tree=tree, sha256=s.hexdigest(), size=z.stat().st_size, url=f"https://github.com/{REPO}/releases/download/v{build}/{n}")); print(n, f"{z.stat().st_size / 1e6:.0f} MB in {i} pieces"); full = z.stat().st_size; z.unlink()
+    for ix in sorted(KEEP.glob(f"{n}-*.npz"), key=lambda q: -q.stat().st_mtime)[:3]:
+        was = ix.stem.split("-")[-1]; f = tmp / f"{n[:-4]}-from-{was[:10]}.dkp"; e = KEEP / f"{was}.exe"
+        if was == tree: continue
+        F = delta.make(ix, L, f, e if n == "game.zip" and e.exists() else None); size = f.stat().st_size
+        if size < full * .7:
+            b = f.read_bytes(); patches.append(dict(name=n, **{"from": was}, file=f.name, url=f"https://github.com/{REPO}/releases/download/v{build}/{f.name}", size=size, sha256=hashlib.sha256(b).hexdigest(), files=F))
+            for i in range(0, len(b), 90 << 20): (U / "chunks" / f"{f.name}.{i // (90 << 20):03}").write_bytes(b[i:i + (90 << 20)])
+        print("  update from", was[:10], f"{size / 1e6:.1f} MB")
+for n, L in parts.items():   # remember this one
+    ix = KEEP / f"{n}-{trees[n]}.npz"
+    if ix.exists(): os.utime(ix)
+    else: delta.index(L, ix)
+    if n == "game.zip": (KEEP / f"{trees[n]}.exe").write_bytes(exe.read_bytes())
+    for q in sorted(KEEP.glob(f"{n}-*.npz"), key=lambda q: -q.stat().st_mtime)[3:]: q.unlink(); (KEEP / f"{q.stem.split('-')[-1]}.exe").unlink(missing_ok=True)
+shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, parts=out, patches=patches), ensure_ascii=False, indent=1)
 (U / "version.json").write_text(txt, "utf-8", newline="\n"); (U / "notes.md").write_text(notes + "\n\nNy spiller: hent **Denmark-full.zip**, pak den ud i en mappe, og start Denmark.exe. De andre filer bruger spillet selv til opdateringer.\n", "utf-8")
 if not any((U / "chunks").iterdir()): sys.exit("nothing changed")
 if dry: print("dry run:", U); sys.exit()

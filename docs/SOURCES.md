@@ -7,7 +7,7 @@
 | ambientCG | PBR textures (assets_src/tex) | CC0 1.0 | none required |
 | Khronos glTF "Car Concept" | Player car (candidate) | CC BY 4.0 | see assets_src/car/LICENSE.md; excludes logos |
 | Microsoft Rocketbox | Player and passers-by (Male_Adult 02, 03, 05, 08, 12, 13, 14) and their movements | MIT | see assets_src/licenses |
-| Piper voice da_DK-talesyntese-medium | Speech of passers-by, generated locally by `pipeline/npc_voices.py` | Training data CC0 (Språkbanken, Nasjonalbiblioteket); model card in tools/voice | none required |
+| Piper voice da_DK-talesyntese-medium | Speech of passers-by and the daughter, generated locally by `pipeline/npc_voices.py` and `pipeline/girl_voices.py` (re-pitched with WORLD, BSD licence, tool only) | Training data CC0 (Språkbanken, Nasjonalbiblioteket); model card in tools/voice | none required |
 | Wikimedia Commons photos of Næstved (111) | Reference for colours and façade details only; no picture is in the game | CC BY / CC BY-SA, a few public domain or "Attribution" | author and licence of each in data/photos/commons.json |
 | "Mercedes Benz CLA" by RADMATTER12 (Sketchfab) | The player car: split into body, glass and wheel, repainted silver, Danish number plate added (`pipeline/cla_build.py`). Changed versions of the model must keep this licence and credit | CC BY-SA 4.0 | assets_src/licenses/CLA-LICENSE.txt |
 | OpenStreetMap (same extract, `pipeline/sites.py`) | Runway, hangars, piers, moorings, 173 shops (name, kind, building) | ODbL 1.0 | © OpenStreetMap contributors. Boat positions, shop doors and all shop interiors are inferred, not real |

@@ -12,6 +12,11 @@ try {
     if ($h -ne $p.sha256) { throw "wrong checksum: $($p.name)" }
     & "$env:SystemRoot\System32\tar.exe" -xf $z -C $stage; if ($LASTEXITCODE) { throw "cannot unpack $($p.name)" }; Say "unpacked $($p.name)"
   }
+  $done = Join-Path $u 'patched.txt'   # parts the game has already built from the old files and a small patch: check every file
+  if (Test-Path $done) { foreach ($l in Get-Content $done -Encoding utf8) { $n, $from = $l.Split('|'); $q = $new.patches | Where-Object { $_.name -eq $n -and $_.from -eq $from }
+    if (-not $q) { throw "unknown patch: $l" }
+    foreach ($x in $q.files) { $f = [IO.File]::OpenRead((Join-Path $stage $x.p)); try { $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($f)).Replace('-', '') } finally { $f.Close() }; if ($h -ne $x.sha256) { throw "wrong checksum: $($x.p)" } }
+    Say "patched $n, $(@($q.files).Count) files" } }
   robocopy $stage $root /E /MOVE /R:20 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw "copying failed ($LASTEXITCODE)" }
   Copy-Item (Join-Path $u 'version.json') (Join-Path $root 'version.json') -Force; Say "now version $($new.version)"
 } catch {

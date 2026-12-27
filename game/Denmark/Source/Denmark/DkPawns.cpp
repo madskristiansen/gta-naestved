@@ -27,6 +27,23 @@ static const FVector CLA_WHEEL[4] = { { 135, -75.5, 30.1 }, { 135, 75.5, 30.1 },
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicsEngine/SkeletalBodySetup.h"
 
+#define DK_C(n) TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_" n ".DK_" n)
+#define DK_L(n) TEXT("/Game/Vehicles/CLA/Import/cla/StaticMeshes/CLA_" n ".CLA_" n)
+#define DK_S(n) TEXT("/Game/Vehicles/SportsCar/SM_SportsCar" n ".SM_SportsCar" n)
+const FDkModel& FDkModel::Get(int32 K)
+{
+	static const FDkModel M[Num] = { //                                           half  half  height belt cab x, l   axles       track  r    mesh r w     kg    Nm  idle  max   up    down  final drag
+		{ TEXT("Lille bybil"),  DK_C("Hatch"),  nullptr,        DK_C("TWheel"),   202,  87,  150,  93, -45, 215,  124, -124,   75,  31,   31,   1,   1150, 160, 800,  6200, 5200, 2000, 4.1f, .32f, 0, 50,  1.15f, FVector(30, -34, 116), false },
+		{ TEXT("Stationcar"),   DK_C("Estate"), nullptr,        DK_C("TWheel"),   231,  90,  148,  93, -70, 270,  136, -136,   78,  32,   31,   1,   1450, 300, 800,  4800, 3900, 1450, 3.7f, .30f, 0, 52,  1,     FVector(35, -35, 116), false },
+		{ TEXT("Varevogn"),     DK_C("Van"),    nullptr,        DK_C("TWheel"),   268,  97,  224, 118, -50, 390,  172, -162,   85,  34,   31,   1,   2100, 340, 800,  4600, 3800, 1450, 4.2f, .36f, 1, 72,  .85f,  FVector(120, -40, 165), false },
+		{ TEXT("Bybus"),        DK_C("Bus"),    nullptr,        DK_C("TWheel"),   596, 127,  302, 105,   0, 1170, 320, -290,  115,  48,   31,   2.2f, 11500, 1250, 600, 2800, 2200, 1050, 5.6f, .60f, 1, 95,  .62f,  FVector(520, -70, 205), false },
+		{ TEXT("Mercedes CLA"), DK_L("Body"),   DK_L("Glass"),  DK_L("Wheel"),    232,  89,  142,  87, -55, 250,  135, -135, 75.5f, 30.1f, 30.1f, 1, 1530, 350, 800,  4800, 3900, 1450, 3.6f, .30f, 0, 52,  1,     FVector(98, -34, 116), true },
+		{ TEXT("Sportsvogn"),   DK_S(""),       DK_S("_Glass"), DK_S("_Wheel"),   236, 100,  121,  80, -35, 190,  135, -129,   90,  34,    0,   1,   1420, 700, 900,  7600, 6900, 3000, 4.0f, .30f, 2, 42,  1.35f, FVector(20, -38, 100), false },
+		{ TEXT("Pickup"),       DK_C("Pickup"), nullptr,        DK_C("TWheel"),   263,  95,  180, 110,  30, 230,  162, -160,   80,  39,   31,   1.25f, 2050, 450, 750, 4400, 3700, 1400, 4.1f, .40f, 2, 66, .9f,   FVector(65, -38, 145), false } };
+	return M[FMath::Clamp(K, 0, Num - 1)];
+}
+UMaterialInterface* ADkCar::Paint(UObject* O, const FLinearColor& C)
+{ UMaterialInterface* P = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Life/M_CarPaint.M_CarPaint")); if (!P) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(P, O); D->SetVectorParameterValue(TEXT("Color"), C); D->SetScalarParameterValue(TEXT("Metal"), FMath::Min3(C.R, C.G, C.B) > .6f ? 0.f : .55f); return D; }
 UDkWheelFront::UDkWheelFront() { WheelRadius = 30.1f; WheelWidth = 22.5f; AxleType = EAxleType::Front; bAffectedBySteering = true; MaxSteerAngle = 38; bAffectedByEngine = true; bAffectedByHandbrake = false; bABSEnabled = true; bTractionControlEnabled = true; FrictionForceMultiplier = 2.2f; CorneringStiffness = 1000; MaxBrakeTorque = 3200; SuspensionMaxRaise = 9; SuspensionMaxDrop = 11; SpringRate = 320; SuspensionDampingRatio = .6f; RollbarScaling = .25f; }
 UDkWheelRear::UDkWheelRear() { WheelRadius = 30.1f; WheelWidth = 22.5f; AxleType = EAxleType::Rear; bAffectedBySteering = false; MaxSteerAngle = 0; bAffectedByEngine = false; bAffectedByHandbrake = true; bABSEnabled = true; FrictionForceMultiplier = 2.3f; CorneringStiffness = 1000; MaxBrakeTorque = 1700; MaxHandBrakeTorque = 3500; SuspensionMaxRaise = 9; SuspensionMaxDrop = 11; SpringRate = 300; SuspensionDampingRatio = .6f; RollbarScaling = .2f; }
 
@@ -65,19 +82,41 @@ FString ADkCar::WheelInfo() const { FString S; for (const UChaosVehicleWheel* W 
 void ADkCar::PlaceWheels()
 { // the visible wheels follow the simulated ones: suspension travel, steering and roll
 	auto* M = Move(); for (int32 i = 0; i < 4; i++) { FVector P = Rest[i]; float Steer = 0, Roll = 0; if (M->Wheels.IsValidIndex(i) && M->Wheels[i]) { const UChaosVehicleWheel* W = M->Wheels[i]; const float Off = W->GetSuspensionOffset(); P.Z += Off; Steer = W->GetSteerAngle(); Roll = W->GetRotationAngle(); if (FMath::Abs(Off) > WheelOff + 3) { WheelOff = FMath::Abs(Off); UE_LOG(LogTemp, Display, TEXT("DK wheel %d travel %.1f cm at %.0f km/h"), i, Off, Kmh()); } }
-		Wheels[i]->SetRelativeLocationAndRotation(P, FQuat(FRotator(0, Steer, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, i % 2 ? 180 : 0, 0))); }
+		Wheels[i]->SetRelativeLocationAndRotation(P, FQuat(FRotator(0, Steer, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, (i % 2 != 0) == (Model >= 4 && Model < 6) ? 180 : 0, 0))); }
+}
+void ADkCar::Outline(int32 K)
+{ // two boxes: the body up to the windows, and the cabin
+	const FDkModel& m = FDkModel::Get(K); USkeletalMesh* S = GetDefault<ADkCar>()->GetMesh()->GetSkeletalMeshAsset(); UPhysicsAsset* A = S ? S->GetPhysicsAsset() : nullptr; if (!A) return;
+	for (USkeletalBodySetup* B : A->SkeletalBodySetups) if (B && !B->BoneName.ToString().Contains(TEXT("Wheel")))
+	{
+		B->AggGeom.EmptyElements(); const FVector o = BoneAt(S, B->BoneName); const float lo = m.R * .85f; auto Box = [&](const FVector& c, const FVector& s) { FKBoxElem E(s.X, s.Y, s.Z); E.Center = c - o; B->AggGeom.BoxElems.Add(E); };
+		Box(FVector(-1, 0, (lo + m.Belt) / 2), FVector(m.HalfL * 2 - 2, m.HalfW * 2 - 4, m.Belt - lo)); Box(FVector(m.CabX, 0, (m.Belt + m.High) / 2 - 5), FVector(m.CabL, m.HalfW * 2 - (m.High > 200 ? 14 : 48), m.High - m.Belt - 6)); B->InvalidatePhysicsData(); B->CreatePhysicsMeshes(); return;
+	}
+}
+void ADkCar::Dress(int32 K, const FLinearColor& C)
+{
+	Model = K; Colour = C; const FDkModel& m = Spec(); USkeletalMeshComponent* M = GetMesh(); auto* V = Move(); auto Load = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; };
+	Body->EmptyOverrideMaterials(); Body->SetStaticMesh(Load(m.Body)); Glass->EmptyOverrideMaterials(); Glass->SetStaticMesh(Load(m.Glass)); if (K != FDkModel::Own) { const int32 s = Body->GetMaterialIndex(TEXT("Paint")); if (s >= 0) Body->SetMaterial(s, Paint(this, C)); }
+	UStaticMesh* W = Load(m.Wheel); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, s = m.R / mr; const FName Bn[4] = { TEXT("Phys_Wheel_FL"), TEXT("Phys_Wheel_FR"), TEXT("Phys_Wheel_BL"), TEXT("Phys_Wheel_BR") };
+	V->UnregisterComponent(); Outline(K); M->RecreatePhysicsState();
+	for (int32 i = 0; i < 4; i++) { Rest[i] = FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R + (i < 2 ? 4.f : 6.3f)); V->WheelSetups[i].AdditionalOffset = Rest[i] - BoneAt(M->GetSkeletalMeshAsset(), Bn[i]); Wheels[i]->SetStaticMesh(W); Wheels[i]->SetRelativeScale3D(FVector(s, m.WheelW, s)); }
+	const float k = m.Mass / float(V_MASS), kb = k * m.R / 30.1f * (K == 3 ? .42f : 1.f); UDkWheelFront* F = GetMutableDefault<UDkWheelFront>(); UDkWheelRear* R = GetMutableDefault<UDkWheelRear>(); F->WheelRadius = R->WheelRadius = m.R; const float ks = K == 3 ? 1.9f : 1.f; F->SpringRate = 320 * k * ks; R->SpringRate = 300 * k * ks; F->MaxBrakeTorque = 3200 * kb; R->MaxBrakeTorque = 1700 * kb; R->MaxHandBrakeTorque = 3500 * kb; F->CorneringStiffness = R->CorneringStiffness = 1000 * k; F->bAffectedByEngine = m.Drive != 1; R->bAffectedByEngine = m.Drive != 0; F->MaxSteerAngle = K == 3 ? 46 : 38;
+	V->Mass = m.Mass; V->ChassisHeight = m.High - 10; V->ChassisWidth = m.HalfW * 2; V->DragCoefficient = m.Drag; V->CenterOfMassOverride = FVector(m.Drive == 1 ? -m.HalfL * .02f : m.HalfL * .11f, 0, m.ComZ); V->EngineSetup.MaxTorque = m.Nm; V->EngineSetup.MaxRPM = m.MaxRpm; V->EngineSetup.EngineIdleRPM = m.Idle; V->TransmissionSetup.FinalRatio = m.Final; V->TransmissionSetup.ChangeUpRPM = m.Up; V->TransmissionSetup.ChangeDownRPM = m.Down; V->DifferentialSetup.DifferentialType = m.Drive == 0 ? EVehicleDifferential::FrontWheelDrive : m.Drive == 1 ? EVehicleDifferential::RearWheelDrive : EVehicleDifferential::AllWheelDrive;
+	V->RegisterComponent(); M->SetSimulatePhysics(true); M->WakeAllRigidBodies(); WheelOff = 0; const float big = m.HalfL - 232, tall = FMath::Max(0.f, m.High - 142); Arm->TargetArmLength = 560 + big * 1.35f + tall * 1.3f; Arm->SetRelativeLocation(FVector(0, 0, 90 + tall * .75f)); Cockpit->SetRelativeLocation(m.Eye); for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), K == 3 ? 78 : 62)); Engine->SetRelativeLocation(FVector(m.Front, 0, 60));
+	if (UTexture2D* T = OwnPlate()) if (const int32 i = Body->GetMaterialIndex(TEXT("Plate")); K == FDkModel::Own && i >= 0) if (UMaterialInstanceDynamic* D = Body->CreateDynamicMaterialInstance(i)) D->SetTextureParameterValue(TEXT("Plate"), T);
+	const FBox b = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit); UE_LOG(LogTemp, Display, TEXT("DK car model %d %s: mesh %s to %s, %d wheels, %.0f kg"), K, m.Name, *b.Min.ToCompactString(), *b.Max.ToCompactString(), V->Wheels.Num(), M->GetMass()); PlaceWheels();
 }
 void ADkCar::Crash()
 {
-	ADkWorld* W = ADkWorld::Get(this); USkeletalMeshComponent* M = GetMesh(); if (!W) return; FDkRam R; R.Vel = M->GetPhysicsLinearVelocity(); R.Dir = R.Vel.GetSafeNormal2D(); if (R.Dir.IsNearlyZero()) return; R.Pos = GetActorLocation() + GetActorForwardVector() * -2; R.Ground = GetActorLocation().Z; R.Half = 95; R.Top = 122; int32 n = 0; const double c = FMath::Abs(R.Dir | GetActorForwardVector()); const float hl = 237 * c + 92 * (1 - c);
+	ADkWorld* W = ADkWorld::Get(this); USkeletalMeshComponent* M = GetMesh(); if (!W) return; FDkRam R; R.Vel = M->GetPhysicsLinearVelocity(); R.Dir = R.Vel.GetSafeNormal2D(); if (R.Dir.IsNearlyZero()) return; R.Pos = GetActorLocation() + GetActorForwardVector() * -2; R.Ground = GetActorLocation().Z; R.Half = Spec().HalfW + 6; R.Top = Spec().High - 20; int32 n = 0; const double c = FMath::Abs(R.Dir | GetActorForwardVector()); const float hl = (Spec().HalfL + 5) * c + (Spec().HalfW + 3) * (1 - c);
 	const float Kg = W->Ram(R, hl, n); if (Kg > 0) { // the loosened wall has to be set in motion by the car: conservation of momentum, plus the energy it takes to crack it
-		const double v0 = R.Vel.Size(), m = V_MASS, v1 = v0 * m / (m + .55 * Kg), e = FMath::Max(0., v1 * v1 - 2 * 14. * Kg * 1e4 / m); const double v = FMath::Sqrt(e); M->SetPhysicsLinearVelocity(R.Vel * (v / v0)); Knocked += Kg; if (Kg > 40) if (ADkPeople* A = ADkPeople::Get(this)) A->Crash(GetActorLocation()); UE_LOG(LogTemp, Display, TEXT("DK crash: %.0f kg of wall, %d loose pieces, %.0f -> %.0f km/h"), Kg, n, v0 * .036, v * .036); }
+		const double v0 = R.Vel.Size(), m = Spec().Mass, v1 = v0 * m / (m + .55 * Kg), e = FMath::Max(0., v1 * v1 - 2 * 14. * Kg * 1e4 / m); const double v = FMath::Sqrt(e); M->SetPhysicsLinearVelocity(R.Vel * (v / v0)); Knocked += Kg; if (Kg > 40) if (ADkPeople* A = ADkPeople::Get(this)) A->Crash(GetActorLocation()); UE_LOG(LogTemp, Display, TEXT("DK crash: %.0f kg of wall, %d loose pieces, %.0f -> %.0f km/h"), Kg, n, v0 * .036, v * .036); }
 }
 void ADkCar::Tick(float Dt)
 {
 	Super::Tick(Dt); { // engine: runs while somebody sits in the car
 		const bool on = GetController() && Fuel > 0; RunT = on ? RunT + Dt : 0; if (on && !Engine->IsPlaying()) Engine->Start(); else if (!on && Engine->IsPlaying()) Engine->Stop();
-		if (on) { const FVector v = GetMesh()->GetPhysicsLinearVelocity(); const float side = FMath::Abs(float(v | GetActorRightVector())), k = v.Size() * .036f; float skid = FMath::Clamp((side - 170) / 500, 0.f, 1.f); if (Braking > .9f && k > 45) skid = FMath::Max(skid, .3f); const bool air = GetActorUpVector().Z < .5f; Engine->Feed(RunT < .7f ? 230 + 60 * FMath::Sin(RunT * 60) : FMath::Clamp(Rpm(), 800.f, 5000.f), RunT < .7f ? .7f : FMath::Max(.07f, FMath::Abs(Pedal)), k, air || k < 8 ? 0 : skid, Cockpit->IsActive()); }
+		if (on) { const FVector v = GetMesh()->GetPhysicsLinearVelocity(); const float side = FMath::Abs(float(v | GetActorRightVector())), k = v.Size() * .036f; float skid = FMath::Clamp((side - 170) / 500, 0.f, 1.f); if (Braking > .9f && k > 45) skid = FMath::Max(skid, .3f); const bool air = GetActorUpVector().Z < .5f; Engine->Feed(RunT < .7f ? 230 + 60 * FMath::Sin(RunT * 60) : FMath::Clamp(Rpm() * (Model == 5 ? .8f : Model == 0 ? .85f : 1.f) * Spec().Sound, 420.f, 6800.f), RunT < .7f ? .7f : FMath::Max(.07f, FMath::Abs(Pedal)), k, air || k < 8 ? 0 : skid, Cockpit->IsActive()); }
 	} PlaceWheels(); Crash();
 	const double v = FMath::Abs(Kmh()) / 3.6; OdoM += v * Dt; if (Controller) Fuel = FMath::Max(0.f, Fuel - Dt * float(.00022 + v * .00006)); LookIdle += Dt; if (LookIdle > 2.5f && v > 2) { LookYaw = FMath::FInterpTo(LookYaw, 0, Dt, 3); LookPitch = FMath::FInterpTo(LookPitch, 0, Dt, 3); }
 	Arm->SetRelativeRotation(FRotator(LookPitch, LookYaw, 0)); Cockpit->SetRelativeRotation(FRotator(LookPitch - 4, FMath::Clamp(LookYaw, -120.f, 120.f), 0));

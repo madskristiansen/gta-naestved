@@ -5,6 +5,7 @@ Spillet er ikke signeret, så Windows kan advare første gang.
 E  ind/ud af bil, butik, fly og båd      W A S D  gå og kør     Shift  skift gå/løb  Mus  se dig omkring
 M  kort     T  søg sted eller adresse    F  snak med folk       C  kamera        L  lys (bil)     Q  bilradio            G  skift datterens tøj
 V  vejr     K  rigtig dato og tid        P  foto                O  spil sammen   Esc  afslut
+N  skift bilmodel (når bilen holder stille)       R  sæt bilen på vejen igen, hvis den sidder fast      E  lån en bil, der holder stille        U  søg efter ny version
 Fly: W/S gas, pile op/ned næse, A/D krængning, pile venstre/højre ror, F flaps, mellemrum bremse, R tilbage til plads
 
 Sendemasten ved Bilka kan bestiges: gå hen til stigen, tryk E, og brug W/S. Mellemrum giver slip.

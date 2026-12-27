@@ -65,3 +65,10 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Routes may start on roads that enter from the map's edge and end on roads that leave it.
 - Updater: complete run checked (found, downloaded, checksum, installed, tidied). Version 1's updater cannot install; it needs one manual download.
 - Roller coasters follow mapped ground plans; heights are guessed; not rideable.
+
+### Cars, daughter and small updates (2026-12-27, evening)
+- Seven drivable models (N), traffic cars that stand still can be taken (E). Measured from standstill at full throttle for 7 s on the motorway: city car 63, estate 91, van 82, bus 53, CLA 94, sports car 96, pickup 93 km/h; all stayed upright and stopped. The bus sits at the end of its suspension travel (hard ride, not solved). Models 0-3 and 6 are simple shapes made by script. Other players in multiplayer still see a CLA.
+- R puts the car in its lane on the nearest free stretch of road: 6 of 6 staged cases (roof, side, off the road) rescued and drivable afterwards. The spot where a player really got stuck is unknown; the game now logs it.
+- Daughter's lines are spoken: the Danish Piper voice re-pitched with WORLD, about 250 Hz. Nobody has judged it by ear.
+- Updates: checked at start, every 20 minutes and on U; the version is shown in the corner. Patches (`release/delta.py`): program 368 MB -> 12 MB, content 470 MB -> 3-10 MB. A complete patch update was run: all files identical byte for byte, and a damaged old file led to the full download of that part.
+- Patches start working from version 0.3 onwards; 0.2 -> 0.3 is still a full download.

@@ -1,4 +1,9 @@
 #include "DkGirl.h"
+#include "DkPeople.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "DkAnim.h"
 #include "DkGame.h"
 #include "DkLife.h"
@@ -19,7 +24,7 @@ void ADkGirl::BeginPlay()
 {
 	Super::BeginPlay(); USkeletalMesh* S = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/People/SK_p90.SK_p90")); if (!S) { UE_LOG(LogTemp, Warning, TEXT("DK girl: no model")); Destroy(); return; } Mesh->SetSkeletalMesh(S); if (UDkAnim* A = UDkAnim::On(Mesh)) A->OwnBones(Mesh);
 	const FReferenceSkeleton& K = S->GetRefSkeleton(); const TCHAR* N[][2] = { { TEXT("GirlHair"), TEXT("Head") }, { TEXT("GirlBand"), TEXT("Head") }, { TEXT("GirlSkirt"), TEXT("Pelvis") }, { TEXT("GirlBows"), TEXT("Head") }, { TEXT("GirlKnit"), TEXT("Pelvis") } };
-	for (const auto& n : N) { int32 b = -1; for (int32 i = 0; i < K.GetNum() && b < 0; i++) if (K.GetBoneName(i).ToString().EndsWith(n[1])) b = i; UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_%s.DK_%s"), n[0], n[0])); if (b < 0 || !M) { UE_LOG(LogTemp, Warning, TEXT("DK girl: %s not fitted"), n[0]); continue; } FTransform X = FTransform::Identity; for (int32 i = b; i >= 0; i = K.GetParentIndex(i)) X = X * K.GetRefBonePose()[i]; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Mesh, K.GetBoneName(b)); C->SetRelativeTransform(FTransform(FRotator(0, 90, 0)).GetRelativeTransform(X)); C->RegisterComponent(); Things.Add(C); }
+	for (const auto& n : N) { int32 b = -1; for (int32 i = 0; i < K.GetNum() && b < 0; i++) if (K.GetBoneName(i).ToString().EndsWith(n[1])) b = i; UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_%s.DK_%s"), n[0], n[0])); if (b < 0 || !M) { UE_LOG(LogTemp, Warning, TEXT("DK girl: %s not fitted"), n[0]); continue; } FTransform X = FTransform::Identity; for (int32 i = b; i >= 0; i = K.GetParentIndex(i)) X = X * K.GetRefBonePose()[i]; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Mesh, K.GetBoneName(b)); C->SetRelativeTransform(FTransform(FRotator(0, 90, 0), FVector::ZeroVector, FCString::Strcmp(n[1], TEXT("Pelvis")) ? FVector(1) : FVector(1.07, 1.07, 1)).GetRelativeTransform(X)); C->RegisterComponent(); Things.Add(C); }
 	Mesh->SetRelativeScale3D(FVector(TALL)); Body = Mesh->GetMaterialIndex(TEXT("cf001_body")); if (Body < 0) Body = 0; Cloth = Mesh->CreateDynamicMaterialInstance(Body); Dress(false);
 	UE_LOG(LogTemp, Display, TEXT("DK girl: %.0f cm tall, %d things on"), S->GetBounds().BoxExtent.Z * 2 * TALL, Things.Num());
 }
@@ -28,14 +33,20 @@ void ADkGirl::Dress(bool b)
 	bFancy = b; if (Cloth) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, b ? TEXT("/Game/People/Tex/T_p90_body2_C.T_p90_body2_C") : TEXT("/Game/People/Tex/T_p90_body_C.T_p90_body_C"))) Cloth->SetTextureParameterValue(TEXT("Color"), T); if (Things.Num() == 5) { Things[1]->SetVisibility(b); Things[2]->SetVisibility(b && !bSeat); Things[3]->SetVisibility(!b); Things[4]->SetVisibility(!b && !bSeat); }
 }
 void ADkGirl::Come(const FVector& F, float Y) { Trail.Reset(); Feet = F; Yaw = Y; V = 0; FHitResult H; if (GetWorld()->LineTraceSingleByObjectType(H, F + FVector(0, 0, 90), F - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic))) Feet.Z = H.ImpactPoint.Z; SetActorLocationAndRotation(Feet, FRotator(0, Yaw, 0)); }
-void ADkGirl::Say(const TCHAR* S) { if (auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController())) { PC->Toast = FString(TEXT("Din datter: ")) + S; PC->ToastT = 4.5f; } }
+void ADkGirl::Say(const TCHAR* K)
+{ // text and voice from data/world/npc (pipeline/girl_voices.py)
+	auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); const TArray<FDkLine>* L = FDkTalk::Get().Say.Find(K); if (!PC || !L || !L->Num()) return; int32& o = Last.FindOrAdd(K, -1); o = o < 0 ? FMath::RandRange(0, L->Num() - 1) : (o + 1 + FMath::RandRange(0, FMath::Max(0, L->Num() - 2))) % L->Num(); const FDkLine& q = (*L)[o];
+	static const FString Nm = [] { FString S, N; FFileHelper::LoadFileToString(S, *FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")), FFileHelper::EHashOptions::None, FILEREAD_Silent); return FParse::Value(*S, TEXT("Daughter="), N) && !N.IsEmpty() ? N : FString(TEXT("Din datter")); }(); // her name stays on the player's own computer
+	PC->Toast = Nm + TEXT(": ") + q.Text; PC->ToastT = FMath::Max(3.5f, q.Len + 1.5f); if (!Voice) { Voice = NewObject<UAudioComponent>(this); Voice->bAutoActivate = false; Voice->bAllowSpatialization = false; Voice->SetupAttachment(GetRootComponent()); Voice->RegisterComponent(); }
+	Voice->Stop(); USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this); W->SetSampleRate(q.Rate); W->NumChannels = 1; W->Duration = INDEFINITELY_LOOPING_DURATION; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false; W->QueueAudio(q.Pcm.GetData(), q.Pcm.Num()); Voice->SetSound(W); Voice->SetVolumeMultiplier(1.3f); Voice->Play(); UE_LOG(LogTemp, Display, TEXT("DK girl says (%s, %.1f s, sound %s): %s"), K, q.Len, Voice->IsPlaying() ? TEXT("on") : TEXT("off"), *q.Text);
+}
 void ADkGirl::Tick(float Dt)
 {
-	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); A->Sit = Car ? 1.f : 0.f; SayT -= Dt;
+	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); A->Belly = .85f; A->Sit = Car ? 1.f : 0.f; SayT -= Dt;
 	if (Car)
 	{ // front passenger seat
-		if (!bSeat) { bSeat = true; AttachToComponent(Car->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); Dress(bFancy); SetActorRelativeLocation(FVector(86, 35, -10)); SetActorRelativeRotation(FRotator::ZeroRotator); SetActorHiddenInGame(false); SayT = FMath::Max(SayT, 6.f); } A->Play(TEXT("idle"), Dt); Fast = Car->Kmh() > 135 ? Fast + Dt : 0;
-		if (Fast > 2 && SayT < 20) { Say(TEXT("Faaar! Du k\u00f8rer alt for st\u00e6rkt!")); SayT = 60; } else if (SayT <= 0) { static const TCHAR* L[] = { TEXT("Er vi der snart?"), TEXT("M\u00e5 jeg v\u00e6lge musikken? Tryk p\u00e5 Q!"), TEXT("Se, der er Paddehatten!"), TEXT("Kan vi ikke k\u00f8re til BonBon-Land?"), TEXT("M\u00e5 jeg sidde foran igen i morgen?") }; Said = (Said + 1 + FMath::RandRange(0, 2)) % 5; Say(L[Said]); SayT = FMath::FRandRange(70.f, 130.f); } return;
+		if (!bSeat) { bSeat = true; AttachToComponent(Car->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); Dress(bFancy); SetActorRelativeLocation(FVector(86, 35, -10)); SetActorRelativeRotation(FRotator::ZeroRotator); SetActorHiddenInGame(false); SayT = FMath::Max(SayT, 6.f); } A->Play(TEXT("idle"), Dt); const float kmh = FMath::Abs(Car->Kmh()); const bool over = kmh > 135 || PC->Limit > 0 && kmh > PC->Limit + 25; Fast = over ? Fast + Dt : 0; if (Car->Spec().bSee == IsHidden()) SetActorHiddenInGame(!Car->Spec().bSee); Quiet -= Dt; const bool bang = Was - kmh > 14 && Was > 25; Was = kmh; if (bang && Quiet <= 0) { Say(TEXT("girl_crash")); Quiet = 9; return; }
+		if (Fast > 1.5f && Quiet <= 0) { Say(TEXT("girl_fast")); Quiet = 16; SayT = FMath::Max(SayT, 30.f); } else if (SayT <= 0 && Quiet <= 0) { Say(TEXT("girl_car")); SayT = FMath::FRandRange(70.f, 130.f); } return;
 	}
 	if (bSeat) { bSeat = false; Dress(bFancy); DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); if (D) { const FVector r = D->GetActorRightVector(); Come(D->GetActorLocation() - FVector(0, 0, 90) - D->GetActorForwardVector() * 110 + r * -60, D->GetActorRotation().Yaw); } }
 	if (!D) { SetActorHiddenInGame(true); return; } SetActorHiddenInGame(false); if (PC->Mast && PC->Mast->On()) { V = 0; Trail.Reset(); A->Gait(0, Dt); return; } // waits at the foot of the mast
@@ -43,5 +54,5 @@ void ADkGirl::Tick(float Dt)
 	if (!Trail.Num() || FVector::Dist2D(Trail.Last(), P) > 22) Trail.Add(P); if (Trail.Num() > 400) Trail.RemoveAt(0);
 	Left = 0; { FVector q = Feet; for (const FVector& t : Trail) { Left += FVector::Dist2D(q, t); q = t; } Left = FMath::Min(Left, float(FVector::Dist2D(Feet, P)) * 1.6f + 20); } const float want = Left < 135 ? 0 : FMath::Clamp((Left - 120) * 1.5f, 60.f, 600.f); V = FMath::FInterpConstantTo(V, want, Dt, want > V ? 500 : 900); float go = V * Dt; const FVector o = Feet; while (go > 0 && Trail.Num()) { const FVector d = Trail[0] - Feet; const float l = d.Size2D(); if (l <= go || l < 1) { Feet = Trail[0]; go -= l; Trail.RemoveAt(0); } else { Feet += d * (go / l); go = 0; } }
 	FHitResult H; if (GetWorld()->LineTraceSingleByObjectType(H, Feet + FVector(0, 0, 60), Feet - FVector(0, 0, 400), FCollisionObjectQueryParams(ECC_WorldStatic))) Feet.Z = H.ImpactPoint.Z; else Feet.Z = P.Z; const FVector at(Feet.X, Feet.Y, FMath::FInterpTo(GetActorLocation().Z, Feet.Z, Dt, 14)); const FVector mv = Feet - o, see = V > 25 ? mv : P - Feet; if (see.Size2D() > .2) Yaw += FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw, float(see.Rotation().Yaw)) * FMath::Min(1.f, 7 * Dt), -360 * Dt, 360 * Dt); SetActorLocationAndRotation(at, FRotator(0, Yaw, 0)); A->Gait(V / TALL, Dt);
-	if (SayT <= 0) { static const TCHAR* L[] = { TEXT("Far, m\u00e5 vi f\u00e5 en is?"), TEXT("Vent p\u00e5 mig!"), TEXT("Hvor skal vi hen?"), TEXT("Skal vi l\u00f8be om kap?"), TEXT("M\u00e5 vi g\u00e5 i Bilka?"), TEXT("Skal jeg skifte t\u00f8j? Tryk p\u00e5 G!") }; Said = (Said + 1 + FMath::RandRange(0, 3)) % 6; Say(L[Said]); SayT = FMath::FRandRange(70.f, 140.f); }
+	if (SayT <= 0) { Say(TEXT("girl_walk")); SayT = FMath::FRandRange(70.f, 140.f); }
 }
