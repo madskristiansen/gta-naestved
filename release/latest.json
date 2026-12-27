@@ -1,7 +1,7 @@
 {
- "build": 3,
- "version": "0.3",
- "notes": "Syv biler at køre i: skift med N, eller lån en bil der holder stille med E. R sætter bilen på vejen igen, når den sidder fast. Datteren taler nu, især når du kører for stærkt. Versionen står i hjørnet, U henter en ny, og fra nu af hentes kun det, der er ændret.",
+ "build": 4,
+ "version": "0.4",
+ "notes": "Datteren har nu samme hudfarve som spilleren.",
  "parts": [
   {
    "name": "game.zip",
@@ -19,10 +19,10 @@
   },
   {
    "name": "content.zip",
-   "tree": "915eaaed9e462ed0d02acbb90f7e9f381dd2c8d6d7a1290d70f95965b084c57d",
-   "sha256": "da2c4bc58f72e8c93e857ee21a1782acf025e3271f252a923b9aae2e890773d3",
-   "size": 492754509,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v3/content.zip"
+   "tree": "d740211be1e225ed9c34a6e609879f791c5eaaf285829b48ee617190b6d23870",
+   "sha256": "9c8cd6a3f478de224e1f78f361bf113801d907bdb4ba872c7522ed43ff66c2e5",
+   "size": 492549716,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v4/content.zip"
   },
   {
    "name": "map.zip",
@@ -32,5 +32,26 @@
    "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v3/map.zip"
   }
  ],
- "patches": []
+ "patches": [
+  {
+   "name": "content.zip",
+   "from": "915eaaed9e462ed0d02acbb90f7e9f381dd2c8d6d7a1290d70f95965b084c57d",
+   "file": "content-from-915eaaed9e.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v4/content-from-915eaaed9e.dkp",
+   "size": 2214936,
+   "sha256": "d1ad5baef21d409fece2531882f1f15c84c4354d13cc29bac4749801a4ab9b5a",
+   "files": [
+    {
+     "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
+     "size": 477239504,
+     "sha256": "a4a78d9db77af968f1f4352c3f4fbd1b714b91fe5a56e4d35c0f736da3d0f274"
+    },
+    {
+     "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
+     "size": 335349,
+     "sha256": "383df74987e80a9cad63ad44febc0e3dc49f89099397e7280b17f0173450f0c6"
+    }
+   ]
+  }
+ ]
 }
