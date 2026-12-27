@@ -1,0 +1,14 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DkGirl.generated.h"
+
+/** The player's daughter. Walks in his footsteps, rides along in the car, and cannot come to harm. */
+UCLASS() class ADkGirl : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADkGirl(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; bool bSeat = false; float Behind() const { return Left; }
+private:
+	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Mesh; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Things; TArray<FVector> Trail; float Left = 0, V = 0, Yaw = 0, SayT = 25, Fast = 0; int32 Said = -1; void Come(const FVector& Feet, float InYaw); void Say(const TCHAR* S); FVector Feet = FVector::ZeroVector;
+};

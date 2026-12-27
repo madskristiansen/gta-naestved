@@ -1,0 +1,14 @@
+DENMARK - Næstved
+Pak hele mappen ud, og start Denmark.exe. Kræver Windows 10/11 og et grafikkort med DirectX 12 og ray tracing. 16 GB hukommelse anbefales.
+Spillet er ikke signeret, så Windows kan advare første gang.
+
+E  ind/ud af bil, butik, fly og båd      W A S D  gå og kør     Shift  skift gå/løb  Mus  se dig omkring
+M  kort     T  søg sted eller adresse    F  snak med folk       C  kamera        L  lys (bil)     Q  bilradio
+V  vejr     K  rigtig dato og tid        P  foto                O  spil sammen   Esc  afslut
+Fly: W/S gas, pile op/ned næse, A/D krængning, pile venstre/højre ror, F flaps, mellemrum bremse, R tilbage til plads
+
+Sendemasten ved Bilka kan bestiges: gå hen til stigen, tryk E, og brug W/S. Mellemrum giver slip.
+Spillet viser blod ved påkørsler.
+
+Musik i radioen: Kevin MacLeod (incompetech.com), CC BY 4.0. Personer: Microsoft Rocketbox (MIT).
+Kort: (c) OpenStreetMap-bidragydere (ODbL). Terræn: Klimadatastyrelsen, Danmarks Højdemodel. Vejr: Open-Meteo.com. Alle kilder og licenser: LICENSES.md

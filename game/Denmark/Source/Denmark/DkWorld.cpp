@@ -1,0 +1,209 @@
+#include "DkWorld.h"
+#include "DkNet.h"
+#include "DkBreak.h"
+#include "Async/Async.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "ProceduralMeshComponent.h"
+#include "StaticMeshResources.h"
+#include "HAL/FileManager.h"
+#if WITH_EDITORONLY_DATA
+#define SLOTNAME(Q, m) Q.ImportedMaterialSlotName = DkMatName(m)
+#else
+#define SLOTNAME(Q, m)
+#endif
+
+ADkWorld* ADkWorld::Get(const UObject* C) { for (TActorIterator<ADkWorld> It(C->GetWorld()); It; ++It) return *It; return nullptr; }
+
+ADkWorld::ADkWorld()
+{
+	PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SunL = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun")); SunL->SetupAttachment(RootComponent); SunL->SetMobility(EComponentMobility::Movable); SunL->Intensity = 9; SunL->bAtmosphereSunLight = true; SunL->LightSourceAngle = .53f; SunL->DynamicShadowDistanceMovableLight = 30000; SunL->DynamicShadowCascades = 4; SunL->CascadeDistributionExponent = 3; SunL->bCastCloudShadows = false;
+	Atmo = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere")); Atmo->SetupAttachment(RootComponent);
+	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky")); Sky->SetupAttachment(RootComponent); Sky->SetMobility(EComponentMobility::Movable); Sky->bRealTimeCapture = true; Sky->bLowerHemisphereIsBlack = false; Sky->Intensity = 1.5f; Sky->LightColor = FColor(255, 246, 232);
+	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog")); Fog->SetupAttachment(RootComponent); Fog->FogDensity = .006f; Fog->FogMaxOpacity = .75f; Fog->StartDistance = 15000; Fog->FogHeightFalloff = .02f; Fog->FogInscatteringLuminance = FLinearColor(.50f, .64f, .82f); Fog->bEnableVolumetricFog = false;
+	Cloud = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Clouds")); Cloud->SetupAttachment(RootComponent);
+	Post = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Post")); Post->SetupAttachment(RootComponent); Post->bUnbound = true; FPostProcessSettings& P = Post->Settings; P.bOverride_AutoExposureMinBrightness = P.bOverride_AutoExposureMaxBrightness = true; P.AutoExposureMinBrightness = .3f; P.AutoExposureMaxBrightness = 4.f; P.bOverride_LocalExposureHighlightContrastScale = P.bOverride_LocalExposureShadowContrastScale = true; P.LocalExposureHighlightContrastScale = .65f; P.LocalExposureShadowContrastScale = .8f; P.bOverride_AutoExposureBias = true; P.AutoExposureBias = -.25f; P.bOverride_MotionBlurAmount = true; P.MotionBlurAmount = .25f;
+}
+
+void ADkWorld::BeginPlay()
+{
+	Super::BeginPlay(); GAreScreenMessagesEnabled = false; Alive = MakeShared<bool>(true); const double t = FPlatformTime::Seconds(); const bool ok = Nav.Load(TEXT("naestved")); UE_LOG(LogTemp, Display, TEXT("DK nav loaded=%d edges=%d places=%d in %.2fs"), ok, Nav.Edges.Num(), Nav.Places.Num(), FPlatformTime::Seconds() - t);
+	{ // a player's own start place, kept outside the game folder so that it is neither shared nor lost in an update
+		const FString Own = FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")); FString S; double e = 0, n = 0; if (FFileHelper::LoadFileToString(S, *Own, FFileHelper::EHashOptions::None, FILEREAD_Silent) && FParse::Value(*S, TEXT("StartE="), e) && FParse::Value(*S, TEXT("StartN="), n) && Nav.Nearest(FVector2D(e, n), FVector2D::ZeroVector, 300, true, true) >= 0) { SpawnEN = FVector2D(e, n); View = DkGeo::ToWorld(e, n, 30); }
+	}
+	{ // the start address belongs to a street that need not be the nearest one: use the nearest address point's street name
+		double b = 30; for (const FDkPlace& P : Nav.Places) if (P.Label.Contains(TEXT(", ")) && (P.EN - SpawnEN).Size() < b) { b = (P.EN - SpawnEN).Size(); FString L = P.Label, R; L.Split(TEXT(", "), &L, &R); int32 i; if (L.FindLastChar(TEXT(' '), i)) SpawnStreet = L.Left(i); }
+	}
+	for (const TCHAR* N : { TEXT("tree_broad0"), TEXT("tree_broad1"), TEXT("tree_broad2"), TEXT("tree_fruit"), TEXT("tree_conifer"), TEXT("lamp"), TEXT("give_way"), TEXT("stop"), TEXT("traffic_signals"), TEXT("bench"), TEXT("bus_stop"), TEXT("bollard"), TEXT("post_box"), TEXT("waste_basket"), TEXT("flagpole"), TEXT("pylon"), TEXT("mast") }) Prop(FName(N));
+	if (UMaterialInterface* C = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) { CloudM = UMaterialInstanceDynamic::Create(C, this); Cloud->SetMaterial(CloudM); } SetTime(Hour);
+}
+void ADkWorld::EndPlay(const EEndPlayReason::Type R) { if (Alive) *Alive = false; while (Running > 0) { FPlatformProcess::Sleep(.01f); FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); } Super::EndPlay(R); }
+
+void ADkWorld::SetTime(double H)
+{
+	Hour = FMath::Fmod(H + 24, 24.0); double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); // Danish summer time
+	const double E = FMath::DegreesToRadians(e), A = FMath::DegreesToRadians(a); const FVector S(FMath::Cos(E) * FMath::Sin(A), -FMath::Cos(E) * FMath::Cos(A), FMath::Sin(E)); SunL->SetWorldRotation((-S).Rotation()); SunL->SetIntensity(e > -1 ? 9 * SunK : 0);
+}
+void ADkWorld::SetSky(float C, float Sight, float Fall)
+{
+	const float k = 1 - .95f * FMath::SmoothStep(.45f, .98f, C); if (FMath::Abs(k - SunK) > .003f) { SunK = k; SetTime(Hour); } if (CloudM) { const float g = C < .5f ? -.70f + C * 1.1f : -.15f + (C - .5f) * 1.3f; CloudM->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), g); CloudM->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), .008f + .012f * FMath::SmoothStep(.6f, 1.f, C)); }
+	const float f = FMath::Clamp(1 - (Sight - 200) / 14800, 0.f, 1.f); Fog->SetFogDensity(FMath::Max(.006f, 26.f / FMath::Max(60.f, Sight))); Fog->SetFogMaxOpacity(FMath::Lerp(.75f, 1.f, f)); Fog->SetStartDistance(FMath::Lerp(15000.f, 0.f, FMath::Min(1.f, f * 1.3f))); const float gr = FMath::SmoothStep(.5f, 1.f, C); Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.50f, .64f, .82f), FLinearColor(.42f, .45f, .48f), gr));
+}
+
+int32 ADkWorld::LodAt(double D, int32 Cur) { const double h = 40; if (D < 380 + (Cur == 0 ? h : 0)) return 0; if (D < 1300 + (Cur == 1 ? h : 0)) return 1; if (D < 4500 + (Cur == 2 ? 200 : 0)) return 2; return -1; }
+
+void ADkWorld::Tick(float Dt)
+{
+	Super::Tick(Dt); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { FRotator r; PC->GetPlayerViewPoint(View, r); if (const APawn* P = PC->GetPawn()) Vel = P->GetVelocity(); }
+	Swap(); GrowLawn(); Scan -= Dt; if (Scan > 0) return; Scan = .1;
+	const FVector2D C = DkGeo::ToEN(View), A = DkGeo::ToEN(View + Vel * 3.0); const FIntPoint c(FMath::FloorToInt(C.X / 500), FMath::FloorToInt(C.Y / 500)); struct FJob { double Pri; FIntPoint K; int32 Lod; }; TArray<FJob> J;
+	auto Dist = [](const FVector2D& P, const FIntPoint& K) { const double dx = FMath::Max3(K.X * 500.0 - P.X, 0.0, P.X - (K.X + 1) * 500.0), dy = FMath::Max3(K.Y * 500.0 - P.Y, 0.0, P.Y - (K.Y + 1) * 500.0); return FMath::Sqrt(dx * dx + dy * dy); };
+	TArray<FVector2D> KP; for (const auto& Q : Keep) if (Q.IsValid()) KP.Add(DkGeo::ToEN(Q->GetActorLocation())); auto Held = [&](const FIntPoint& K) { for (const FVector2D& p : KP) if (Dist(p, K) < 120) return true; return false; };
+	TSet<FIntPoint> Ks; for (int32 y = -10; y <= 10; y++) for (int32 x = -10; x <= 10; x++) Ks.Add(c + FIntPoint(x, y)); for (const FVector2D& p : KP) for (int32 y = -1; y <= 1; y++) for (int32 x = -1; x <= 1; x++) Ks.Add(FIntPoint(FMath::FloorToInt(p.X / 500) + x, FMath::FloorToInt(p.Y / 500) + y));
+	for (const FIntPoint& K : Ks) { const double d = FMath::Min(Dist(C, K), Dist(A, K)); FDkLive* L = Tiles.Find(K); const int32 w = Held(K) ? 0 : LodAt(d, L ? L->Lod : -1); if (w < 0) { if (L) L->Want = L->Lod; continue; } if (!L) L = &Tiles.Add(K); L->Want = w; if (!L->bBusy && !L->bMissing && (L->Lod != w || L->bStale)) J.Add({ d + (L->Lod < 0 ? 0 : 150) + (w == 0 ? -400 : 0), K, w }); }
+	for (auto It = Tiles.CreateIterator(); It; ++It) if (!It->Value.bBusy && Dist(C, It->Key) > 4800 && !Held(It->Key)) { Drop(It->Value); It.RemoveCurrent(); }
+	J.Sort([](const FJob& a, const FJob& b) { return a.Pri < b.Pri; }); for (const FJob& j : J) { if (Running >= 3) break; Start(j.K, j.Lod); }
+}
+
+void ADkWorld::GrowLawn()
+{
+	constexpr double Cell = 6, Far = 34; constexpr int32 Side = 20; const FVector2D C = DkGeo::ToEN(View); const FIntPoint c(FMath::FloorToInt(C.X / Cell), FMath::FloorToInt(C.Y / Cell)); auto D = [&](const FIntPoint& K) { return (FVector2D((K.X + .5) * Cell, (K.Y + .5) * Cell) - C).Size(); };
+	for (auto It = Lawn.CreateIterator(); It; ++It) if (D(It->Key) > Far + 9) { if (It->Value) It->Value->DestroyComponent(); It.RemoveCurrent(); }
+	double Gz; if (!Ground(C, Gz) || View.Z / 100 - Gz > 40) return; TArray<TPair<double, FIntPoint>> J; const int32 R = FMath::CeilToInt(Far / Cell); for (int32 y = -R; y <= R; y++) for (int32 x = -R; x <= R; x++) { const FIntPoint K = c + FIntPoint(x, y); const double d = D(K); if (d < Far && !Lawn.Contains(K)) J.Add({ d, K }); }
+	J.Sort([](const auto& a, const auto& b) { return a.Key < b.Key; }); const double t0 = FPlatformTime::Seconds();
+	for (const auto& j : J)
+	{
+		if (FPlatformTime::Seconds() - t0 > .0015) break; const FIntPoint K = j.Value; if (!Ready(FVector2D((K.X + .5) * Cell, (K.Y + .5) * Cell))) continue; FRandomStream Rnd(HashCombine(GetTypeHash(K.X), GetTypeHash(K.Y))); TArray<FTransform> X; TArray<float> Data; FCollisionQueryParams Q(NAME_None, true); Q.bReturnFaceIndex = true; for (const auto& k : Keep) if (k.IsValid()) Q.AddIgnoredActor(k.Get());
+		for (int32 b = 0; b < Side; b++) for (int32 a = 0; a < Side; a++)
+		{
+			const FVector2D E((K.X + (a + Rnd.FRand()) / Side) * Cell, (K.Y + (b + Rnd.FRand()) / Side) * Cell); const float yaw = Rnd.FRand() * 360, s = Rnd.FRandRange(.8f, 1.25f), tone = Rnd.FRandRange(.85f, 1.2f); const FIntPoint T(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500)); const FDkLive* L = Tiles.Find(T); if (!L || !L->Data) continue;
+			const float x = E.X - T.X * 500.0, y = E.Y - T.Y * 500.0; FLinearColor Col; const float g = DkGrass(L->Data->Class(x, y) & 63, Col); if (g <= 0) continue; const double z = L->Data->Height(x, y); const FVector W = DkGeo::ToWorld(E.X, E.Y, z); FHitResult H;
+			if (!GetWorld()->LineTraceSingleByChannel(H, W + FVector(0, 0, 1500), W - FVector(0, 0, 60), ECC_Visibility, Q) || H.ImpactPoint.Z - W.Z > 1.2 || H.ImpactPoint.Z - W.Z < -32 || H.GetComponent() != L->Ground || H.FaceIndex < 0 || H.FaceIndex >= 2 * (L->Data->N - 1) * (L->Data->N - 1)) continue; // the ground triangles come first in the collision mesh, so a higher number is a // road, wall or roof on top of the ground here; beside roads the drawn ground lies a little lower
+			X.Add(FTransform(FRotator(0, yaw, 0), H.ImpactPoint, FVector(s, s, s * g))); Data.Append({ Col.R * tone, Col.G * tone, Col.B * tone });
+		}
+		UInstancedStaticMeshComponent* I = nullptr; if (X.Num())
+		{
+			I = NewObject<UInstancedStaticMeshComponent>(this); I->SetMobility(EComponentMobility::Movable); I->SetStaticMesh(Prop(TEXT("grass"))); I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetCastShadow(false); I->SetVisibleInRayTracing(false); I->bAffectDynamicIndirectLighting = false; I->SetNumCustomDataFloats(3); I->SetupAttachment(RootComponent); I->RegisterComponent();
+			I->AddInstances(X, false, true); for (int32 i = 0; i < X.Num(); i++) I->SetCustomData(i, MakeArrayView(&Data[i * 3], 3), i == X.Num() - 1);
+		}
+		Lawn.Add(K, I);
+	}
+}
+
+void ADkWorld::Start(const FIntPoint& K, int32 Lod)
+{
+	FDkLive& L = Tiles[K]; L.bBusy = true; L.bStale = false; Running++; const TSet<int32> Skip = Broken.FindRef(K); L.Pending = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); L.Pending->bAllowCPUAccess = false; L.Pending->NeverStream = true; UStaticMesh* M = L.Pending; UStaticMesh* M2 = nullptr; if (Lod == 0) { L.Pending2 = M2 = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); M2->NeverStream = true; } /* nearby buildings in a mesh of their own, quick to redo when one is broken into */ TSharedPtr<FDkTile> D = L.Data; TWeakObjectPtr<ADkWorld> W(this);
+	Async(EAsyncExecution::ThreadPool, [W, K, Lod, M, M2, D, Skip, Al = Alive]() mutable
+	{
+		TSharedPtr<FDkBuilt> B, B2; const double t = FPlatformTime::Seconds(); if (!D) { D = MakeShared<FDkTile>(); if (!D->Load(K.X, K.Y)) D.Reset(); }
+		if (D && *Al) { B = MakeShared<FDkBuilt>(); DkBuildTile(*D, Lod, *B, &Skip, M2 ? 1 : 0); DkFillMesh(M, { &B->M }, B->Slots); B->M.Empty(); if (M2) { B2 = MakeShared<FDkBuilt>(); DkBuildTile(*D, 0, *B2, &Skip, 2); if (B2->M.Num()) DkFillMesh(M2, { &B2->M }, B2->Slots); B2->M.Empty(); B->Walls.Append(B2->Walls); B->Tris += B2->Tris; } } const double ms = (FPlatformTime::Seconds() - t) * 1000;
+		AsyncTask(ENamedThreads::GameThread, [W, K, Lod, D, B, B2, ms]() { if (ADkWorld* S = W.Get()) { S->Running--; S->LastBuildMs = ms; S->Finish(K, Lod, D, B, B2); } });
+	});
+}
+
+UMaterialInterface* ADkWorld::Mat(EDkMat M)
+{
+	if (auto* F = Mats.Find((uint8)M)) return *F; UMaterialInterface* R = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Denmark/M_%s.M_%s"), DkMatName(M), DkMatName(M))); if (!R) UE_LOG(LogTemp, Warning, TEXT("DK missing material %s"), DkMatName(M)); Mats.Add((uint8)M, R); return R;
+}
+UStaticMesh* ADkWorld::Prop(FName N)
+{
+	if (auto* F = PropMesh.Find(N)) return *F; FDkMeshes A, B; DkBuildProp(N, A); const bool tree = N.ToString().StartsWith(TEXT("tree")); if (tree) DkBuildProp(FName(*(N.ToString() + TEXT("_far"))), B);
+	UStaticMesh* M = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); M->NeverStream = true; TArray<EDkMat> S; TArray<const FDkMeshes*> L = { &A }; if (tree) L.Add(&B); for (const FDkMeshes* Q : L) for (const auto& K : *Q) if (K.Value.I.Num()) S.AddUnique(K.Key); for (EDkMat m : S) { FStaticMaterial Q(Mat(m), DkMatName(m)); SLOTNAME(Q, m); Q.UVChannelData = FMeshUVChannelInfo(1.f); M->GetStaticMaterials().Add(Q); } TArray<EDkMat> S2; DkFillMesh(M, L, S2);
+	if (tree && M->GetRenderData()) { M->GetRenderData()->ScreenSize[0] = 1.f; M->GetRenderData()->ScreenSize[1] = .16f; } PropMesh.Add(N, M); return M;
+}
+void ADkWorld::Drop(FDkLive& L) { L.Shell = L.Ground = L.Walls = nullptr; for (auto& C : L.Comps) if (C) C->DestroyComponent(); L.Comps.Empty(); L.Mesh = nullptr; L.Lod = -1; L.Tris = 0; }
+
+static UProceduralMeshComponent* NewWalls(UObject* O, const FDkSection& S)
+{
+	if (!S.I.Num()) return nullptr; UProceduralMeshComponent* P = NewObject<UProceduralMeshComponent>(O); P->bUseAsyncCooking = true; P->bUseComplexAsSimpleCollision = true; P->SetVisibility(false); P->SetCollisionProfileName(TEXT("BlockAll")); return P;
+}
+static void FillWalls(UProceduralMeshComponent* P, const FDkSection& S) { TArray<FVector> V; V.Reserve(S.P.Num()); for (const FVector3f& p : S.P) V.Add(FVector(p)); P->CreateMeshSection(0, V, S.I, {}, {}, {}, {}, true); }
+
+UStaticMesh* ADkWorld::BoxMesh(const FVector& Cm, EDkMat M, FColor C)
+{
+	const FName N(*FString::Printf(TEXT("box_%d_%d_%d_%d_%s"), int32(Cm.X * 10 + .5), int32(Cm.Y * 10 + .5), int32(Cm.Z * 10 + .5), int32(M), *C.ToHex())); if (auto* F = PropMesh.Find(N)) return *F;
+	FDkMeshes A; A.FindOrAdd(M).Box(FVector3f::ZeroVector, FVector3f(Cm / 200), 0, C, true); UStaticMesh* S = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); S->NeverStream = true; FStaticMaterial Q(Mat(M), DkMatName(M)); SLOTNAME(Q, M); Q.UVChannelData = FMeshUVChannelInfo(1.f); S->GetStaticMaterials().Add(Q); TArray<EDkMat> Sl; DkFillMesh(S, { &A }, Sl);
+	S->CreateBodySetup(); UBodySetup* B = S->GetBodySetup(); B->RemoveSimpleCollision(); B->AggGeom.BoxElems.Add(FKBoxElem(Cm.X, Cm.Y, Cm.Z)); B->CollisionTraceFlag = CTF_UseSimpleAsComplex; const float d = M == EDkMat::Wood ? .6f : M == EDkMat::Glass ? 2.5f : Cm.Z > 9 && Cm.X > 40 ? .12f : 1.8f; /* wood, glass, cushions, brick: g/cm3 */ B->DefaultInstance.SetMassOverride(FMath::Max(.05f, float(Cm.X * Cm.Y * Cm.Z / 1000 * d)), true); PropMesh.Add(N, S); return S;
+}
+UStaticMeshComponent* ADkWorld::AddShell(FDkLive& L, UStaticMesh* M, const FDkBuilt& B, const FVector& Loc, bool bShow)
+{
+	for (int32 i = 0; i < B.Slots.Num(); i++) { const EDkMat m = B.Slots[i]; FStaticMaterial Q(Mat(m), DkMatName(m)); SLOTNAME(Q, m); Q.UVChannelData = FMeshUVChannelInfo(1.f); M->GetStaticMaterials()[i] = Q; }
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); for (int32 i = 0; i < B.Slots.Num(); i++) C->SetMaterial(i, Mat(B.Slots[i])); C->SetVisibility(bShow); C->SetupAttachment(RootComponent); C->SetWorldLocation(Loc); C->RegisterComponent(); L.Comps.Add(C); return C;
+}
+void ADkWorld::Open(const FIntPoint& K, int32 Index, const FVector& Near)
+{ // rebuild the tile without this building on a worker, and build the breakable one beside it
+	FDkLive* L = Tiles.Find(K); if (!L || L->Lod != 0 || L->bBusy || !L->Data || Swaps.ContainsByPredicate([&](const FSwap& s) { return s.K == K; })) return; /* one at a time per tile, so that a newer version is never replaced by an older one */ const uint64 Id = (uint64(uint32(K.X)) << 40) ^ (uint64(uint32(K.Y)) << 16) ^ uint64(Index); if (Opening.Contains(Id)) return; Opening.Add(Id); Broken.FindOrAdd(K).Add(Index); L->bBusy = true; Running++; const TSet<int32> Skip = Broken[K]; L->Pending = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); L->Pending->NeverStream = true; UStaticMesh* M = L->Pending; TSharedPtr<FDkTile> D = L->Data; TWeakObjectPtr<ADkWorld> W(this); const double t = FPlatformTime::Seconds();
+	Async(EAsyncExecution::ThreadPool, [W, K, Index, Near, M, D, Skip, t]()
+	{
+		TSharedPtr<FDkBuilt> B = MakeShared<FDkBuilt>(); DkBuildTile(*D, 0, *B, &Skip, 2); if (B->M.Num()) DkFillMesh(M, { &B->M }, B->Slots); TSharedPtr<FDkHouse> H = MakeShared<FDkHouse>(); const bool ok = DkBuildHouse(*D, Index, *H);
+		AsyncTask(ENamedThreads::GameThread, [W, K, Index, Near, M, B, H, ok, t]()
+		{
+			ADkWorld* S = W.Get(); if (!S) return; S->Running--; FDkLive* L = S->Tiles.Find(K); if (!L) return; L->bBusy = false; L->Pending = nullptr; if (!ok || L->Lod != 0) return; const FVector Loc = DkGeo::ToWorld(K.X * 500.0, K.Y * 500.0, 0);
+			UStaticMeshComponent* C = S->AddShell(*L, M, *B, Loc, false);
+			UProceduralMeshComponent* P = NewWalls(S, B->Walls); if (P) { P->SetupAttachment(S->RootComponent); P->SetWorldLocation(Loc); P->RegisterComponent(); L->Comps.Add(P); FillWalls(P, B->Walls); } S->Swaps.Add({ K, Index, Near, H, C, P, t });
+		});
+	});
+}
+void ADkWorld::Swap()
+{
+	for (int32 i = Swaps.Num() - 1; i >= 0; i--)
+	{
+		FSwap& s = Swaps[i]; FDkLive* L = Tiles.Find(s.K); if (!L || L->Lod != 0 || !s.Shell.IsValid()) { if (L) L->bStale = true; Broken.FindOrAdd(s.K).Remove(s.Index); Opening.Empty(); Swaps.RemoveAt(i); continue; } if (s.Walls.IsValid() && !(s.Walls->GetBodySetup() && s.Walls->GetBodySetup()->TriMeshGeometries.Num() && s.Walls->BodyInstance.IsValidBodyInstance())) continue;
+		for (TObjectPtr<USceneComponent>* O : { &L->Shell, &L->Walls }) if (*O) { L->Comps.Remove(*O); (*O)->DestroyComponent(); } s.Shell->SetVisibility(true); L->Shell = s.Shell.Get(); L->Walls = s.Walls.Get(); const FVector Loc = DkGeo::ToWorld(s.K.X * 500.0, s.K.Y * 500.0, 0);
+		const double t = FPlatformTime::Seconds(); ADkHouse* H = GetWorld()->SpawnActor<ADkHouse>(); H->Tile = s.K; H->Index = s.Index; H->Init(s.H, Loc, s.Near); Houses.Add(H); UE_LOG(LogTemp, Display, TEXT("DK house %d opened after %.0f ms (%.0f ms on the game thread), %d furniture, floor %.2f m, ground %.2f m"), s.Index, (FPlatformTime::Seconds() - s.T) * 1000, (FPlatformTime::Seconds() - t) * 1000, s.H->Items.Num(), s.H->Floor, ([&] { double z = 0; Ground(DkGeo::ToEN(s.Near), z); return z; })()); Opening.Empty(); Swaps.RemoveAt(i);
+		if (Houses.Num() > 12) { ADkHouse* O = Houses[0]; Houses.RemoveAt(0); Broken.FindOrAdd(O->Tile).Remove(O->Index); if (FDkLive* T = Tiles.Find(O->Tile)) T->bStale = true; O->Destroy(); }
+	}
+}
+float ADkWorld::Ram(const FDkRam& R0, float HalfLen, int32& Bodies)
+{
+	Bodies = 0; FDkRam R = R0; const double v = R.Vel.Size2D() / 100; if (v < 1) return 0; double gz; if (Ground(DkGeo::ToEN(R.Pos), gz) && R.Ground / 100 > gz + 12) return 0; /* flying over the roofs */ R.Ahead = HalfLen + float(R.Vel.Size2D()) * .05f + 25; const FVector2D a = DkGeo::ToEN(R.Pos), d(R.Dir.X, -R.Dir.Y), b = a + d * (HalfLen / 100 + 6 + v * 1.8);
+	if (v > 4) for (const FVector2D& q : { a, b })
+	{ // a house in the way within the next second or so: get its breakable version ready
+		const FIntPoint K(FMath::FloorToInt(q.X / 500), FMath::FloorToInt(q.Y / 500)); const FDkLive* L = Tiles.Find(K); if (!L || !L->Data) continue; const FVector2f o(K.X * 500.f, K.Y * 500.f); const FVector2D A(a.X - K.X * 500.0, a.Y - K.Y * 500.0), B(b.X - K.X * 500.0, b.Y - K.Y * 500.0), n(-d.Y, d.X); for (double s : { 0., .85, -.85 }) { float t; const int32 i = DkHitBuilding(*L->Data, FVector2f(A + n * s), FVector2f(B + n * s), t); if (i >= 0) { if (!Broken.FindRef(K).Contains(i)) Open(K, i, R.Pos + R.Dir * (t * (b - a).Size() * 100)); break; } }
+	}
+	float Kg = 0; for (ADkHouse* H : Houses) if (H) { int32 n = 0; Kg += H->Smash(R, v > 5, n); Bodies += n; } if (Kg > 0) if (ADkNet* N = ADkNet::Get(this)) N->Broke(R0, HalfLen); return Kg;
+}
+
+void ADkWorld::Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSharedPtr<FDkBuilt> B, TSharedPtr<FDkBuilt> B2)
+{
+	const double t = FPlatformTime::Seconds(); FDkLive* L = Tiles.Find(K); if (!L) return; L->bBusy = false; UStaticMesh* M = L->Pending; L->Pending = nullptr; UStaticMesh* M2 = L->Pending2; L->Pending2 = nullptr; if (!D || !B) { L->bMissing = true; return; } Drop(*L); L->Data = D; L->Lod = Lod; L->Mesh = M; L->Tris = B->Tris;
+	const FVector Loc = DkGeo::ToWorld(K.X * 500.0, K.Y * 500.0, 0); for (int32 i = 0; i < B->Slots.Num(); i++) { const EDkMat m = B->Slots[i]; FStaticMaterial Q(Mat(m), DkMatName(m)); SLOTNAME(Q, m); Q.UVChannelData = FMeshUVChannelInfo(1.f); M->GetStaticMaterials()[i] = Q; }
+	auto Add = [&](USceneComponent* C) { C->SetupAttachment(RootComponent); C->SetWorldLocation(Loc); C->RegisterComponent(); L->Comps.Add(C); };
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(Lod < 2); for (int32 i = 0; i < B->Slots.Num(); i++) C->SetMaterial(i, Mat(B->Slots[i])); Add(C); if (M2 && B2 && B2->Slots.Num()) L->Shell = AddShell(*L, M2, *B2, Loc, true);
+	for (const auto& I : B->Inst)
+	{
+		UStaticMesh* P = Prop(I.Key); UHierarchicalInstancedStaticMeshComponent* H = NewObject<UHierarchicalInstancedStaticMeshComponent>(this); H->SetMobility(EComponentMobility::Movable); H->SetStaticMesh(P); H->SetCollisionEnabled(ECollisionEnabled::NoCollision); H->SetCastShadow(Lod == 0); TArray<FTransform> X; X.Reserve(I.Value.Num()); for (const FDkInstance& i : I.Value) X.Add(FTransform(FRotator(0, i.Yaw, 0), FVector(i.P), FVector(i.S))); Add(H); H->AddInstances(X, false);
+	}
+	if (Lod == 0)
+	{
+		UProceduralMeshComponent* P = NewObject<UProceduralMeshComponent>(this); P->bUseAsyncCooking = true; P->bUseComplexAsSimpleCollision = true; P->SetVisibility(false); P->SetCollisionProfileName(TEXT("BlockAll")); Add(P);
+		TArray<FVector> V; V.Reserve(B->Collision.P.Num()); for (const FVector3f& p : B->Collision.P) V.Add(FVector(p)); P->CreateMeshSection(0, V, B->Collision.I, {}, {}, {}, {}, true); L->Ground = P; if (UProceduralMeshComponent* Q = NewWalls(this, B->Walls)) { Add(Q); FillWalls(Q, B->Walls); L->Walls = Q; }
+	}
+	MaxFinishMs = FMath::Max(MaxFinishMs, (FPlatformTime::Seconds() - t) * 1000);
+}
+
+bool ADkWorld::Ground(const FVector2D& E, double& Z)
+{
+	const FIntPoint K(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500)); FDkLive* L = Tiles.Find(K); TSharedPtr<FDkTile> D = L ? L->Data : nullptr; if (!D) { D = MakeShared<FDkTile>(); if (!D->Load(K.X, K.Y)) return false; if (L) L->Data = D; } Z = D->Height(E.X - K.X * 500.0, E.Y - K.Y * 500.0); return true;
+}
+bool ADkWorld::Water(const FVector2D& E, double& Z)
+{
+	double g; if (!Ground(E, g)) return false; const FIntPoint K(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500)); const FDkLive* L = Tiles.Find(K); if (!L || !L->Data) return false; const FDkTile& D = *L->Data; const FVector2f p(E.X - K.X * 500.0, E.Y - K.Y * 500.0);
+	for (int32 i = 0; i + 2 < D.WI.Num(); i += 3) { const FVector2f &a = D.WV[D.WI[i]], &b = D.WV[D.WI[i + 1]], &c = D.WV[D.WI[i + 2]]; const float d = (b - a) ^ (c - a); if (FMath::Abs(d) < 1e-6f) continue; const float u = ((p - a) ^ (c - a)) / d, v = ((b - a) ^ (p - a)) / d; if (u < 0 || v < 0 || u + v > 1) continue; Z = D.WZ[D.WI[i]] + u * (D.WZ[D.WI[i + 1]] - D.WZ[D.WI[i]]) + v * (D.WZ[D.WI[i + 2]] - D.WZ[D.WI[i]]); return Z > g - .05; } return false;
+}
+bool ADkWorld::Ready(const FVector2D& E) const { const FDkLive* L = Tiles.Find(FIntPoint(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500))); if (!L || L->Lod != 0) return L && L->bMissing; for (const auto& C : L->Comps) if (const auto* P = Cast<UProceduralMeshComponent>(C)) return const_cast<UProceduralMeshComponent*>(P)->GetBodySetup() && P->BodyInstance.IsValidBodyInstance() && const_cast<UProceduralMeshComponent*>(P)->GetBodySetup()->TriMeshGeometries.Num() > 0; return false; }
+int32 ADkWorld::Busy() const { int32 n = Running; for (const auto& T : Tiles) n += !T.Value.bMissing && T.Value.Lod != T.Value.Want; return n; }
+FString ADkWorld::Stats() const { int32 n[3] = {}, t = 0; for (const auto& T : Tiles) if (T.Value.Lod >= 0) { n[T.Value.Lod]++; t += T.Value.Tris; } return FString::Printf(TEXT("tiles %d/%d/%d  tris %.1fM  busy %d  build %.0f ms  max finish %.1f ms"), n[0], n[1], n[2], t / 1e6, Busy(), LastBuildMs, MaxFinishMs); }

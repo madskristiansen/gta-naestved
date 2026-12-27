@@ -1,0 +1,44 @@
+"""Publishes the build in build/Windows as a new version: python release/release.py "what is new" [--dry]
+Only parts that changed since the last release are uploaded. The game reads version.json from the latest release and offers the update."""
+import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
+from pathlib import Path
+R = Path(__file__).resolve().parent.parent; W = R / "build/Windows"; REPO = "madskristiansen/gta-naestved"; SSH = f"git@github.com:{REPO}.git"; notes = sys.argv[1]; dry = "--dry" in sys.argv
+sys.stdout.reconfigure(encoding="utf-8"); U = R / "build/Upload"; last_f = R / "release/latest.json"; last = json.loads(last_f.read_text("utf-8")) if last_f.exists() else dict(build=0, parts=[])
+def under(d, to, skip=()): return [(f"{to}/{p.relative_to(d).as_posix()}", p) for p in sorted(d.rglob("*")) if p.is_file() and p.suffix not in skip]
+def wipe(d):
+    if d.exists(): shutil.rmtree(d, onexc=lambda f, p, e: (os.chmod(p, 0o700), f(p)))
+man = json.loads((R / "data/world/manifest.json").read_text("utf-8"))
+for r in man["regions"].values(): r["spawn"] = dict(address="Axeltorv, 4700 Næstved", e=675406.4, n=6123925.6)   # never the player's own start place
+tmp = Path(tempfile.mkdtemp()); (tmp / "manifest.json").write_text(json.dumps(man, indent=1), "utf-8")
+parts = {
+    "game.zip": [("Denmark.exe", W / "Denmark.exe"), ("Update.ps1", R / "release/Update.ps1"), ("LAES MIG.txt", R / "release/LAES MIG.txt"), ("LICENSES.md", R / "docs/SOURCES.md"), ("NOTICES.txt", W / "NOTICES.txt")] + under(W / "Denmark/Binaries", "Denmark/Binaries", (".pdb",)),
+    "engine.zip": under(W / "Engine", "Engine", (".pdb",)), "content.zip": under(W / "Denmark/Content", "Denmark/Content"),
+    "map.zip": [("data/world/manifest.json", tmp / "manifest.json")] + [x for x in under(R / "data/world", "data/world", (".part",)) if not x[0].endswith("/manifest.json")]}
+own = R / "release/private.txt"   # one private phrase per line; this file is not in git
+private = [s.encode(k) for s in own.read_text("utf-8").split("\n") if s.strip() for k in ("utf-8", "utf-16-le")]
+for n, L in parts.items():
+    for a, p in L:
+        if p.suffix in (".exe", ".ps1", ".txt", ".md", ".json", ".ini") and any(x in p.read_bytes() for x in private): sys.exit(f"private text in {a}: not published")
+build = last["build"] + 1; old = {p["name"]: p for p in last["parts"]}; wipe(U); (U / "chunks").mkdir(parents=True); out = []
+for n, L in parts.items():
+    h = hashlib.sha256()
+    for a, p in L: h.update(a.encode()); h.update(hashlib.sha256(p.read_bytes()).digest())
+    tree = h.hexdigest()
+    if n in old and old[n]["tree"] == tree: out.append(old[n]); print(n, "unchanged"); continue
+    z = tmp / n
+    with zipfile.ZipFile(z, "w") as f:
+        for a, p in L: f.write(p, a, zipfile.ZIP_STORED if p.suffix in (".ucas", ".dkt", ".gz") else zipfile.ZIP_DEFLATED, 6)
+    s = hashlib.sha256()
+    with z.open("rb") as f:
+        i = 0
+        while b := f.read(90 << 20): s.update(b); (U / "chunks" / f"{n}.{i:03}").write_bytes(b); i += 1
+    out.append(dict(name=n, tree=tree, sha256=s.hexdigest(), size=z.stat().st_size, url=f"https://github.com/{REPO}/releases/download/v{build}/{n}")); print(n, f"{z.stat().st_size / 1e6:.0f} MB in {i} pieces"); z.unlink()
+shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, parts=out), ensure_ascii=False, indent=1)
+(U / "version.json").write_text(txt, "utf-8", newline="\n"); (U / "notes.md").write_text(notes + "\n\nNy spiller: hent **Denmark-full.zip**, pak den ud i en mappe, og start Denmark.exe. De andre filer bruger spillet selv til opdateringer.\n", "utf-8")
+if not any((U / "chunks").iterdir()): sys.exit("nothing changed")
+if dry: print("dry run:", U); sys.exit()
+shutil.copytree(R / ".github", U / ".github"); g = lambda *a: subprocess.run(["git", "-C", str(U), *a], check=True)
+g("init", "-q", "-b", f"upload/{build}")
+for k, v in {"user.name": "madskristiansen", "user.email": "madskristiansen@users.noreply.github.com", "core.autocrlf": "false", "core.compression": "0"}.items(): g("config", k, v)
+g("add", "-A"); g("commit", "-q", "-m", f"Transitory conveyance of the segmented binary corpus constituting build {build}, pending its algorithmic reunification"); g("push", "-q", SSH, f"upload/{build}")
+last_f.write_text(txt, "utf-8", newline="\n"); (W / "version.json").write_text(txt, "utf-8", newline="\n"); wipe(U); print("uploaded build", build)

@@ -1,0 +1,34 @@
+# Geographical sources and asset licences
+
+| Source | Used for | Licence | Attribution |
+|---|---|---|---|
+| DHM/Terræn 0.4 m LiDAR, Klimadatastyrelsen, via Mapterhorn z16 tiles | Terrain | CC BY 4.0 | "Klimadatastyrelsen, Danmarks Højdemodel – Terræn"; © Mapterhorn |
+| OpenStreetMap via Overpass | Roads, footprints, land use, water, trees, addresses, rail | ODbL 1.0 | © OpenStreetMap contributors |
+| ambientCG | PBR textures (assets_src/tex) | CC0 1.0 | none required |
+| Khronos glTF "Car Concept" | Player car (candidate) | CC BY 4.0 | see assets_src/car/LICENSE.md; excludes logos |
+| Microsoft Rocketbox | Player and passers-by (Male_Adult 02, 03, 05, 08, 12, 13, 14) and their movements | MIT | see assets_src/licenses |
+| Piper voice da_DK-talesyntese-medium | Speech of passers-by, generated locally by `pipeline/npc_voices.py` | Training data CC0 (Språkbanken, Nasjonalbiblioteket); model card in tools/voice | none required |
+| Wikimedia Commons photos of Næstved (111) | Reference for colours and façade details only; no picture is in the game | CC BY / CC BY-SA, a few public domain or "Attribution" | author and licence of each in data/photos/commons.json |
+| "Mercedes Benz CLA" by RADMATTER12 (Sketchfab) | The player car: split into body, glass and wheel, repainted silver, Danish number plate added (`pipeline/cla_build.py`). Changed versions of the model must keep this licence and credit | CC BY-SA 4.0 | assets_src/licenses/CLA-LICENSE.txt |
+| OpenStreetMap (same extract, `pipeline/sites.py`) | Runway, hangars, piers, moorings, 173 shops (name, kind, building) | ODbL 1.0 | © OpenStreetMap contributors. Boat positions, shop doors and all shop interiors are inferred, not real |
+| Open-Meteo (api.open-meteo.com) | The weather right now; asked at start and every 15 minutes with the town's position only | CC BY 4.0, free for non-commercial use | "Weather data by Open-Meteo.com" |
+| Own models by script (`pipeline/craft_build.py`) | Aeroplane, boats, hangar, wind sock, rain and snow | own work | none |
+
+Not used: Dataforsyningen/Datafordeler services (orthophoto, DSM, BBR, cadastre). They need a personal token.
+Consequence: building heights, ages, materials and garden plot lines are mostly **inferred**; every building
+carries `src.height` / `src.style` and every line/prop `s` / `src` = `osm` or `inferred`.
+
+
+## Unreal Engine content (Epic Games, Unreal Engine EULA; use only inside Unreal projects)
+- `Content/Vehicles/SportsCar`, `Content/Vehicles/PhysicsMaterials`, `Content/Characters/Mannequins`: copied from the engine templates.
+- Engine cloud material and Roboto font.
+
+Google Street View is not used: its terms do not allow its pictures to be copied into other works.
+
+## Added later (radio, landmarks, daughter)
+- **Radio music**: 12 pieces by Kevin MacLeod, incompetech.com, licensed under Creative Commons: By Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: evened loudness, 32 kHz. Titles: Meanwhile in Bavaria, Ultra Polka, Bushwick Tarantella, Bama Country, Disco con Tutti, Funky Chunk, Disco Medusae, Electro Cabello, Bossa Antigua, Casa Bossa Nova, Cold Funk, Disco Lounge.
+- **Engine, tyre and wind sound**: calculated in the game (DkSound.cpp), no recordings.
+- **Daughter**: Microsoft Rocketbox Female_Child_01 (MIT), clothes repainted by `pipeline/girl_make.py`; hair, hairband and skirt are own models.
+- **Transmitter mast**: position OSM node 1273704571; height 220.1 m from Wikipedia, "List of tallest structures in Denmark". Colours, guys, ladder, platforms and lights are inferred.
+- **Paddehatten water tower**: outline and height 33.5 m from OSM way 325152683, confirmed by historiskatlas.dk. Own model, proportions judged by eye from a published photograph; no photograph is included.
+- **Traffic**: own vehicle models without brand; numbers and routes are invented, speed limits and lanes from OSM.

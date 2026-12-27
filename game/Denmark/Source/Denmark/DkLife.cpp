@@ -1,0 +1,141 @@
+#include "DkLife.h"
+#include "DkGirl.h"
+#include "DkGeo.h"
+#include "DkMesh.h"
+#include "DkSound.h"
+#include "DkPawns.h"
+#include "DkPeople.h"
+#include "DkWorld.h"
+#include "Components/BoxComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+template<class T> static T* Obj(const FString& P) { return LoadObject<T>(nullptr, *P); }
+// ------------------------------------------------------------------ blood
+ADkGore::ADkGore() { PrimaryActorTick.bCanEverTick = true; Balls = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Balls")); SetRootComponent(Balls); Balls->SetStaticMesh(Obj<UStaticMesh>(TEXT("/Engine/BasicShapes/Sphere.Sphere"))); Balls->SetMaterial(0, Obj<UMaterialInterface>(TEXT("/Game/Life/M_BloodDrop.M_BloodDrop"))); Balls->SetCollisionEnabled(ECollisionEnabled::NoCollision); Balls->SetCastShadow(false); }
+ADkGore* ADkGore::Get(const UObject* C) { for (TActorIterator<ADkGore> I(C->GetWorld()); I; ++I) return *I; return nullptr; }
+void ADkGore::Keep(UDecalComponent* D) { Decals.Add(D); if (Decals.Num() > 320) { if (IsValid(Decals[0])) Decals[0]->DestroyComponent(); Decals.RemoveAt(0); } }
+void ADkGore::Mark(const FVector& P, const FVector& Down, const FVector& Along, float Size, bool bLong)
+{
+	if (!Splat.Num()) { UMaterialInterface* M = Obj<UMaterialInterface>(TEXT("/Game/Life/M_BloodDecal.M_BloodDecal")); for (int32 i = 0; i < 8; i++) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this); D->SetTextureParameterValue(TEXT("Splat"), Obj<UTexture2D>(FString::Printf(TEXT("/Game/Life/T_Blood%d.T_Blood%d"), i, i))); Splat.Add(D); } }
+	UDecalComponent* D = NewObject<UDecalComponent>(this); D->SetDecalMaterial(Splat[bLong ? FMath::RandRange(5, 7) : FMath::RandRange(0, 4)]); D->DecalSize = FVector(14, Size, Size); D->SetFadeScreenSize(.002f); D->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Down, bLong ? Along : FMath::VRand()).ToQuat(), P)); D->RegisterComponent(); Keep(D);
+}
+void ADkGore::Burst(const FVector& P, const FVector& V, float A, USceneComponent* Car, const FVector& Half)
+{
+	const FVector d = V.GetSafeNormal2D(); const float v = V.Size(); const int32 n = 30 + int32(170 * A); for (int32 i = 0; i < n && Drops.Num() < 900; i++) { FDrop q; q.P = P + FMath::VRand() * 18; q.V = V * FMath::FRandRange(.15f, 1.15f) + FMath::VRand() * FMath::FRandRange(60.f, 200 + v * .3f) + FVector(0, 0, FMath::FRandRange(50.f, 180 + v * .25f)); q.R = .5f + 2.4f * FMath::Pow(FMath::FRand(), 3.f); Drops.Add(q); }
+	const ADkWorld* W = ADkWorld::Get(this); FHitResult H; FCollisionObjectQueryParams St(ECC_WorldStatic); for (int32 i = 0; i < 2 + int32(5 * A); i++) { const FVector q = P + d * (i * (60 + 160 * A)) + FMath::VRand() * 40; if (GetWorld()->LineTraceSingleByObjectType(H, q + FVector(0, 0, 40), q - FVector(0, 0, 320), St)) Mark(H.ImpactPoint, -H.ImpactNormal, d, FMath::FRandRange(35.f, 70 + 90 * A), i > 0); }
+	if (Car) for (int32 i = 0; i < 2 + int32(6 * A); i++) { if (!Splat.Num()) break; UDecalComponent* D = NewObject<UDecalComponent>(this); D->SetDecalMaterial(Splat[FMath::RandRange(0, 7)]); const bool top = i % 2 != 0; D->DecalSize = FVector(top ? 45 : 60, FMath::FRandRange(18.f, 40 + 30 * A), FMath::FRandRange(18.f, 40 + 30 * A)); D->SetupAttachment(Car); D->SetRelativeLocationAndRotation(top ? FVector(Half.X * FMath::FRandRange(.35f, .8f), FMath::FRandRange(-.6f, .6f) * Half.Y, 95) : FVector(Half.X * .95f, FMath::FRandRange(-.75f, .75f) * Half.Y, FMath::FRandRange(40.f, 75.f)), top ? FRotator(-90, FMath::FRandRange(0.f, 360.f), 0) : FRotator(0, 180, FMath::FRandRange(0.f, 360.f))); D->RegisterComponent(); Keep(D); }
+}
+void ADkGore::Tick(float Dt)
+{
+	Super::Tick(Dt); if (!Drops.Num()) { if (Balls->GetInstanceCount()) Balls->ClearInstances(); return; } Dt = FMath::Min(Dt, .05f); TArray<FTransform> X; X.Reserve(Drops.Num()); FHitResult H; const FCollisionObjectQueryParams St(ECC_WorldStatic);
+	for (int32 i = Drops.Num(); i--;) { FDrop& q = Drops[i]; q.V.Z -= 981 * Dt; const FVector to = q.P + q.V * Dt; q.Age += Dt; if (GetWorld()->LineTraceSingleByObjectType(H, q.P, to, St)) { if (q.R > .9f || FMath::FRand() < .3f) Mark(H.ImpactPoint, -H.ImpactNormal, q.V.GetSafeNormal(), q.R * FMath::FRandRange(4.f, 11.f), false); Drops.RemoveAtSwap(i); continue; } q.P = to; if (q.Age > 5) { Drops.RemoveAtSwap(i); continue; } X.Add(FTransform(FRotationMatrix::MakeFromX(q.V).ToQuat(), q.P, FVector(1 + q.V.Size() * .0012f, 1, 1) * q.R / 50)); }
+	Balls->ClearInstances(); if (X.Num()) Balls->AddInstances(X, false, true);
+}
+
+// ------------------------------------------------------------------ traffic
+static const struct { const TCHAR* Mesh; float Half, Wide, High, Front, Back, Mass, R; } KIND[] = { { TEXT("Hatch"), 198, 87, 75, 124, -124, 1150, 31 }, { TEXT("Estate"), 231, 90, 74, 136, -136, 1450, 32 }, { TEXT("Van"), 268, 97, 112, 172, -162, 2100, 34 }, { TEXT("Bus"), 596, 127, 151, 320, -290, 11500, 48 }, { nullptr, 232, 89, 71, 135, -135, 1530, 30.1f } };
+ADkRoadCar::ADkRoadCar() { PrimaryActorTick.bCanEverTick = true; Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box")); SetRootComponent(Box); Box->SetCollisionProfileName(TEXT("BlockAllDynamic")); Box->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Box->SetCanEverAffectNavigation(false); }
+void ADkRoadCar::Setup(int32 K, uint32 Seed, int32 E, bool bF, float At)
+{
+	Kind = K; R.Initialize(Seed * 7919 + 3); const auto& k = KIND[K]; Half = k.Half; Wide = k.Wide; Mid = (k.High * 2 + 20) / 2 + 6; Mass = k.Mass; Box->SetBoxExtent(FVector(Half - 4, Wide - 2, k.High - 14)); const FString C = TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_"), L = TEXT("/Game/Vehicles/CLA/Import/cla/StaticMeshes/CLA_");
+	auto Add = [&](const FString& P, const FVector& O) { UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this); M->SetStaticMesh(Obj<UStaticMesh>(P)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetupAttachment(Box); M->SetRelativeLocation(O); M->RegisterComponent(); return M; }; const FVector o(0, 0, -Mid); if (k.Mesh) Part.Add(Add(C + k.Mesh + TEXT(".DK_") + k.Mesh, o)); else { Part.Add(Add(L + TEXT("Body.CLA_Body"), o)); Part.Add(Add(L + TEXT("Glass.CLA_Glass"), o)); }
+	const int32 slot = Part[0]->GetMaterialIndex(TEXT("Paint")); if (slot >= 0) { static const FLinearColor Q[] = { { .02f, .02f, .022f }, { .42f, .43f, .45f }, { .75f, .75f, .74f }, { .12f, .125f, .135f }, { .35f, .01f, .012f }, { .01f, .035f, .16f }, { .2f, .21f, .22f }, { .7f, .7f, .68f }, { .03f, .09f, .06f }, { .16f, .13f, .1f } }; if (UMaterialInterface* P = Obj<UMaterialInterface>(TEXT("/Game/Life/M_CarPaint.M_CarPaint"))) { UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(P, this); const int32 q = K == 2 ? (R.RandRange(0, 2) ? 2 : 6) : R.RandRange(0, 9); D->SetVectorParameterValue(TEXT("Color"), Q[q]); D->SetScalarParameterValue(TEXT("Metal"), q == 2 || q == 7 ? 0.f : .55f); Part[0]->SetMaterial(slot, D); } }
+	for (int32 i = 0; i < 4; i++) { UStaticMeshComponent* M = Add(k.Mesh ? C + TEXT("TWheel.DK_TWheel") : L + TEXT("Wheel.CLA_Wheel"), o + FVector(i < 2 ? k.Front : k.Back, (i % 2 ? 1 : -1) * (Wide - 12), k.R)); if (k.Mesh) M->SetRelativeScale3D(FVector(k.R / 31, K == 3 ? 2.2f : 1.f, k.R / 31)); Wheel.Add(M); }
+	Edge = E; bFwd = bF; S = At; Choose(); EN = Point(S, &Dir); Z = Road(EN); V = ADkWorld::Get(this)->Nav.Edges[E].Speed / 3.6f * .7f; SetActorLocationAndRotation(DkGeo::ToWorld(EN.X, EN.Y, Z) + FVector(0, 0, Mid), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X)), 0));
+}
+FVector2D ADkRoadCar::On(int32 Ei, bool F, float s, FVector2D* D) const
+{ // middle of the right-hand lane
+	const FDkEdge& E = ADkWorld::Get(this)->Nav.Edges[Ei]; float a = FMath::Clamp(F ? s : E.Len - s, 0.f, E.Len); for (int32 i = 0; i + 1 < E.P.Num(); i++) { const FVector2D d = E.P[i + 1] - E.P[i]; const float l = d.Size(); if (a > l && i + 2 < E.P.Num()) { a -= l; continue; } const FVector2D u = (l > .01f ? d / l : FVector2D(1, 0)) * (F ? 1 : -1); if (D) *D = u; const float o = E.OneWay ? 0 : FMath::Clamp(E.Width / 4, 1.05f, 2.2f); return E.P[i] + d.GetSafeNormal() * FMath::Min(a, l) + FVector2D(u.Y, -u.X) * o; } return E.P[0];
+}
+FVector2D ADkRoadCar::Point(float s, FVector2D* D) const { const float L = ADkWorld::Get(this)->Nav.Edges[Edge].Len; return s <= L || Next < 0 ? On(Edge, bFwd, s, D) : On(Next, bNextF, s - L, D); }
+void ADkRoadCar::Choose()
+{
+	const FDkNav& N = ADkWorld::Get(this)->Nav; const FDkEdge& E = N.Edges[Edge]; const int32 n = bFwd ? E.B : E.A; FVector2D d; On(Edge, bFwd, E.Len, &d); float sum = 0; TArray<TPair<int32, float>> C; for (int32 e : N.Out[n]) { const FDkEdge& Q = N.Edges[e]; if (e == Edge || Q.Cls == TEXT("track") || Q.Cls == TEXT("service") && E.Cls != TEXT("service")) continue; FVector2D q; On(e, Q.A == n, 0, &q); const float c = float(d | q); if (c < -.75f) continue; const float w = (Q.Speed / 50.f) * (Kind == 3 && Q.Width < 5.5f ? .05f : 1) * (c > .8f ? 2.2f : 1) * (Q.Len < 3 ? .6f : 1); C.Add({ e, w }); sum += w; }
+	Next = -1; float r = R.FRand() * sum; for (const auto& c : C) if ((r -= c.Value) <= 0) { Next = c.Key; break; } if (Next < 0 && C.Num()) Next = C.Last().Key; if (Next >= 0) bNextF = N.Edges[Next].A == n;
+}
+double ADkRoadCar::Road(const FVector2D& P) const
+{ // the ground, or the deck of a bridge at about the present height
+	double g = Z; ADkWorld::Get(this)->Ground(P, g); FHitResult H; if (Z != 0 && FMath::Abs(Z - g) > .8 || Z != 0) { const FVector q = DkGeo::ToWorld(P.X, P.Y, Z); if (GetWorld()->LineTraceSingleByObjectType(H, q + FVector(0, 0, 130), q - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .8 && H.ImpactPoint.Z / 100 > g + 1.2) return H.ImpactPoint.Z / 100; } return g;
+}
+void ADkRoadCar::Loosen() { if (bLoose) return; if (Engine) Engine->Stop(); bLoose = true; Old = 0; Box->SetSimulatePhysics(true); Box->SetMassOverrideInKg(NAME_None, Mass, true); Box->SetCenterOfMass(FVector(0, 0, -Mid * .35f)); Box->SetPhysicsLinearVelocity(GetActorForwardVector() * V * 100); Box->SetLinearDamping(.05f); Box->SetAngularDamping(.4f); Box->BodyInstance.SetMaxDepenetrationVelocity(400); }
+void ADkRoadCar::Tick(float Dt)
+{
+	Super::Tick(Dt); Dt = FMath::Min(Dt, .1f); if (Edge < 0) return; if (bLoose) { Old += Dt; const float v = Box->GetPhysicsLinearVelocity() | GetActorForwardVector(); if (v > 100 && GetActorUpVector().Z > .7f) Box->AddForce(-Box->GetPhysicsLinearVelocity().GetSafeNormal2D() * Mass * 250); EN = DkGeo::ToEN(GetActorLocation()); return; }
+	ADkWorld* W = ADkWorld::Get(this); const FDkNav& N = W->Nav; const FDkEdge& E = N.Edges[Edge]; Pass -= Dt; float want = E.Speed / 3.6f * (.86f + .12f * ((GetUniqueID() % 7) / 6.f)); if (Kind == 3) want = FMath::Min(want, 22.f); auto Turn = [&](float cosA, float dist) { const float a = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(cosA, -1.f, 1.f))); if (a > 14) { const float vt = FMath::Max(4.2f, 15 * (1 - a / 95)); want = FMath::Min(want, FMath::Sqrt(vt * vt + 2 * 2.2f * FMath::Max(0.f, dist))); } };
+	FVector2D d0, d1; const float left = E.Len - S; Point(S, &d0); for (float q : { 6.f, 14.f, 28.f, 45.f }) { Point(S + q, &d1); Turn(float(d0 | d1), q - 5); } if (Next < 0) want = FMath::Min(want, FMath::Sqrt(FMath::Max(0.f, 2 * 2.5f * (left - 2)))); if (Pass <= 0 && Ahead < 200) want = FMath::Min(want, FMath::Sqrt(AheadV * AheadV + 2 * 3.2f * FMath::Max(0.f, Ahead - 2.2f)) * (Ahead < 2 ? 0 : 1)); V = want > V ? FMath::Min(want, V + 1.9f * Dt) : FMath::Max(want, V - 7.f * Dt); Wait = V < .3f ? Wait + Dt : 0; if (Wait > 9) { Pass = 3; Wait = 0; } if (Next < 0 && left < 3) bGone = true;
+	const FVector2D to = (Point(S + 4.5f + V * .35f) - EN).GetSafeNormal(); const double cr = Dir.X * to.Y - Dir.Y * to.X, ang = FMath::Atan2(cr, Dir | to), mx = V / (Kind == 3 ? 8.5 : 4.6) * Dt, st = FMath::Clamp(ang * FMath::Min(1.f, 6 * Dt * FMath::Max(1.f, V * .2f)), -mx, mx); Dir = Dir.GetRotated(FMath::RadiansToDegrees(st)).GetSafeNormal(); EN += Dir * V * Dt; S += V * Dt * FMath::Max(.3f, float(Dir | d0)); if (S > E.Len) { if (Next < 0) { bGone = true; return; } S -= E.Len; Edge = Next; bFwd = bNextF; Choose(); }
+	const float hb = Half * .0055f; const double zf = Road(EN + Dir * hb), zb = Road(EN - Dir * hb); Z = (zf + zb) / 2; const float yaw = FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X)), pit = FMath::RadiansToDegrees(FMath::Atan2(zf - zb, 2 * hb)); const FQuat q = FQuat::Slerp(GetActorQuat(), FRotator(pit, yaw, 0).Quaternion(), FMath::Min(1.f, Dt * 12)); FVector L = DkGeo::ToWorld(EN.X, EN.Y, Z) + FVector(0, 0, Mid); L.Z = FMath::Lerp(GetActorLocation().Z, L.Z, FMath::Min(1.f, Dt * 12)); SetActorLocationAndRotation(L, q);
+	{ // heard when it is near
+		const double far = FVector::Dist(GetActorLocation(), W->View); if (!Engine && far < 7000) { Engine = NewObject<UDkEngineSound>(this); Engine->Pitch = Kind == 3 ? .62f : Kind == 2 ? .85f : 1 + (GetUniqueID() % 5) * .06f; Engine->SetVolumeMultiplier(.55f); Engine->SetupAttachment(Box); Engine->RegisterComponent(); Engine->Start(); } else if (Engine && far > 9000) { Engine->Stop(); Engine->DestroyComponent(); Engine = nullptr; }
+		if (Engine) { const float g = V < 5 ? 1 : V < 9 ? 2 : V < 14 ? 3 : V < 20 ? 4 : 5; static const float M[] = { 0, 520, 300, 195, 140, 105 }; Engine->Feed(FMath::Max(820.f, V * M[int32(g)]), want > V ? .6f : .1f, V * 3.6f, 0, false); }
+	}
+	Roll = FMath::Fmod(Roll - FMath::RadiansToDegrees(V * 100 / KIND[Kind].R) * Dt, 360.f); const float steer = FMath::Clamp(float(-FMath::RadiansToDegrees(ang)) * .8f, -32.f, 32.f); for (int32 i = 0; i < 4; i++) Wheel[i]->SetRelativeRotation(FQuat(FRotator(0, i < 2 ? steer : 0, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, i % 2 ? (Kind == 4 ? 180 : 0) : (Kind == 4 ? 0 : 180), 0)));
+}
+static bool Overlap(const FVector2D& a, const FVector2D& ax, float al, float aw, const FVector2D& b, const FVector2D& bx, float bl, float bw)
+{ const FVector2D d = b - a, ay(-ax.Y, ax.X), by(-bx.Y, bx.X); for (const FVector2D& n : { ax, ay, bx, by }) if (FMath::Abs(d | n) > al * FMath::Abs(ax | n) + aw * FMath::Abs(ay | n) + bl * FMath::Abs(bx | n) + bw * FMath::Abs(by | n)) return false; return true; }
+void ADkTraffic::Tick(float Dt)
+{
+	Super::Tick(Dt); ADkWorld* W = ADkWorld::Get(this); const APlayerController* PC = GetWorld()->GetFirstPlayerController(); const APawn* Me = PC ? PC->GetPawn() : nullptr; if (!W || !Me) return; const FVector L = Me->GetActorLocation(); const FVector2D C = DkGeo::ToEN(L), F(Me->GetActorForwardVector().X, -Me->GetActorForwardVector().Y), Vm(Me->GetVelocity().X / 100, -Me->GetVelocity().Y / 100); const ADkCar* Car = Cast<ADkCar>(Me);
+	struct FThing { FVector2D P, V; float R; const AActor* A; }; TArray<FThing> Th; for (TActorIterator<ADkCar> I(GetWorld()); I; ++I) Th.Add({ DkGeo::ToEN(I->GetActorLocation()), FVector2D(I->GetVelocity().X, -I->GetVelocity().Y) / 100, 2.2f, *I }); if (!Car && L.Z < 250000) Th.Add({ C, Vm, .5f, Me }); for (TActorIterator<ADkGirl> I(GetWorld()); I; ++I) if (!I->IsHidden() && !I->bSeat) Th.Add({ DkGeo::ToEN(I->GetActorLocation()), FVector2D::ZeroVector, .5f, *I }); if (ADkPeople* P = ADkPeople::Get(this)) for (const FVector& q : P->Places()) Th.Add({ DkGeo::ToEN(q), FVector2D::ZeroVector, .4f, nullptr }); for (ADkRoadCar* A : Cars) if (IsValid(A)) Th.Add({ A->EN, A->bLoose ? FVector2D(A->GetVelocity().X, -A->GetVelocity().Y) / 100 : A->Dir * A->V, A->Half / 100, A });
+	for (int32 i = Cars.Num(); i--;)
+	{
+		ADkRoadCar* A = Cars[i]; if (!IsValid(A)) { Cars.RemoveAt(i); continue; } const double far = FVector2D::Distance(A->EN, C); if (far > 430 || A->bGone && far > 60 || A->bLoose && (far > 260 || A->Old > 40 && far > 90)) { A->Destroy(); Cars.RemoveAt(i); continue; } if (A->bLoose) continue;
+		if (Car) { const float v = Car->GetVelocity().Size() / 100; if (far < 14 + v * .1f && Overlap(C, F, 2.4f + .1f + v * Dt * 1.6f, .95f, A->EN, A->Dir, A->Half / 100 + .08f, A->Wide / 100 + .05f)) { A->Loosen(); Hits++; UE_LOG(LogTemp, Display, TEXT("DK traffic: hit a %s at %.0f km/h"), KIND[A->Kind].Mesh ? KIND[A->Kind].Mesh : TEXT("CLA"), v * 3.6); continue; } }
+		A->Ahead = 1e4f; const FVector2D n(-A->Dir.Y, A->Dir.X); for (const FThing& t : Th) if (t.A != A) { const FVector2D d = t.P - A->EN; const double x = d | A->Dir, y = FMath::Abs(d | n); if (x < .5 || x > 12 + A->V * 2.6 || y > A->Wide / 100 + (t.R < 1 ? .5 : .85) + x * .015) continue; const float gap = float(x - A->Half / 100 - t.R); if (gap < A->Ahead) { A->Ahead = FMath::Max(0.f, gap); A->AheadV = FMath::Max(0.f, float(t.V | A->Dir)); } }
+	}
+	if ((T -= Dt) > 0 || Cars.Num() >= Want || W->Busy() > 6 || L.Z > 250000) return; T = .15f; TArray<int32> E; W->Nav.EdgesNear(C, 330, E); if (!E.Num()) return;
+	for (int32 k = 0; k < 8; k++)
+	{
+		const int32 e = E[FMath::RandRange(0, E.Num() - 1)]; const FDkEdge& G = W->Nav.Edges[e]; if (!G.bCar || G.Name.IsEmpty() || G.Len < 12 || G.P.Num() < 2 || G.bRoundabout || G.Cls == TEXT("track") || G.Cls == TEXT("service") || G.Speed <= 30 && FMath::FRand() < .7f || G.Speed < 60 && G.Cls == TEXT("residential") && FMath::FRand() < .5f) continue; const float s = FMath::FRandRange(4.f, G.Len - 4); const bool f = G.OneWay > 0 ? true : G.OneWay < 0 ? false : FMath::RandBool(); const FVector2D p = FMath::Lerp(G.P[0], G.P.Last(), (f ? s : G.Len - s) / G.Len); const double d = FVector2D::Distance(p, C); if (d < 130 || d > 330 || !W->Ready(p)) continue; bool clear = true; for (const FThing& t : Th) if (FVector2D::Distance(t.P, p) < 22) clear = false; if (!clear) continue;
+		const float r = FMath::FRand(); const int32 K = r < .34f ? 0 : r < .64f ? 1 : r < .80f ? 2 : r < .86f && G.Width >= 6 ? 3 : 4; ADkRoadCar* A = GetWorld()->SpawnActor<ADkRoadCar>(); A->Setup(K, Seed++, e, f, s); Cars.Add(A); if (Cars.Num() == Want) UE_LOG(LogTemp, Display, TEXT("DK traffic: %d cars on the road"), Want); return;
+	}
+}
+
+// ------------------------------------------------------------------ the transmitter mast
+void ADkMast::B(FColor C, const FVector& A, const FVector& Z, float Th)
+{ auto* F = Bits.Find(C.DWColor()); UInstancedStaticMeshComponent* I = F ? F->Get() : nullptr; if (!I) { I = NewObject<UInstancedStaticMeshComponent>(this); I->SetStaticMesh(ADkWorld::Get(this)->BoxMesh(FVector(100), EDkMat::Trim, C)); I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetupAttachment(RootComponent); I->SetCullDistance(0); I->RegisterComponent(); Bits.Add(C.DWColor(), I); } const FVector d = Z - A; I->AddInstance(FTransform(FRotationMatrix::MakeFromX(d).ToQuat(), (A + Z) / 2, FVector(d.Size(), Th, Th) / 100)); }
+void ADkMast::Solid(const FVector& M, const FVector& Hf) { UBoxComponent* Q = NewObject<UBoxComponent>(this); Q->SetBoxExtent(Hf); Q->SetCollisionProfileName(TEXT("BlockAll")); Q->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Q->SetupAttachment(RootComponent); Q->SetRelativeLocation(M); Q->RegisterComponent(); }
+void ADkMast::BeginPlay()
+{
+	Super::BeginPlay(); SetRootComponent(NewObject<USceneComponent>(this, TEXT("Root"))); RootComponent->RegisterComponent(); TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (!DkGeo::LoadGzJson(DkGeo::DataDir() / TEXT("regions/naestved/sites.json.gz"), J) ) return;
+	if (J->TryGetArrayField(TEXT("marks"), A)) for (const auto& v : *A)
+	{ // buildings with a shape of their own
+		const auto& m = v->AsArray(); const FString n = m[0]->AsString(); UStaticMesh* S = Obj<UStaticMesh>(TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_") + n + TEXT(".DK_") + n); if (!S) continue; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(S); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetupAttachment(RootComponent); C->SetWorldLocationAndRotation(DkGeo::ToWorld(m[1]->AsNumber(), m[2]->AsNumber(), m[3]->AsNumber()), FRotator(0, m[4]->AsNumber(), 0)); C->SetCollisionProfileName(TEXT("BlockAll")); C->RegisterComponent(); UE_LOG(LogTemp, Display, TEXT("DK landmark %s"), *n);
+	}
+	if (!J->TryGetArrayField(TEXT("masts"), A) || !A->Num()) return; const auto& a = (*A)[0]->AsArray(); Name = a[0]->AsString(); Tall = a[4]->AsNumber(); Base = DkGeo::ToWorld(a[1]->AsNumber(), a[2]->AsNumber(), a[3]->AsNumber()); SetActorLocation(Base);
+	const float w = 85, T = Tall * 100, top = T - 1400; const FColor Red(178, 34, 28), White(228, 228, 224), Steel(150, 153, 156); auto Col = [&](float z) { return int32(z / (T / 11)) % 2 ? White : Red; }; const FVector2D K[4] = { { -w, -w }, { w, -w }, { w, w }, { -w, w } };
+	for (float z = 0; z < top - 1; z += 200) { const FColor c = Col(z + 100); const float z1 = FMath::Min(z + 200, top); for (int32 i = 0; i < 4; i++) { const FVector2D& p = K[i], & q = K[(i + 1) % 4]; B(c, FVector(p, z), FVector(p, z1), 14); B(c, FVector(p, z1), FVector(q, z1), 6); const bool f = int32(z / 200) % 2 != 0; B(c, FVector(f ? p : q, z), FVector(f ? q : p, z1), 5); } }
+	for (int32 s = -1; s <= 1; s += 2) B(Steel, FVector(-w - 9, s * 21, 40), FVector(-w - 9, s * 21, top), 4); for (float z = 60; z < top; z += 30) B(Steel, FVector(-w - 9, -21, z), FVector(-w - 9, 21, z), 2.4f); B(White, FVector(0, 0, top), FVector(0, 0, T), 46); B(FColor(140, 140, 138), FVector(0, 0, -200), FVector(0, 0, 25), 330); Solid(FVector(0, 0, top / 2), FVector(w + 6, w + 6, top / 2));
+	for (int32 g = 1; g <= 4; g++) { const float z = top * g / 4.05f, r = g <= 2 ? 6200 : 12500; for (int32 i = 0; i < 3; i++) { const double an = PI * 2 * i / 3 + .3; const FVector e(FMath::Cos(an) * r, FMath::Sin(an) * r, 0); double gz = Base.Z / 100; ADkWorld::Get(this)->Ground(DkGeo::ToEN(Base + e), gz); const FVector f(e.X, e.Y, gz * 100 - Base.Z + 60), s(FMath::Cos(an) * w, FMath::Sin(an) * w, z); FVector p = s; for (int32 q = 1; q <= 10; q++) { const float t = q / 10.f; const FVector n = FMath::Lerp(s, f, t) - FVector(0, 0, 4 * t * (1 - t) * r * .018f); B(Steel, p, n, 5); p = n; } if (g % 2 == 0) B(FColor(140, 140, 138), f - FVector(0, 0, 260), f + FVector(0, 0, 40), 190); } }
+	Decks = { top * .5f, top }; for (float z : Decks) { const float o = 190; B(Steel, FVector(-w - o, 0, z - 4), FVector(z >= top ? w + 60 : -w, 0, z - 4), 8); UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this); const FVector Sz(z >= top ? 2 * w + 130 : o - 60, 2 * w + 60, 8); const FVector C(z >= top ? 65 - 65 : -w - 60 - (o - 60) / 2, 0, z + 2); M->SetStaticMesh(ADkWorld::Get(this)->BoxMesh(Sz, EDkMat::Metal, Steel)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetupAttachment(RootComponent); M->SetRelativeLocation(C); M->RegisterComponent(); Solid(C, Sz / 2); for (int32 s = -1; s <= 1; s += 2) { B(White, C + FVector(-Sz.X / 2, s * Sz.Y / 2, 105), C + FVector(Sz.X / 2, s * Sz.Y / 2, 105), 4); Solid(C + FVector(0, s * Sz.Y / 2, 55), FVector(Sz.X / 2, 3, 55)); for (int32 e = -1; e <= 1; e += 2) B(White, C + FVector(e * Sz.X / 2, s * Sz.Y / 2, 0), C + FVector(e * Sz.X / 2, s * Sz.Y / 2, 105), 4); } const float back = z >= top ? 1 : -1; B(White, C + FVector(back * Sz.X / 2, -Sz.Y / 2, 105), C + FVector(back * Sz.X / 2, Sz.Y / 2, 105), 4); Solid(C + FVector(back * Sz.X / 2, 0, 55), FVector(3, Sz.Y / 2, 55)); }
+	for (float z = 1500; z < top - 900; z += 2600) for (int32 i = 0; i < 2; i++) { const float s = i ? 1 : -1; B(White, FVector(40, s * (w + 45), z), FVector(40, s * (w + 45), z + 260), 26); } Glow = UMaterialInstanceDynamic::Create(Obj<UMaterialInterface>(TEXT("/Game/Life/M_Beacon.M_Beacon")), this);
+	for (float z : { T + 30, top * .75f, top * .5f - 200, top * .25f }) for (int32 i = 0; i < (z > T ? 1 : 2); i++) { UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this); M->SetStaticMesh(Obj<UStaticMesh>(TEXT("/Engine/BasicShapes/Sphere.Sphere"))); M->SetMaterial(0, Glow); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false); M->SetupAttachment(RootComponent); M->SetRelativeLocation(z > T ? FVector(0, 0, z) : FVector((i ? 1 : -1) * (w + 30), (i ? 1 : -1) * (w + 30), z)); M->RegisterComponent(); Lamps.Add(M); }
+	int32 n = 0; for (auto& b : Bits) n += b.Value->GetInstanceCount(); UE_LOG(LogTemp, Display, TEXT("DK mast %s: %.1f m at %.0f,%.0f, foot %.1f m, %d pieces"), *Name, Tall, a[1]->AsNumber(), a[2]->AsNumber(), a[3]->AsNumber(), n);
+}
+void ADkMast::Tick(float Dt)
+{ // red obstruction lights; far away they are drawn a little larger, as a bright lamp looks to the eye
+	Super::Tick(Dt); if (!Glow) return; const ADkWorld* W = ADkWorld::Get(this); const double t = FMath::Fmod(GetWorld()->GetTimeSeconds(), 1.5); const float on = t < .55 ? 1 : .04f; const bool dark = W && (W->Hour < 8 || W->Hour > 16.5); Glow->SetScalarParameterValue(TEXT("Glow"), on * (dark ? 40 : 90)); if (W) for (auto& L : Lamps) { const double d = FVector::Dist(L->GetComponentLocation(), W->View); L->SetWorldScale3D(FVector(FMath::Clamp(d * .0011, 32., 1300.) / 100 * (on > .5f ? 1 : .6f))); }
+}
+int32 ADkMast::DeckAt(float h) const { for (int32 i = 0; i < Decks.Num(); i++) if (FMath::Abs(h - Decks[i]) < 160) return i; return -1; }
+FString ADkMast::Height() const { return FString::Printf(TEXT("%.0f m oppe"), H / 100); }
+FString ADkMast::Prompt(const ADkCharacter* C) const
+{ if (!C || !Tall) return FString(); if (bOn) return DeckAt(H) >= 0 ? TEXT("E   Tr\u00e6d ud p\u00e5 platformen") : TEXT("W/S  op og ned   Shift  hurtigt   Mellemrum  giv slip"); const FVector d = C->GetActorLocation() - Base; if (FVector2D(d.X + 125, d.Y).Size() > 260) return FString(); return d.Z < 400 || DeckAt(d.Z - 90) >= 0 ? TEXT("E   Klatr i masten") : FString(); }
+bool ADkMast::Use(ADkCharacter* C)
+{
+	if (Prompt(C).IsEmpty()) return false; UCharacterMovementComponent* M = C->GetCharacterMovement(); M->StopMovementImmediately();
+	if (bOn) { const int32 i = DeckAt(H); if (i < 0) return true; bOn = false; C->SetActorLocation(Base + FVector(i ? -40 : -Reach - 75, 0, Decks[i] + 100), false, nullptr, ETeleportType::TeleportPhysics); M->SetMovementMode(MOVE_Falling); return true; }
+	bOn = true; H = FMath::Max(20.f, float(C->GetActorLocation().Z - Base.Z) - 90); M->SetMovementMode(MOVE_Flying); return true;
+}
+bool ADkMast::Climb(ADkCharacter* C, float Up, bool bFast, bool bLetGo, float Dt)
+{
+	if (!bOn) return false; UCharacterMovementComponent* M = C->GetCharacterMovement(); if (bLetGo) { bOn = false; C->SetActorLocation(Base + FVector(-Reach - 60, 0, H + 90)); M->SetMovementMode(MOVE_Falling); return true; } const float top = Decks.Num() ? Decks.Last() : 0; H = FMath::Clamp(H + Up * Dt * (bFast ? 330 : 95), 0.f, top); if (H <= 1 && Up < 0) { bOn = false; M->SetMovementMode(MOVE_Falling); return true; } M->Velocity = FVector::ZeroVector; C->SetActorLocationAndRotation(Base + FVector(-Reach - 14, 0, H + 90), FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics); return true;
+}

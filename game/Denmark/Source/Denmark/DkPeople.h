@@ -1,0 +1,31 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DkPeople.generated.h"
+
+struct FDkLine { FString Text; TArray<uint8> Pcm; TArray<float> Loud; int32 Rate = 22050; float Len = 0; };
+/** Everything people can say, read from data/world/npc (see pipeline/npc_voices.py). */
+struct FDkTalk { TMap<FString, TArray<FDkLine>> Say; TArray<TPair<FString, FString>> Ask; static FDkTalk& Get(); };
+
+UCLASS() class ADkPerson : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADkPerson(); void Setup(int32 InWho, int32 Look, int32 Edge, float At, bool bForward); virtual void Tick(float Dt) override;
+	/** Speaks one line of a kind; Pick < 0 chooses at random. */
+	void Say(const FString& Kind, int32 Pick = -1); bool Talking() const { return Line != nullptr; } FString Caption() const { return Line ? Line->Text : FString(); } FString Name() const;
+	void Stand(int32 InWho, int32 Look, const FVector& Feet, float InYaw); bool bPost = false, bDown = false; float DownT = 0, Smear = 0, Sole = 0, SoleT = 0; void Struck(const FVector& V, const FVector& At); float PostYaw = 0; void Dodge(const FVector& From, const FVector& Vel); int32 Who = 0; bool bChat = false; FVector LookAt; int32 Edge = -1;
+private:
+	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Mesh; UPROPERTY() TObjectPtr<class UCapsuleComponent> Cap; UPROPERTY() TObjectPtr<class UAudioComponent> Voice; UPROPERTY() TObjectPtr<class UAnimSequence> Now;
+	const FDkLine* Line = nullptr; float LineT = 0, S = 0, Yaw = 0, Pause = 0, Pitch = 1, Mouth = 0, Off = 1.05f, Peek = 0; bool Free(const FVector2D& P) const; bool Clear(float s); public: bool bStuck = false; private:  bool bFwd = true; double DodgeT = 0; FVector DodgeV = FVector::ZeroVector; FName Jaw; FString Act = TEXT("idle"); float ActRate = 1; TMap<FString, int32> Last; FRandomStream R; void Anim(const TCHAR* N, float Rate = 1); FVector2D Point(float s, FVector2D* Dir = nullptr) const; void NextEdge();
+};
+
+/** Keeps a dozen or so people walking on the pavements around the player. */
+UCLASS() class ADkPeople : public AActor
+{
+	GENERATED_BODY()
+public:
+	ADkPeople(); virtual void Tick(float Dt) override; ADkPerson* Near(const FVector& P, float MaxCm) const; void Crash(const FVector& P); TArray<FVector> Places() const; void Add(ADkPerson* A) { All.Add(A); } void Remove(ADkPerson* A) { All.Remove(A); } int32 Num() const { return All.Num(); } ADkPerson* Speaker(const FVector& P) const; static ADkPeople* Get(const UObject* O);
+private:
+	UPROPERTY() TArray<TObjectPtr<ADkPerson>> All; int32 Next = 0; double CrashAt = -100; bool bFirst = true;
+};

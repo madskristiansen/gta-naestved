@@ -1,0 +1,29 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "DkNav.h"
+#include "DkGame.generated.h"
+
+class ADkRadio; class ADkMast; class ADkTraffic; class ADkShops; class ADkWeather; class ADkCraft; class ADkSites; class ADkPerson; class ADkPeople; class ADkCar; class ADkCharacter; class ADkWorld;
+
+UCLASS() class ADkGameMode : public AGameModeBase { GENERATED_BODY() public: ADkGameMode(); virtual void InitGame(const FString& M, const FString& O, FString& E) override; };
+
+UCLASS() class ADkPlayerController : public APlayerController
+{
+	GENERATED_BODY()
+public:
+	virtual void BeginPlay() override; virtual void PlayerTick(float Dt) override;
+	/** Current street, updated with hysteresis so it does not flicker at junctions. */
+	FString Street; int32 StreetEdge = -1, Limit = 0; bool bMap = false, bDebug = false; float MapScale = 3000; FVector2D MapC;
+	TArray<FVector2D> Route; TArray<int32> RouteEdges; FString DestName; float RouteM = 0, RouteS = 0, RemainM = 0; int32 RouteAt = 0; FString NextTurn; float NextTurnM = 0; FString Toast; float ToastT = 0;
+	bool bPhoto = false, bPhotoTest = false, bPhotoSaved = false; int32 PhotoN = 0; double PhotoT = 0; static constexpr int32 PhotoAll = 400;
+	bool SetDestination(const FVector2D& EN, const FString& Name); FVector2D EN() const; FVector2D Heading() const; ADkCar* InCar() const; ADkCraft* InCraft() const; UPROPERTY() TObjectPtr<ADkSites> Sites; UPROPERTY() TObjectPtr<ADkCraft> NearCraft; UPROPERTY() TObjectPtr<ADkWeather> Weather; UPROPERTY() TObjectPtr<ADkShops> Shops; UPROPERTY() TObjectPtr<ADkMast> Mast; UPROPERTY() TObjectPtr<ADkRadio> Radio; UPROPERTY() TObjectPtr<ADkTraffic> Traffic; bool bRun = false; float Fell = 0; void EnterExit(); ADkCar* Car() const { return MyCar; } UPROPERTY() TObjectPtr<ADkPeople> People; UPROPERTY() TObjectPtr<ADkPerson> Chat; void Talk(float Dt); void Ask(int32 I); void TalkTest(float Dt); bool bTalkTest = false; float TalkT = 0; int32 TalkI = 0; bool bStarted = false;
+private:
+	UPROPERTY() TObjectPtr<ADkCar> MyCar; UPROPERTY() TObjectPtr<ADkCharacter> Me; FString Cand; float CandT = 0, Steer = 0, RerouteT = 0; TSharedPtr<class SWidget> SearchW;
+	void Begin(); void UpdateStreet(float Dt); void UpdateRoute(float Dt); void OpenSearch(); void OpenNet(); void CloseSearch(); void Autotest(float Dt); void KeyTest(float Dt); void CrashTest(float Dt); void SprintTest(float Dt); void FlyTest(float Dt); void ShopTest(float Dt); void LifeTest(float Dt); bool bLife = false; float LifeT = 0; int32 LifeI = 0; bool bShopTest = false, bWalk = false; float WalkT = 0; FString ShopWant; int32 ShI = 0; float ShT = 0; void Photo(); void PhotoTick(); bool bFly = false; float FlyT = 0; int32 FlyI = 0; FVector FlyA; bool bSprint = false; float SprT = 0, SprM = 0; int32 SprI = 0; float CrashKmh = 0, CrashT = 0; int32 CrashI = 0; bool bKeys = false; float KeyT = 0; int32 KeyI = 0; void Shot(const FString& N);
+	int32 TestI = 0; float TestT = 0, TestLog = 0; TArray<FString> Shots; FVector2D DriveTo; bool bDrive = false, bTest = false; double FrameSum = 0, FrameMax = 0; int32 Frames = 0, Slow = 0; float Stuck = 0, Rev = 0, RevSteer = 0; int32 Tries = 0, Reverses = 0; double TryAt = 0; int32 Resets = 0; double Driven = 0;
+};
+
+UCLASS() class ADkHud : public AHUD { GENERATED_BODY() public: virtual void DrawHUD() override; private: void Map(float X, float Y, float W, float H, const FVector2D& C, float Metres, bool bFull); void Txt(const FString& S, float X, float Y, float Size, FLinearColor C, bool bCentre = false, bool bBold = false); };

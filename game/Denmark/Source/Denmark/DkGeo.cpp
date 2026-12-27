@@ -1,0 +1,99 @@
+#include "DkGeo.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/Compression.h"
+#include "Serialization/JsonSerializer.h"
+#include "Dom/JsonObject.h"
+
+FString DkGeo::DataDir()
+{
+	static const FString D = []
+	{ // the map data lives beside the project; a packaged game looks for it in the folders above itself
+		FString P; if (FParse::Value(FCommandLine::Get(), TEXT("DkData="), P)) return FPaths::ConvertRelativePathToFull(P);
+		P = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()); for (int32 i = 0; i < 6; i++, P = FPaths::GetPath(P)) if (FPaths::DirectoryExists(P / TEXT("data/world"))) return P / TEXT("data/world");
+		return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../../data/world"));
+	}(); return D;
+}
+
+static FString Utf8(const uint8* P, int64 L) { FUTF8ToTCHAR S(reinterpret_cast<const ANSICHAR*>(P), (int32)L); return FString(S.Length(), S.Get()); }
+
+bool DkGeo::LoadGzJson(const FString& Path, TSharedPtr<FJsonObject>& Out)
+{
+	TArray64<uint8> B; if (!FFileHelper::LoadFileToArray(B, *Path) || B.Num() < 8) return false;
+	const uint32 Size = *reinterpret_cast<const uint32*>(B.GetData() + B.Num() - 4);
+	TArray64<uint8> R; R.SetNumUninitialized(Size);
+	if (!FCompression::UncompressMemory(NAME_Gzip, R.GetData(), (int64)Size, B.GetData(), (int64)B.Num())) return false;
+	return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(R.GetData(), Size)), Out) && Out.IsValid();
+}
+
+void DkGeo::Sun(double Lat, double Lon, const FDateTime& Utc, double& Elev, double& Azim)
+{
+	const double D = Utc.GetJulianDay() - 2451545.0, R = PI / 180.0;
+	const double g = (357.529 + 0.98560028 * D) * R, q = 280.459 + 0.98564736 * D;
+	const double L = (q + 1.915 * FMath::Sin(g) + 0.020 * FMath::Sin(2 * g)) * R, e = (23.439 - 0.00000036 * D) * R;
+	const double RA = FMath::Atan2(FMath::Cos(e) * FMath::Sin(L), FMath::Cos(L)), Dec = FMath::Asin(FMath::Sin(e) * FMath::Sin(L));
+	const double HA = (280.46061837 + 360.98564736629 * D + Lon) * R - RA, P = Lat * R;
+	Elev = FMath::Asin(FMath::Sin(P) * FMath::Sin(Dec) + FMath::Cos(P) * FMath::Cos(Dec) * FMath::Cos(HA)) / R;
+	Azim = FMath::Atan2(-FMath::Sin(HA) * FMath::Cos(Dec), FMath::Sin(Dec) * FMath::Cos(P) - FMath::Cos(Dec) * FMath::Sin(P) * FMath::Cos(HA)) / R;
+	Azim = FMath::Fmod(Azim - (Lon - 9.0) * FMath::Sin(P) + 720.0, 360.0); // true north -> UTM32 grid north
+}
+
+namespace
+{
+	struct FCur
+	{
+		const uint8* P; const uint8* End;
+		template <class T> T Get() { T V; FMemory::Memcpy(&V, P, sizeof(T)); P += sizeof(T); return V; }
+		float Q() { return Get<uint16>() / 100.f - 50.f; }
+	};
+}
+
+bool FDkTile::Load(int32 TX, int32 TY)
+{
+	X = TX; Y = TY; TArray64<uint8> B;
+	if (!FFileHelper::LoadFileToArray(B, *(DkGeo::DataDir() / FString::Printf(TEXT("tiles/%d_%d.dkt"), TX, TY)), FILEREAD_Silent) || B.Num() < 8) return false;
+	const uint32 Size = *reinterpret_cast<const uint32*>(B.GetData()); TArray64<uint8> R; R.SetNumUninitialized(Size);
+	if (!FCompression::UncompressMemory(NAME_Zlib, R.GetData(), (int64)Size, B.GetData() + 4, (int64)B.Num() - 4)) return false;
+	FCur M{ R.GetData(), R.GetData() + Size }; if (M.Get<uint32>() != 0x31544B44u) return false; // 'DKT1'
+	for (uint32 K = M.Get<uint32>(); K; --K)
+	{
+		ANSICHAR T[5] = {}; FMemory::Memcpy(T, M.P, 4); M.P += 4; const uint32 L = M.Get<uint32>(); FCur S{ M.P, M.P + L }; M.P += L; const FString Tag(T);
+		if (Tag == TEXT("HGT ")) { N = S.Get<uint32>(); const float Base = S.Get<float>(), Sc = S.Get<float>(); H.SetNumUninitialized(N * N); for (float& V : H) V = Base + S.Get<uint16>() * Sc; }
+		else if (Tag == TEXT("CLS ")) { S.Get<uint32>(); C.Append(S.P, N * N); }
+		else if (Tag == TEXT("SRF "))
+		{
+			for (uint32 J = S.Get<uint32>(); J; --J)
+			{
+				FDkSurface& F = Surfaces.AddDefaulted_GetRef(); F.Layer = S.Get<uint32>(); const uint32 NV = S.Get<uint32>(), NT = S.Get<uint32>(), NE = S.Get<uint32>();
+				F.V.SetNumUninitialized(NV); for (FVector2f& V : F.V) { V.X = S.Q(); V.Y = S.Q(); }
+				F.I.SetNumUninitialized(NT * 3); FMemory::Memcpy(F.I.GetData(), S.P, NT * 12); S.P += NT * 12;
+				F.Edges.SetNumUninitialized(NE); for (FVector4f& E : F.Edges) { E.X = S.Q(); E.Y = S.Q(); E.Z = S.Q(); E.W = S.Q(); }
+			}
+		}
+		else if (Tag == TEXT("WAT "))
+		{
+			const uint32 NV = S.Get<uint32>(), NT = S.Get<uint32>(); WV.SetNumUninitialized(NV); for (FVector2f& V : WV) { V.X = S.Q(); V.Y = S.Q(); }
+			WZ.SetNumUninitialized(NV); FMemory::Memcpy(WZ.GetData(), S.P, NV * 4); for (float& z : WZ) if (z > -2.2f && z < .6f) z = .03f; /* tidal water is level; the laser returns are not */ S.P += NV * 4; WI.SetNumUninitialized(NT * 3); FMemory::Memcpy(WI.GetData(), S.P, NT * 12);
+		}
+		else if (Tag == TEXT("MRK ")) { Marks.SetNumUninitialized(S.Get<uint32>() * 4); for (FVector2f& V : Marks) { V.X = S.Q(); V.Y = S.Q(); } }
+		else
+		{
+			TArray<TSharedPtr<FJsonValue>>* D = Tag == TEXT("BLD ") ? &Bld : Tag == TEXT("LIN ") ? &Lin : Tag == TEXT("PRP ") ? &Prp : nullptr;
+			if (D) FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(S.P, L)), *D);
+		}
+	}
+	return N > 1 && C.Num() == N * N;
+}
+
+float FDkTile::Height(float x, float y) const
+{
+	const float gx = FMath::Clamp(x / 2, 0.f, N - 1.001f), gy = FMath::Clamp(y / 2, 0.f, N - 1.001f); const int32 i = (int32)gx, j = (int32)gy; const float u = gx - i, v = gy - j;
+	const float a = H[j * N + i], b = H[j * N + i + 1], c = H[(j + 1) * N + i], d = H[(j + 1) * N + i + 1];
+	return u >= v ? a + (b - a) * u + (d - b) * v : a + (d - c) * u + (c - a) * v; // diagonal a-d
+}
+
+FVector3f FDkTile::Normal(float x, float y) const
+{
+	const float dx = (Height(x + 2, y) - Height(x - 2, y)) / 4, dy = (Height(x, y + 2) - Height(x, y - 2)) / 4;
+	return FVector3f(-dx, dy, 1).GetSafeNormal(); // y (north) flips to -Y
+}

@@ -1,0 +1,26 @@
+# Turns an "upload/<build>" branch (a build cut into pieces git accepts) into a GitHub release, then removes the branch.
+name: release
+on: { push: { branches: ["upload/**"] } }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join, check and publish
+        run: |
+          set -euo pipefail
+          B=$(jq -r .build version.json); V=$(jq -r .version version.json); mkdir out full
+          jq -r '.parts[] | [.name, .sha256, .url] | @tsv' version.json | tr -d '\r' | while IFS=$'\t' read -r n s u; do
+            if ls "chunks/$n".* >/dev/null 2>&1; then cat "chunks/$n".* > "out/$n"; f="out/$n"; else curl -fsSL --retry 4 -o "full/$n" "$u"; f="full/$n"; fi
+            echo "$s  $f" | sha256sum -c -
+          done
+          mkdir game; for z in out/*.zip full/*.zip; do [ -e "$z" ] && unzip -q -o "$z" -d game; done
+          cp version.json game/; cp version.json out/; (cd game && zip -q -1 -r ../out/Denmark-full.zip .)
+          gh release delete "v$B" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$B" --repo "$REPO" --target main --title "Denmark $V" --notes-file notes.md --draft out/*
+          gh release edit "v$B" --repo "$REPO" --draft=false --latest
+      - name: Remove the upload branch
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/$GITHUB_REF_NAME"

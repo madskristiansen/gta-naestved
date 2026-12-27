@@ -1,0 +1,14 @@
+data/
+tools/
+assets_src/
+pipeline/.venv/
+__pycache__/
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+release/private.txt
+build/
+game/Denmark/Content/*
+!game/Denmark/Content/Python/
+photos/
