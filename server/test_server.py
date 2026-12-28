@@ -3,7 +3,7 @@ import hashlib, hmac, os, random, signal, socket, struct, subprocess, sys, tempf
 from pathlib import Path
 import denmark_server as D, check_sync, sqlite3
 PORT = 17787; CODE = "prøve-kode"; A = ("127.0.0.1", PORT); tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); ok = True
-def check(n, v): global ok; ok &= bool(v); print("ok  " if v else "FAIL", n)
+def check(n, v): global ok; ok &= bool(v); print("ok  " if v else "FAIL", n); print(f"::error::{n}") if not v and os.environ.get("GITHUB_ACTIONS") else None
 def start(*more, code=CODE):
     p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--port", str(PORT), "--data", tmp.name, "--bind", "127.0.0.1", *(more or ("--per-ip", "99"))], env={**os.environ, "DENMARK_CODE": code, "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)); time.sleep(.8); return p
 def end(p, hard=False): p.kill() if hard else p.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM); p.wait(10)
