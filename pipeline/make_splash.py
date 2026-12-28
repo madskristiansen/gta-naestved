@@ -1,20 +1,11 @@
-"""Builds the start-up picture (Content/Splash/Splash.bmp) from an in-game screenshot."""
+"""Puts the title on the start-up picture: Content/Splash/Splash.bmp (while the program starts) and data/world/splash.jpg (while the town loads).
+python pipeline/make_splash.py [picture]"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-
-game = Path(__file__).resolve().parent.parent / "game" / "Denmark"
-src = Path(sys.argv[1]) if len(sys.argv) > 1 else game / "Saved/DkTest/key_brake_S.png"
-W, H = 1120, 507
-im = Image.open(src).convert("RGB").crop((0, 0, 1280, 580)).resize((W, H), Image.LANCZOS)
-shade = Image.new("L", (1, H))
-for y in range(H):
-    shade.putpixel((0, y), int(225 * min(1, max(0, (y - H * .5) / (H * .4)))))
-im.paste((14, 17, 21), (0, 0, W, H), shade.resize((W, H)))
-d = ImageDraw.Draw(im)
-f = lambda n, s: ImageFont.truetype(f"C:/Windows/Fonts/{n}.ttf", s)
-d.text((40, H - 128), "DENMARK", font=f("segoeuib", 54), fill=(242, 242, 238))
-d.text((43, H - 58), "Indlæser Næstved … det tager op til et minut", font=f("segoeui", 22), fill=(190, 198, 205))
-out = game / "Content/Splash/Splash.bmp"
-im.save(out)
-im.save(sys.argv[2]) if len(sys.argv) > 2 else None
+root = Path(__file__).resolve().parent.parent; im = Image.open(sys.argv[1] if len(sys.argv) > 1 else root / "assets_src/splash/splash.png").convert("RGB")
+def title(w, h):
+    k = max(w / im.width, h / im.height); p = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS); x, y = (p.width - w) // 2, (p.height - h) // 2; p = p.crop((x, y, x + w, y + h)); d = ImageDraw.Draw(p, "RGBA"); f = lambda n, s: ImageFont.truetype(f"C:/Windows/Fonts/{n}.ttf", round(s * h))
+    for o, c in ((.004, (0, 0, 0, 130)), (0, (246, 243, 234, 255))): d.text((w * .042 + o * h, h * .06 + o * h), "DENMARK", font=f("seguibl", .125), fill=c); d.text((w * .046 + o * h, h * .215 + o * h), "NÆSTVED OG OMEGN", font=f("segoeuib", .032), fill=c if o else (255, 176, 84, 255))
+    return p
+title(1120, 630).save(root / "game/Denmark/Content/Splash/Splash.bmp"); title(2560, 1440).save(root / "data/world/splash.jpg", quality=88)

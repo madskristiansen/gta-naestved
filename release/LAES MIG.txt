@@ -3,7 +3,7 @@ Pak hele mappen ud, og start Denmark.exe. Kræver Windows 10/11 og et grafikkort
 Spillet er ikke signeret, så Windows kan advare første gang.
 
 E  ind/ud af bil, butik, fly og båd      W A S D  gå og kør     Shift  skift gå/løb  Mus  se dig omkring
-M  kort     T  søg sted eller adresse    F  snak med folk       C  kamera        L  lys (bil)     Q  bilradio            G  skift datterens tøj
+M  kort     T  søg sted eller adresse    F  snak med folk       C  kamera        L  lys (bil)     Q  bilradio            G  skift pigens tøj    H  vælg figur og følgesvend
 V  vejr     K  rigtig dato og tid        P  foto                O  spil sammen   Esc  afslut
 N  skift bilmodel (når bilen holder stille)       R  sæt bilen på vejen igen, hvis den sidder fast      E  lån en bil, der holder stille        U  søg efter ny version
 Fly: R stiller flyet klar på startbanen. Hold W, så letter det selv. Pil ned/op stig/dyk, A/D sving, slip tasterne og flyet flyver lige ud. S mindre gas, F flaps, hold mellemrum: bremse

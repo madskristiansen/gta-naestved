@@ -4,6 +4,7 @@ import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 import delta
 R = Path(__file__).resolve().parent.parent; W = R / "build/Windows"; REPO = "madskristiansen/gta-naestved"; SSH = f"git@github.com:{REPO}.git"; notes = sys.argv[1]; dry = "--dry" in sys.argv
+if subprocess.run([sys.executable, str(R / "server/check_sync.py")]).returncode: sys.exit("game and server are out of step: not published")
 sys.stdout.reconfigure(encoding="utf-8"); U = R / "build/Upload"; last_f = R / "release/latest.json"; last = json.loads(last_f.read_text("utf-8")) if last_f.exists() else dict(build=0, parts=[])
 def under(d, to, skip=()): return [(f"{to}/{p.relative_to(d).as_posix()}", p) for p in sorted(d.rglob("*")) if p.is_file() and p.suffix not in skip]
 def wipe(d):

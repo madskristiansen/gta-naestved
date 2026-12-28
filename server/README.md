@@ -25,6 +25,9 @@ Put this in `.env` instead of an access code: `DENMARK_ARGS=--open --rebuild 14`
 - Undo what they broke: stop the server, run it once with `--data ... --forget MARK`, start it again.
 - Not done: names are not checked for bad words, and movement is not checked for cheating.
 
+## Updating
+Publish the new game first, then update the server: `git pull && docker compose up -d --build`. Players are told that the server restarts and come back by themselves. A game with another version number (`PROTO`) is told so: an older one offers its player the update, a newer one waits for the server. When a packet changes, raise `PROTO` in `DkNet.cpp` and `denmark_server.py`, extend `GREW` if a player's state got longer, and run `python check_sync.py --accept`; releases are refused until both sides agree.
+
 ## Data
 `world.db` (SQLite) plus one copy a day for a week, in the data folder. Written every 10 seconds, so a power cut costs at most that. `--rebuild 30` mends houses broken more than 30 days ago, at start and at five in the morning. `python test_server.py` runs the checks.
 Traffic and passers-by are each player's own. Trains follow the clock and are the same for everybody.

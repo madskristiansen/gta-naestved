@@ -114,3 +114,12 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Known limits: animals pass through each other and through people, there is no fur, visitors are missing, and in a shared world every player has their own animals.
 - Aeroplane: the keys now ask for climb and bank, and a built-in pilot moves the control surfaces. It takes off by itself at speed, cannot be pulled into a stall by the keys and levels out when they are let go. The tail has contact with the ground. R puts it on the runway, facing the wind.
 - Checked with `-DkFly`, also with every key held right down (`-DkNovice`): airborne after 250-271 m in still air, 135 m with 8 m/s from ahead. Lowest point of the tail 0.53 m above ground. One landing: 36 m past the threshold, sink 1.3 m/s.
+
+### Own figure, companions for all, versions in step (2026-12-28)
+- H (or the panel under O) chooses one of seven figures, height, build and who walks along: nobody, the girl, or another figure. Kept between sessions and shown to the other players; the companion of another player is moved on each computer, so it costs four bytes a packet.
+- People who sit in a car are lowered until the head is under the roof.
+- Start picture while the program starts and while the town loads.
+- Versions: the first bytes of the greeting never change, so any two versions can tell each other that they differ. The game then either offers the update (and joins by itself afterwards) or waits for the server to be updated. It comes back by itself after a restart of the server, also when the server was down at start. Places kept by an older server are carried over.
+- `server/check_sync.py` compares the packets in the game's source with those of the server and refuses a changed packet with an unchanged version number. `release.py` will not publish when it fails. Order of an update: release the game first, then the server.
+- Checked with `-DkLook`: three stand-in players with different figures, a server restart in the middle (back after 5 s), a newer server, and an older server that is replaced. Not checked: two real computers, and the update itself while joined.
+- Known limits: the figures are the same as among the passers-by, all of them men; clothes cannot be coloured; companions of others are not seen in cars, planes and rides.

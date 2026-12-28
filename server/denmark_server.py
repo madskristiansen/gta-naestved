@@ -3,13 +3,19 @@ python denmark_server.py [--port 7787] [--data ./world] [--players 16]     Acces
 Everything from outside is checked for size, numbers and rate before use. Protocol: game/Denmark/Source/Denmark/DkNet.cpp"""
 import argparse, hashlib, hmac, math, os, secrets, signal, socket, sqlite3, struct, sys, time
 from pathlib import Path
-MAGIC = 0x324E4B44; JOIN, TOKEN, WELCOME, STATE, HIT, AIR, BYE, NAME, FULL, SAVED, THING, ACK, DENY = range(1, 14)
-HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); GHOST0, GHOSTS, AWAY = 17, 24, 8
+MAGIC = 0x584E4B44; PROTO = 3   # MAGIC, the header, JOIN's first two bytes, TOKEN and OLD never change; PROTO goes up when anything else does (check_sync.py)
+JOIN, TOKEN, WELCOME, STATE, HIT, AIR, BYE, NAME, FULL, SAVED, THING, ACK, DENY, OLD = range(1, 15)
+HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B4B"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); GHOST0, GHOSTS, AWAY = 17, 24, 8
+GREW = {113: b"\xff\x32\x37\x01"}   # what a state kept by an older version (its length) lacks at the end
+def grown(b):
+    """A place from an older version of the server, in today's form."""
+    while len(b) in GREW: b += GREW[len(b)]
+    return b
 fine = lambda v, lim: all(math.isfinite(x) and abs(x) <= lim for x in v)
 def state(b):
-    """The unpacked state when it is believable, else None. 0-3 kind flags crafttype craft, 4 car, 7 turn, 10 speed, 13 steer, 14 person, 17 speed, 20 yaw, 21 craft, 24 turn, 27 speed, 30 model, 31 colour"""
+    """The unpacked state when it is believable, else None. 0-3 kind flags crafttype craft, 4 car, 7 turn, 10 speed, 13 steer, 14 person, 17 speed, 20 yaw, 21 craft, 24 turn, 27 speed, 30 model, 31 colour, 34 body, 35 height, 36 belly, 37 companion"""
     if len(b) != ST.size: return None
-    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and fine(s[4:7] + s[14:17] + s[21:24], 4e6) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
+    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and (s[34] < 7 or s[34] == 255) and s[35] < 101 and s[36] < 101 and s[37] & 127 < 9 and fine(s[4:7] + s[14:17] + s[21:24], 4e6) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
     return s if ok else None
 def blow(b):
     if len(b) != HT.size: return None
@@ -25,9 +31,9 @@ class World:
         if rebuild and d.execute("delete from hits where t<?", (time.time() - rebuild * 86400,)).rowcount: d.execute("delete from meta where k='world'")   # repaired houses: everybody starts again from the new list
         d.execute("delete from players where seen<?", (time.time() - 90 * 86400,))
         r = d.execute("select v from meta where k='world'").fetchone(); w.id = r[0] if r else secrets.randbits(31) | 1; d.execute("insert or replace into meta values('world',?)", (w.id,)); d.commit()
-        w.hits = [(who, b, 0) for who, b in d.execute("select who,b from hits order by n")]; w.crafts = dict(d.execute("select id,b from crafts")); w.saved = {k: [n, t, b] for k, n, t, b in d.execute("select key,name,seen,b from players") if state(b)}
+        w.hits = [(who, b, 0) for who, b in d.execute("select who,b from hits order by n")]; w.crafts = dict(d.execute("select id,b from crafts")); w.saved = {k: [n, t, b] for k, n, t, b in ((k, n, t, grown(b)) for k, n, t, b in d.execute("select key,name,seen,b from players")) if state(b)}
         w.fresh, w.dirty, w.moved, w.peers, w.ghosts, w.wrong, w.secret = len(w.hits), set(), set(), {}, {}, {}, secrets.token_bytes(16); w.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); w.so.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20); w.so.bind((bind, port)); w.so.settimeout(.02); w.stop = False; w.n = w.serial = 0; w.day = None; w.banned(); w.haunt()
-        w.log(f"world {w.id}: {len(w.hits)} blows, {len(w.saved)} players, {len(w.crafts)} moved craft; port {w.so.getsockname()[1]}, room for {w.players}, {'with' if code else 'WITHOUT'} access code")
+        w.log(f"world {w.id}: {len(w.hits)} blows, {len(w.saved)} players, {len(w.crafts)} moved craft; version {PROTO}, port {w.so.getsockname()[1]}, room for {w.players}, {'with' if code else 'WITHOUT'} access code")
     def banned(w):
         """ban.txt in the data folder: an address or the first 8+ characters of a player's mark from the log, one a line."""
         f = w.dir / "ban.txt"
@@ -62,6 +68,8 @@ class World:
         if t == JOIN:
             k = int.from_bytes(hmac.new(w.secret, repr(a).encode(), "sha256").digest()[:4], "little") | 1
             if n != k: return w.send(a, TOKEN, 0, k)   # has to show that it hears us, so answers cannot be aimed at others
+            if len(b) < 2 or int.from_bytes(b[:2], "little") != PROTO: return w.send(a, OLD, 0, PROTO)
+            b = b[2:]
             if p: return w.welcome(p)
             bad = [x for x in w.wrong.get(a[0], []) if x > now - 60]
             if len(bad) >= 8 or len(b) < 36: return w.send(a, DENY)

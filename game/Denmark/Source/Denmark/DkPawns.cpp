@@ -1,4 +1,5 @@
 #include "DkPawns.h"
+#include "DkGirl.h"
 #include "DkCraft.h"
 #include "DkPolice.h"
 #include "Components/PointLightComponent.h"
@@ -153,7 +154,11 @@ ADkCharacter::ADkCharacter()
 }
 void ADkCharacter::Tick(float Dt)
 {
-	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = .55f; A->Sit = Chair.IsValid() ? 1.f : 0.f; if (Chair.IsValid()) { A->Knee = Cast<ADkPlane>(Chair->GetOwner()) ? 22 : 74; A->Twist = 0; A->Play(TEXT("idle"), Dt); return; } if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D(), Dt, bBack); A->Twist = -Hip * .75f;
+	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = Fat; A->Sit = Chair.IsValid() ? 1.f : 0.f; if (Chair.IsValid()) { A->Knee = Cast<ADkPlane>(Chair->GetOwner()) ? 22 : 74; A->Twist = 0; A->Play(TEXT("idle"), Dt); if (const ADkCar* C = Cast<ADkCar>(Chair->GetOwner()); C && !IsHidden()) DkDuck(GetMesh(), Chair.Get(), C->Spec().High, Size); return; } if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D() / Size, Dt, bBack); A->Twist = -Hip * .75f;
+}
+void ADkCharacter::Wear(const FDkLook& L)
+{
+	USkeletalMesh* S = FDkLook::Model(L.Body); if (S && S != GetMesh()->GetSkeletalMeshAsset()) GetMesh()->SetSkeletalMesh(S); Size = L.Size(); Fat = L.Belly / 100.f; GetMesh()->SetRelativeScale3D(FVector(Size)); if (Chair.IsValid()) GetMesh()->SetRelativeLocation(FVector(0, 0, -7 - 83 * Size));
 }
 void ADkCharacter::Go(const FVector& Want, float Dt)
 { // the body faces where one looks; the hips turn towards the way one goes, and beyond the side one walks backwards
@@ -163,11 +168,11 @@ void ADkCharacter::Go(const FVector& Want, float Dt)
 }
 void ADkCharacter::Sit(USceneComponent* To, const FTransform& Seat, bool bHold)
 {
-	bHeld = bHold; Chair = To; GetCharacterMovement()->StopMovementImmediately(); GetCharacterMovement()->DisableMovement(); SetActorEnableCollision(false); bUseControllerRotationYaw = false; AttachToComponent(To, FAttachmentTransformRules::SnapToTargetNotIncludingScale); SetActorRelativeTransform(FTransform(FQuat::Identity, FVector(0, 0, SeatZ)) * Seat); SetActorHiddenInGame(false);
+	bHeld = bHold; Chair = To; GetCharacterMovement()->StopMovementImmediately(); GetCharacterMovement()->DisableMovement(); SetActorEnableCollision(false); bUseControllerRotationYaw = false; AttachToComponent(To, FAttachmentTransformRules::SnapToTargetNotIncludingScale); SetActorRelativeTransform(FTransform(FQuat::Identity, FVector(0, 0, SeatZ)) * Seat); GetMesh()->SetRelativeLocation(FVector(0, 0, -7 - 83 * Size)); /* the hips stay on the seat */ SetActorHiddenInGame(false);
 }
 void ADkCharacter::Stand(const FVector& At)
 {
-	bHeld = false; Chair = nullptr; const float y = GetActorRotation().Yaw; DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); SetActorScale3D(FVector(1)); SetActorLocationAndRotation(At, FRotator(0, y, 0), false, nullptr, ETeleportType::TeleportPhysics); bUseControllerRotationYaw = bFirst; SetActorEnableCollision(true); SetActorHiddenInGame(false); GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	bHeld = false; Chair = nullptr; const float y = GetActorRotation().Yaw; DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); SetActorScale3D(FVector(1)); GetMesh()->SetRelativeLocation(FVector(0, 0, -90)); SetActorLocationAndRotation(At, FRotator(0, y, 0), false, nullptr, ETeleportType::TeleportPhysics); bUseControllerRotationYaw = bFirst; SetActorEnableCollision(true); SetActorHiddenInGame(false); GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 }
 void ADkCharacter::Ride(APawn* P)
 {

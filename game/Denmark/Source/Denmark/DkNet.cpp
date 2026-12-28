@@ -6,6 +6,7 @@
 #include "DkPawns.h"
 #include "DkWeather.h"
 #include "DkWorld.h"
+#include "DkUpdate.h"
 #include "Animation/AnimSequence.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -26,18 +27,20 @@
 #include "Async/Async.h"
 #include "Misc/SecureHash.h"
 
-static constexpr uint32 MAGIC = 0x324E4B44; // "DKN2": both sides must speak the same version
+static constexpr uint32 MAGIC = 0x584E4B44; // "DKNX". This, the header, JOIN's first two bytes, TOKEN and OLD never change: that is how two versions can tell each other that they differ
+static constexpr uint16 PROTO = 3; // goes up when any other packet changes, here and in server/denmark_server.py; server/check_sync.py watches over it
 #pragma pack(push, 1)
 struct FHead { uint32 M; uint8 T, Id; uint32 N; };
 #pragma pack(pop)
-enum : uint8 { T_JOIN = 1, T_TOKEN, T_WELCOME, T_STATE, T_HIT, T_AIR, T_BYE, T_NAME, T_FULL, T_SAVED, T_THING, T_ACK, T_DENY }; // from T_SAVED on: only with server/denmark_server.py
+enum : uint8 { T_JOIN = 1, T_TOKEN, T_WELCOME, T_STATE, T_HIT, T_AIR, T_BYE, T_NAME, T_FULL, T_SAVED, T_THING, T_ACK, T_DENY, T_OLD }; // from T_SAVED on: only with server/denmark_server.py
 #pragma pack(push, 1)
 struct FThing { int16 Id; float P[3], R[3]; };
 #pragma pack(pop)
+static_assert(sizeof(FHead) == 10 && sizeof(FDkState) == 117 && sizeof(FDkHit) == 56 && sizeof(FThing) == 26 && sizeof(FDkAir) == 56, "a packet changed: raise PROTO here and in the server, and mend server/denmark_server.py");
 static FVector V3(const float* p) { return FVector(p[0], p[1], p[2]); } static void Put(float* p, const FVector& v) { p[0] = v.X; p[1] = v.Y; p[2] = v.Z; }
 static bool Good(const float* p, int32 n, float Lim) { for (int32 i = 0; i < n; i++) if (!FMath::IsFinite(p[i]) || FMath::Abs(p[i]) > Lim) return false; return true; }
 static bool Good(const FDkHit& H) { return Good(H.Pos, 3, 4e6f) && Good(H.Dir, 3, 1.01f) && Good(H.Vel, 3, 2e4f) && Good(&H.Half, 1, 300) && Good(&H.Top, 1, 400) && Good(&H.Ground, 1, 4e6f) && Good(&H.Len, 1, 400); }
-static bool Good(const FDkState& S) { return S.Kind < 3 && S.CraftType < 4 && Good(S.Car, 3, 4e6f) && Good(S.CarR, 3, 720) && Good(S.CarV, 3, 3e4f) && Good(&S.Steer, 1, 90) && Good(S.P, 3, 4e6f) && Good(S.PV, 3, 3e4f) && Good(&S.Yaw, 1, 720) && Good(S.C, 3, 4e6f) && Good(S.CR, 3, 720) && Good(S.CV, 3, 3e4f) && S.Model < FDkModel::Num; }
+static bool Good(const FDkState& S) { return S.Kind < 3 && S.CraftType < 4 && Good(S.Car, 3, 4e6f) && Good(S.CarR, 3, 720) && Good(S.CarV, 3, 3e4f) && Good(&S.Steer, 1, 90) && Good(S.P, 3, 4e6f) && Good(S.PV, 3, 3e4f) && Good(&S.Yaw, 1, 720) && Good(S.C, 3, 4e6f) && Good(S.CR, 3, 720) && Good(S.CV, 3, 3e4f) && S.Model < FDkModel::Num && S.Look.Good(); }
 
 // ------------------------------------------------------------------ the others
 ADkGuest::ADkGuest()
@@ -55,10 +58,16 @@ FVector ADkGuest::Head() const { return S.Kind == 1 ? CarBox->GetComponentLocati
 void ADkGuest::Take(const FDkState& N)
 {
 	S = N; Got = FPlatformTime::Seconds(); bAny = true; Dress();
-	if (!Man->GetSkeletalMeshAsset()) { static const TCHAR* L[] = { TEXT("p05"), TEXT("p13"), TEXT("p14"), TEXT("p03"), TEXT("p08"), TEXT("p12"), TEXT("p02") }; Man->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/People/SK_%s.SK_%s"), L[Id % 7], L[Id % 7]))); }
+	Figure();
 	const bool foot = S.Kind == 0, craft = S.Kind == 2; if (Man->IsVisible() != foot) { Man->SetVisibility(foot); Cap->SetCollisionEnabled(foot ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); } for (auto& L : Heads) L->SetVisibility((S.Flags & 4) != 0);
 	if (craft && Shown != S.CraftType) { Shown = S.CraftType; static const TCHAR* L[] = { TEXT("Plane"), TEXT("Motorboat"), TEXT("Sailboat"), TEXT("Dinghy") }; auto M = [](const TCHAR* n) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_%s.DK_%s"), n, n)); }; CraftM[0]->SetStaticMesh(M(L[Shown])); CraftM[1]->SetStaticMesh(Shown ? nullptr : M(TEXT("Disc"))); CraftBox->SetBoxExtent(Shown == 0 ? FVector(190, 60, 45) : Shown == 1 ? FVector(300, 105, 30) : Shown == 2 ? FVector(430, 130, 30) : FVector(195, 75, 30)); CraftBox->SetVisibility(true, true); CraftBox->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); CraftBox->SetWorldLocation(V3(S.C)); }
 	if (!craft) Free(); else if (Taken != S.Craft) { Free(); Taken = S.Craft; }
+}
+FTransform ADkGuest::Stands() const { return Cap->GetComponentTransform(); }
+void ADkGuest::Figure()
+{ // the body they chose, and who walks along
+	const int32 b = S.Look.Body < FDkLook::Bodies ? S.Look.Body : 1 + Id % (FDkLook::Bodies - 1); if (b != Body) { Body = b; Man->SetSkeletalMesh(FDkLook::Model(b)); } if (Man->GetRelativeScale3D().X != S.Look.Size()) Man->SetRelativeScale3D(FVector(S.Look.Size()));
+	const int32 k = S.Flags & 8 ? 0 : S.Look.Mate & 127; const bool f = (S.Look.Mate & 128) != 0; if (k && !Mate) { Mate = GetWorld()->SpawnActor<ADkMate>(); Mate->Of = this; } if (Mate) { if (Mate->bFancy != f) Mate->Dress(f); Mate->Become(k); }
 }
 void ADkGuest::Dress()
 { // the model and colour they drive
@@ -70,7 +79,7 @@ void ADkGuest::Free()
 { // they climbed out: the craft now stands where they left it, for everybody
 	if (Shown < 0) return; CraftBox->SetVisibility(false, true); CraftBox->SetCollisionEnabled(ECollisionEnabled::NoCollision); const FTransform X = CraftBox->GetComponentTransform(); Shown = -1; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (PC && PC->Sites) for (ADkCraft* C : PC->Sites->Crafts) if (IsValid(C) && C->Id == Taken && C->bTaken) { C->bTaken = false; C->SetActorHiddenInGame(false); C->SetActorEnableCollision(true); C->Place(X.GetLocation(), X.Rotator(), FVector::ZeroVector); } Taken = -1;
 }
-void ADkGuest::Leave() { Free(); Destroy(); }
+void ADkGuest::Leave() { Free(); if (Mate) Mate->Destroy(); Destroy(); }
 void ADkGuest::Move(USceneComponent* C, const float* P, const FRotator& R, const float* V, float Dt)
 { // carries on along the last known velocity, and closes the gap smoothly
 	const double age = FMath::Min(.35, FPlatformTime::Seconds() - Got); const FVector T = V3(P) + V3(V) * age, L = C->GetComponentLocation(); const bool jump = bFresh || FVector::Dist(T, L) > 2500; const float a = jump ? 1 : 1 - FMath::Exp(-Dt * 14); C->SetWorldLocationAndRotation(FMath::Lerp(L + (jump ? FVector::ZeroVector : V3(V) * Dt), T, a), FQuat::Slerp(C->GetComponentQuat(), R.Quaternion(), a));
@@ -80,7 +89,7 @@ void ADkGuest::Tick(float Dt)
 	Super::Tick(Dt); if (!bAny) return; const FRotator r(S.CarR[0], S.CarR[1], S.CarR[2]); FDkState Q = S; Put(Q.Car, V3(S.Car) + r.RotateVector(FVector(0, 0, MidZ))); Move(CarBox, Q.Car, r, S.CarV, Dt); Roll = FMath::Fmod(Roll - FMath::RadiansToDegrees(float(V3(S.CarV) | r.Vector()) / WheelR) * Dt, 360.f); for (int32 i = 0; i < 4; i++) CarM[2 + i]->SetRelativeRotation(FQuat(FRotator(0, i < 2 ? S.Steer : 0, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, i % 2 ? 180 : 0, 0)));
 	if (S.Kind == 0)
 	{
-		Move(Cap, S.P, FRotator(0, S.Yaw, 0), S.PV, Dt); const float v = V3(S.PV).Size2D(); const bool air = S.Flags & 1; if (UDkAnim* A = UDkAnim::On(Man)) { if (air) A->Play(TEXT("run"), Dt, .12f); else if (S.Flags & 2) A->Play(TEXT("crouch"), Dt); else A->Gait(v, Dt); }
+		Move(Cap, S.P, FRotator(0, S.Yaw, 0), S.PV, Dt); const float v = V3(S.PV).Size2D(); const bool air = S.Flags & 1; if (UDkAnim* A = UDkAnim::On(Man)) { A->Belly = S.Look.Belly / 100.f; if (air) A->Play(TEXT("run"), Dt, .12f); else if (S.Flags & 2) A->Play(TEXT("crouch"), Dt); else A->Gait(v / S.Look.Size(), Dt); }
 	}
 	if (S.Kind == 2) { Move(CraftBox, S.C, FRotator(S.CR[0], S.CR[1], S.CR[2]), S.CV, Dt); if (const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController())) if (PC->Sites) for (ADkCraft* C : PC->Sites->Crafts) if (IsValid(C) && C->Id == Taken && !C->bTaken && !C->GetController()) { C->bTaken = true; C->SetActorHiddenInGame(true); C->SetActorEnableCollision(false); } }
 	bFresh = false;
@@ -93,7 +102,7 @@ void ADkNet::BeginPlay()
 {
 	Super::BeginPlay(); Name = TEXT("Spiller"); GConfig->GetString(TEXT("Denmark"), TEXT("PlayerName"), Name, GGameUserSettingsIni); FParse::Value(FCommandLine::Get(), TEXT("DkName="), Name); Secret = uint32(FMath::Rand()) << 16 ^ FPlatformTime::Cycles(); FString A, K; auto Ini = [](const TCHAR* n, FString& v) { GConfig->GetString(TEXT("Denmark"), n, v, GGameUserSettingsIni); }; Ini(TEXT("ServerAddress"), Address); Ini(TEXT("ServerCode"), Code); Ini(TEXT("PlayerKey"), K); if (K.Len() != 32) { K = FGuid::NewGuid().ToString(EGuidFormats::Digits); GConfig->SetString(TEXT("Denmark"), TEXT("PlayerKey"), *K, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); } /* this key is who we are to a server: it finds our place again by it */
 	FParse::Value(FCommandLine::Get(), TEXT("DkCode="), Code); FParse::Value(FCommandLine::Get(), TEXT("DkKey="), K); if (K.Len() == 32) HexToBytes(K, MyKey); bool bAuto = false; GConfig->GetBool(TEXT("Denmark"), TEXT("ServerAuto"), bAuto, GGameUserSettingsIni);
-	if (FParse::Param(FCommandLine::Get(), TEXT("DkHost"))) Host(); else if (FParse::Value(FCommandLine::Get(), TEXT("DkJoin="), A)) Join(A == TEXT("lan") ? FString() : A); else if (bAuto && !Address.IsEmpty() && !FApp::IsUnattended()) Join(Address);
+	if (FParse::Param(FCommandLine::Get(), TEXT("DkHost"))) Host(); else if (FParse::Value(FCommandLine::Get(), TEXT("DkJoin="), A)) Join(A == TEXT("lan") ? FString() : A); else if (bAuto && !Address.IsEmpty() && !FApp::IsUnattended()) { Join(Address); Again = FPlatformTime::Seconds() + 5; /* keeps trying when the server is down just now */ }
 }
 void ADkNet::Remember(bool b) { GConfig->SetString(TEXT("Denmark"), TEXT("ServerAddress"), *Address, GGameUserSettingsIni); GConfig->SetString(TEXT("Denmark"), TEXT("ServerCode"), *Code, GGameUserSettingsIni); GConfig->SetBool(TEXT("Denmark"), TEXT("ServerAuto"), b, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
 void ADkNet::EndPlay(const EEndPlayReason::Type R) { Stop(); Super::EndPlay(R); }
@@ -127,7 +136,7 @@ void ADkNet::Hit(int32 From, const FDkHit& H)
 }
 void ADkNet::Mine(FDkState& S) const
 {
-	FMemory::Memzero(S); S.Craft = -1; S.Model = FDkModel::Own; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC) return; auto Rot = [](float* p, const FRotator& r) { p[0] = r.Pitch; p[1] = r.Yaw; p[2] = r.Roll; };
+	FMemory::Memzero(&S, sizeof S); S.Craft = -1; S.Look = FDkLook(); S.Model = FDkModel::Own; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC) return; S.Look = PC->Look; auto Rot = [](float* p, const FRotator& r) { p[0] = r.Pitch; p[1] = r.Yaw; p[2] = r.Roll; };
 	if (const ADkCar* C = PC->Car()) { S.Model = C->Model; const FColor c = C->Colour.ToFColor(true); S.Col[0] = c.R; S.Col[1] = c.G; S.Col[2] = c.B; Put(S.Car, C->GetActorLocation()); Rot(S.CarR, C->GetActorRotation()); Put(S.CarV, C->GetVelocity()); S.Steer = FMath::Clamp(C->Wheels[0]->GetRelativeRotation().Yaw, -45.f, 45.f); if (C->Heads.Num() && C->Heads[0]->IsVisible()) S.Flags |= 4; } S.Kind = PC->InCar() ? 1 : PC->InCraft() ? 2 : 0;
 	if (const ACharacter* M = Cast<ACharacter>(PC->GetPawn())) { Put(S.P, M->GetActorLocation()); Put(S.PV, M->GetVelocity()); S.Yaw = M->GetActorRotation().Yaw; if (const ADkCharacter* H = Cast<ADkCharacter>(M)) if (H->AirT > .22f) S.Flags |= 1; if (M->bIsCrouched) S.Flags |= 2; }
 	if (const ADkCraft* C = PC->InCraft()) { S.Craft = C->Id; const ADkBoat* B = Cast<ADkBoat>(C); S.CraftType = !B ? 0 : B->Kind == TEXT("sail") ? 2 : B->Kind == TEXT("dinghy") ? 3 : 1; Put(S.C, C->GetActorLocation()); Rot(S.CR, C->GetActorRotation()); Put(S.CV, C->GetVelocity()); }
@@ -140,7 +149,7 @@ void ADkNet::Handle(const uint8* D, int32 Len, const FInternetAddr& A)
 		FPeer* P = Peers.FindByPredicate([&](const FPeer& p) { return *p.A == A; });
 		if (H.T == T_JOIN)
 		{ // the caller first has to prove that it can hear us, so nobody can aim our answers at a third party
-			const uint32 k = Key(A); if (Len < 36 && H.N == k) return; if (H.N != k) { Send(T_TOKEN, 0, k, nullptr, 0, A); return; } if (!P) { if (Peers.Num() >= Max - 1) { Send(T_FULL, 0, 0, nullptr, 0, A); return; } int32 id = 1; while (Peers.ContainsByPredicate([&](const FPeer& p) { return p.Id == id; })) id++; FPeer N; N.A = A.Clone(); N.Id = id; N.Heard = t; P = &Peers[Peers.Add(N)]; Call(Guest(id, true), Text(D + 36, Len - 36)); UE_LOG(LogTemp, Display, TEXT("DK net: player %d joined"), id); for (auto It = Seen.CreateIterator(); It; ++It) if (*It >> 32 == uint64(id)) It.RemoveCurrent(); }
+			const uint32 k = Key(A); if (H.N != k) { Send(T_TOKEN, 0, k, nullptr, 0, A); return; } if (Len < 2) return; uint16 v; FMemory::Memcpy(&v, D, 2); if (v != PROTO) { Send(T_OLD, 1, PROTO, nullptr, 0, A); return; } D += 2; Len -= 2; if (Len < 36) return; if (!P) { if (Peers.Num() >= Max - 1) { Send(T_FULL, 0, 0, nullptr, 0, A); return; } int32 id = 1; while (Peers.ContainsByPredicate([&](const FPeer& p) { return p.Id == id; })) id++; FPeer N; N.A = A.Clone(); N.Id = id; N.Heard = t; P = &Peers[Peers.Add(N)]; Call(Guest(id, true), Text(D + 36, Len - 36)); UE_LOG(LogTemp, Display, TEXT("DK net: player %d joined"), id); for (auto It = Seen.CreateIterator(); It; ++It) if (*It >> 32 == uint64(id)) It.RemoveCurrent(); }
 			P->Heard = t; Send(T_WELCOME, P->Id, 0, nullptr, 0, A); return;
 		}
 		if (!P) return; P->Heard = t; if (H.T == T_BYE) { const int32 id = P->Id; Drop(id); Spread(T_BYE, id, 0, nullptr, 0); return; }
@@ -148,13 +157,19 @@ void ADkNet::Handle(const uint8* D, int32 Len, const FInternetAddr& A)
 		return;
 	}
 	if (H.T == T_TOKEN && !bIn) { To = A.Clone(); Token = H.N; Hello = 0; return; } if (!To || !(*To == A)) return; Heard = t;
+	if (H.T == T_OLD && !bIn)
+	{ // the two sides are of different versions. A server that is behind is about to be updated; one that is ahead needs this game updated
+		const bool newer = H.N > PROTO, host = H.Id == 1; UE_LOG(LogTemp, Display, TEXT("DK net: the other side speaks version %u, this game %d"), H.N, PROTO); const FString A0 = Address; Stop(); Address = A0;
+		if (newer) { Said = TEXT("Der er en ny version af spillet. Tryk U for at opdatere"); if (!host) Remember(true); /* joins by itself after the update */ if (ADkUpdate* Up = ADkUpdate::Get(this)) Up->Check(true); }
+		else if (host) Said = TEXT("V\u00e6rtens spil er en \u00e6ldre version. V\u00e6rten skal opdatere"); else { Said = TEXT("Serveren er ved at blive opdateret. Pr\u00f8ver igen..."); Again = t + 15; } return;
+	}
 	if (H.T == T_FULL) { Stop(); Said = TEXT("Spillet er fuldt"); return; } if (H.T == T_DENY) { Stop(); Said = TEXT("Forkert adgangskode"); UE_LOG(LogTemp, Display, TEXT("DK net: wrong code")); return; }
 	auto Enter = [&](int32 Id) { bIn = true; Me = Id; UE_LOG(LogTemp, Display, TEXT("DK net: joined as player %d%s"), Me, bServer ? TEXT(" on a server") : TEXT("")); if (ADkWeather* W = ADkWeather::Get(this)) { if (bServer) W->Shared(true); else W->Guided(true); } if (bServer && !FApp::IsUnattended()) Remember(true); }; ADkPlayerController* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController());
 	if (H.T == T_WELCOME) { if (bIn) return; if (Len == 12) { uint32 w[3]; FMemory::Memcpy(w, D, 12); if (w[0] != World) { World = w[0]; Past.Empty(); Did.Empty(); Until.Empty(); } bServer = true; if (w[2] && !bPlaced) { Me = H.Id; return; /* first our saved place, or we would overwrite it */ } bPlaced = true; } Enter(H.Id); return; }
 	if (H.T == T_SAVED && bServer && !bIn && !bPlaced && Len == sizeof(FDkState)) { FDkState S; FMemory::Memcpy(&S, D, Len); if (!PC || !PC->bStarted) return; bPlaced = true; if (Good(S)) PC->Restore(S); Enter(H.Id); return; } if (!bIn) return;
 	if (bServer && H.T == T_HIT && Len == sizeof(FDkHit)) { FDkHit K; FMemory::Memcpy(&K, D, Len); if (H.N <= uint32(Past.Num()) || H.N > uint32(Past.Num()) + 5000) return; if (!Good(K)) K.Len = -1; /* keeps its number, does nothing */ Early.Add(H.N, { K, H.Id == Me }); while (const auto* q = Early.Find(Past.Num() + 1)) { Past.Add(q->Key); Did.Add(q->Value || q->Key.Len < 0); Early.Remove(Past.Num()); } return; }
 	if (H.T == T_THING && Len == sizeof(FThing)) { FThing K; FMemory::Memcpy(&K, D, Len); if (Good(K.P, 3, 4e6f) && Good(K.R, 3, 720) && PC && PC->Sites) for (ADkCraft* C : PC->Sites->Crafts) if (IsValid(C) && C->Id == K.Id && !C->bTaken && !C->GetController() && FVector::Dist(C->GetActorLocation(), V3(K.P)) > 300) { C->Place(V3(K.P), FRotator(K.R[0], K.R[1], K.R[2]), FVector::ZeroVector); UE_LOG(LogTemp, Display, TEXT("DK net: craft %d stands where it was left"), C->Id); } return; }
-	if (H.T == T_BYE) { if (H.Id == 0) { const bool sv = bServer; const FString A0 = Address; Stop(); Said = sv ? TEXT("Den f\u00e6lles verden er lukket. Pr\u00f8ver igen...") : TEXT("V\u00e6rten lukkede spillet"); if (sv) { Address = A0; Again = t + 5; } UE_LOG(LogTemp, Display, TEXT("DK net: the host left")); } else Drop(H.Id); }
+	if (H.T == T_BYE) { if (H.Id == 0) { const bool sv = bServer; const FString A0 = Address; Stop(); Said = sv ? TEXT("Serveren genstarter. Du kommer selv med igen...") : TEXT("V\u00e6rten lukkede spillet"); if (sv) { Address = A0; Again = t + 5; } UE_LOG(LogTemp, Display, TEXT("DK net: the host left")); } else Drop(H.Id); }
 	else if (H.T == T_STATE && Len == sizeof(FDkState) && H.Id < 64) { FDkState S; FMemory::Memcpy(&S, D, Len); if (!Good(S)) return; if (ADkGuest* G = Guest(H.Id, true)) if (H.N > G->Seq) { G->Seq = H.N; G->Heard = t; G->Take(S); } }
 	else if (H.T == T_HIT && Len == sizeof(FDkHit) && H.Id != Me) { FDkHit K; FMemory::Memcpy(&K, D, Len); Hit(H.Id, K); }
 	else if (H.T == T_NAME && H.Id != Me) Call(Guest(H.Id, false), Text(D, Len));
@@ -164,7 +179,7 @@ void ADkNet::Read() { uint8 B[1024]; int32 n = 0; TSharedRef<FInternetAddr> A = 
 void ADkNet::Tick(float Dt)
 {
 	Super::Tick(Dt); if (!So) { if (Again > 0 && FPlatformTime::Seconds() > Again) { const FString A = Address; Join(A); Again = FPlatformTime::Seconds() + 5; } return; } Read(); if (!So) return; const double t = FPlatformTime::Seconds(); const FTCHARToUTF8 U(*Name.Left(20));
-	if (Mode == 2 && !bIn) { if (t > Began + 12) { const bool sv = Again > 0; Stop(); if (sv) Again = t + 10; Said = sv ? TEXT("Den f\u00e6lles verden svarer ikke. Pr\u00f8ver igen...") : TEXT("Fandt ikke noget spil"); UE_LOG(LogTemp, Display, TEXT("DK net: found no game")); return; } if (t > Hello) { Hello = t + .7; if (To) { uint8 B[120]; const FTCHARToUTF8 c(*Code.TrimStartAndEnd()); FSHA1::HMACBuffer(c.Get(), c.Length(), &Token, 4, B); FMemory::Memcpy(B + 20, MyKey, 16); const int32 n = FMath::Min(80, U.Length()); FMemory::Memcpy(B + 36, U.Get(), n); Send(T_JOIN, 0, Token, B, 36 + n, *To); } } return; }
+	if (Mode == 2 && !bIn) { if (t > Began + 12) { const bool sv = Again > 0; Stop(); if (sv) Again = t + 10; Said = sv ? TEXT("Den f\u00e6lles verden svarer ikke. Pr\u00f8ver igen...") : TEXT("Fandt ikke noget spil"); UE_LOG(LogTemp, Display, TEXT("DK net: found no game")); return; } if (t > Hello) { Hello = t + .7; if (To) { uint8 B[120]; static const uint16 Pr = [] { int32 v = PROTO; FParse::Value(FCommandLine::Get(), TEXT("DkProto="), v); return uint16(v); }(); FMemory::Memcpy(B, &Pr, 2); const FTCHARToUTF8 c(*Code.TrimStartAndEnd()); FSHA1::HMACBuffer(c.Get(), c.Length(), &Token, 4, B + 2); FMemory::Memcpy(B + 22, MyKey, 16); const int32 n = FMath::Min(80, U.Length()); FMemory::Memcpy(B + 38, U.Get(), n); Send(T_JOIN, 0, Token, B, 38 + n, *To); } } return; }
 	if (Mode == 2 && t > Heard + 8) { const bool sv = bServer; Stop(); Said = TEXT("Mistede forbindelsen"); if (sv) Again = t + 3; UE_LOG(LogTemp, Display, TEXT("DK net: lost the host")); return; } if (Mode == 1) for (int32 i = Peers.Num(); i--;) if (t > Peers[i].Heard + 8) { const int32 id = Peers[i].Id; Drop(id); Spread(T_BYE, id, 0, nullptr, 0); }
 	const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC || !PC->bStarted) return;
 	if (bServer) { if (t > NextAck) { NextAck = t + .2; Send(T_ACK, Me, Past.Num(), nullptr, 0, *To); for (int32 i = Guests.Num(); i--;) if (Guests[i] && t > Guests[i]->Heard + 12) Drop(Guests[i]->Id); } if (!PC->bRestore) Relive(t); }
