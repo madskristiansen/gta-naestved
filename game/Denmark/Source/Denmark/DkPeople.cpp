@@ -1,4 +1,5 @@
 #include "DkPeople.h"
+#include "DkPolice.h"
 #include "DkLife.h"
 #include "DkAnim.h"
 #include "Animation/AnimSequence.h"
@@ -105,7 +106,7 @@ void ADkPeople::Tick(float Dt)
 	for (int32 i = All.Num() - 1; i >= 0; i--) if (!All[i] || (All[i]->bStuck && !All[i]->bChat) || FVector::Dist2D(All[i]->GetActorLocation(), P) > 15000) { if (All[i]) All[i]->Destroy(); All.RemoveAt(i); }
 	if (const ADkCar* Car = Cast<ADkCar>(PC->GetPawn())) { const FVector V = Car->GetVelocity(); const double v = V.Size2D(); const FTransform X = Car->GetActorTransform(); if (v > 150) for (ADkPerson* A : All) if (!A->bPost && !A->bDown)
 		{ // under the bumper?
-			const FVector l = X.InverseTransformPosition(A->GetActorLocation()), vl = X.InverseTransformVectorNoScale(V); if (FMath::Abs(l.Y) > 112 || l.X > 250 + FMath::Max(0., vl.X) * Dt * 1.5 || l.X < -255 + FMath::Min(0., vl.X) * Dt * 1.5 || FMath::Abs(l.Z - 80) > 130) continue; const FVector p = A->GetActorLocation() + FVector(0, 0, -5); A->Struck(V, p); if (ADkGore* G = ADkGore::Get(this)) if (v > 330) G->Burst(p, V * .8, FMath::Clamp(float(v - 300) / 1500, .08f, 1.f), Car->GetRootComponent(), FVector(232, 88, 60)); const_cast<ADkCar*>(Car)->GetMesh()->SetPhysicsLinearVelocity(V * (1530. / 1605.)); UE_LOG(LogTemp, Display, TEXT("DK hit %s at %.0f km/h, blood marks %d"), *A->Name(), v * .036, ADkGore::Get(this) ? ADkGore::Get(this)->Marks() : 0); CrashAt = -100; Crash(P);
+			const FVector l = X.InverseTransformPosition(A->GetActorLocation()), vl = X.InverseTransformVectorNoScale(V); if (FMath::Abs(l.Y) > 112 || l.X > 250 + FMath::Max(0., vl.X) * Dt * 1.5 || l.X < -255 + FMath::Min(0., vl.X) * Dt * 1.5 || FMath::Abs(l.Z - 80) > 130) continue; const FVector p = A->GetActorLocation() + FVector(0, 0, -5); A->Struck(V, p); if (ADkGore* G = ADkGore::Get(this)) if (v > 330) G->Burst(p, V * .8, FMath::Clamp(float(v - 300) / 1500, .08f, 1.f), Car->GetRootComponent(), FVector(232, 88, 60)); const_cast<ADkCar*>(Car)->GetMesh()->SetPhysicsLinearVelocity(V * (1530. / 1605.)); UE_LOG(LogTemp, Display, TEXT("DK hit %s at %.0f km/h, blood marks %d"), *A->Name(), v * .036, ADkGore::Get(this) ? ADkGore::Get(this)->Marks() : 0); CrashAt = -100; Crash(P); if (ADkPolice* O = ADkPolice::Get(this)) O->Report(ADkPolice::Person);
 		}
 		if (v > 300) for (ADkPerson* A : All) if (!A->bPost && !A->bDown && A->Who % 5 < 2 /* the others are looking at their phone */) { const FVector q = A->GetActorLocation() - P, d = V / v; const double f = q | d, s = FMath::Abs(FVector::CrossProduct(d, q).Z); if (f > 0 && f < 250 + v * 1.1 && s < 210) A->Dodge(P, V); } }
 	int32 up = 0; for (const ADkPerson* A : All) up += A && !A->bDown; if (up >= 14 || All.Num() > 40) return; TArray<int32> E; W->Nav.EdgesNear(C, 110, E); if (!E.Num()) return;

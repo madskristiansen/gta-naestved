@@ -78,6 +78,15 @@ bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>
 	Metres = 0; for (int32 k = 1; k < Path.Num(); k++) Metres += (Path[k] - Path[k - 1]).Size(); Seconds = 0; for (int32 e : PE) Seconds += Time(Edges[e]); return Path.Num() > 1;
 }
 
+int32 FDkNav::Toward(int32 N, int32 Came, const FVector2D& To, float* Sec) const
+{
+	FVector2D s; const int32 eb = Nearest(To, FVector2D::ZeroVector, 600, true, false, &s, nullptr, FString(), 3); if (eb < 0) return -1; const FDkEdge& B = Edges[eb]; const double la = FVector2D::Distance(s, B.P[0]), lb = FVector2D::Distance(s, B.P.Last()); auto Time = [](const FDkEdge& E) { return E.Len / (FMath::Max(10, E.Speed) / 3.6 * .85) * (E.Cls == TEXT("service") || E.Cls == TEXT("track") ? 2.5 : 1.) + 1.5; };
+	struct Q { double f, g; int32 n, First; bool operator<(const Q& o) const { return f < o.f; } }; TArray<Q> H; TMap<int32, double> G; auto Heu = [&](int32 n) { return (FVector2D(Nodes[n]) - s).Size() / 36.; }; H.HeapPush({ Heu(N), 0, N, -1 }); G.Add(N, 0); double best = 1e18; int32 R = -1; TSet<int32> Done;
+	while (H.Num()) { Q q; H.HeapPop(q); if (q.f >= best) break; if (Done.Contains(q.n)) continue; Done.Add(q.n); const double u = eb == Came && q.n == N ? 6 : 0; if (q.n == B.A && B.OneWay >= 0 && q.g + la / 10 + u < best) { best = q.g + la / 10 + u; R = q.First < 0 ? eb : q.First; } if (q.n == B.B && B.OneWay <= 0 && q.g + lb / 10 + u < best) { best = q.g + lb / 10 + u; R = q.First < 0 ? eb : q.First; }
+		for (int32 e : Out[q.n]) { const FDkEdge& E = Edges[e]; const int32 m = E.A == q.n ? E.B : E.A; const double g = q.g + Time(E) + (e == Came && q.n == N ? 6 : 0); const double* o = G.Find(m); if (!o || g < *o) { G.Add(m, g); H.HeapPush({ g + Heu(m), g, m, q.First < 0 ? e : q.First }); } } }
+	if (Sec) *Sec = float(best); return R;
+}
+
 TArray<FDkPlace> FDkNav::Search(const FString& Q0, int32 Max) const
 {
 	const FString Q = Q0.TrimStartAndEnd(); TArray<FDkPlace> R; if (Q.Len() < 2) return R; TArray<TPair<int32, int32>> S;

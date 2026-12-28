@@ -123,6 +123,23 @@ print("rides", [(len(a["p"]), round(max(p[2] - p[3] for p in a["p"]), 1)) for a 
 REACH = dict(city=3200, town=2600, village=1100, suburb=0, hamlet=450)   # how far a place's name is taken to reach, metres (a judgement, OSM has no figure)
 towns = [[e["tags"]["name"], *[round(v, 1) for v in T.transform(e["lon"], e["lat"])], REACH[e["tags"]["place"]]] for e in load_osm(r) if e["type"] == "node" and (e.get("tags") or {}).get("place") in REACH and REACH[e["tags"]["place"]] and e["tags"].get("name")]
 print("towns", len(towns), [t[0] for t in towns if t[3] > 1000])
-out = dict(ladders=ladders, rides=rides, towns=towns, marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
+# police stations: the sign goes on the wall nearest to the mapped place, patrol cars stand along the nearest parking aisle (both assumed)
+police = []; ways = [(e.get("tags") or {}, [T.transform(p["lon"], p["lat"]) for p in e["geometry"] if p]) for e in load_osm(r) if e["type"] == "way" and e.get("geometry")]; blds = [Polygon(P) for t, P in ways if "building" in t and len(P) > 3]; aisles = [LineString(P) for t, P in ways if t.get("highway") == "service" and t.get("service") in ("parking_aisle", None) and len(P) > 1]; seen = set()
+for e in load_osm(r):
+    t = e.get("tags") or {}
+    if t.get("amenity") != "police" or (e["type"], e["id"]) in seen: continue
+    seen.add((e["type"], e["id"])); P = [T.transform(q["lon"], q["lat"]) for q in (e.get("geometry") or [e]) if q and "lon" in q]
+    if not P or not all(map(inside, P)): continue
+    c = Point(np.mean(P, 0)); near_ = [b for b in blds if b.is_valid and b.area > 150 and b.distance(c) < 60]
+    if not near_: continue
+    b = min(near_, key=lambda b: b.distance(c)); q = np.array(b.exterior.coords); sgn = 1 if b.exterior.is_ccw else -1; W_ = [(LineString([u, v]).distance(c), i) for i, (u, v) in enumerate(zip(q, q[1:])) if math.dist(u, v) > 4]; i = min(W_)[1] if W_ else 0; u, v = q[i], q[i + 1]; n = np.array([v[1] - u[1], u[0] - v[0]]) * sgn / math.dist(u, v); m = (u + v) / 2 + n * .12; cars = []
+    al = min(aisles, key=lambda a: a.distance(c)); L_ = al.length
+    for k in range(int(max(0, L_ - 6) // 3)):
+        a_, b_ = al.interpolate(3 + k * 3), al.interpolate(3.5 + k * 3); w_1 = np.array([b_.x - a_.x, b_.y - a_.y]) * 2
+        for side_ in (1, -1):
+            o_ = np.array([-w_1[1], w_1[0]]) * side_; s_ = np.array([a_.x, a_.y]) + o_ * 5.2; box_ = Point(s_).buffer(2.9)
+            if len(cars) < 2 and all(not box_.intersects(z) for z in blds) and all(z.distance(Point(s_)) > 3.2 for z in aisles) and all(math.dist(s_, z[:2]) > 2.7 for z in cars): cars.append([round(float(s_[0]), 2), round(float(s_[1]), 2), round(math.degrees(math.atan2(-o_[1], -o_[0])), 1)])
+    police.append(dict(name=t.get("name", "Politi"), x=round(c.x, 1), y=round(c.y, 1), sign=[round(float(m[0]), 2), round(float(m[1]), 2), round(math.degrees(math.atan2(n[1], n[0])), 1)], cars=cars)); print("police", police[-1], "building", round(b.area), "m2")
+out = dict(police=police, ladders=ladders, rides=rides, towns=towns, marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
 (WORLD / "regions" / r.name / "sites.json.gz").write_bytes(gzip.compress(json.dumps(out, ensure_ascii=False).encode(), 6))
 print("runways", air, "\nhangars", len(hs), "planes", planes, "\npiers", len(pr), "boats", len(boats), Counter(b[3] for b in boats), "per harbour", {(mar_[1] if j >= 0 else "none"): c for j, c in cnt.items() for mar_ in [[m for m in mar if m[0] == "marina"][j]]}, "\nplaces", places, "\nlevels", sorted({b[4] for b in boats})[:3], sorted({b[4] for b in boats})[-3:])

@@ -19,6 +19,7 @@ UCLASS() class ADkRoadCar : public AActor
 	GENERATED_BODY()
 public:
 	bool bHold = false; /* waits at closed barriers */
+	bool bPolice = false, bChase = false, bFree = false, bYield = false, White = false; /* bFree: leaves the lane and goes straight for Goal; bYield: pulls over for the blue lights */ FVector2D Goal = FVector2D::ZeroVector, GoalV = FVector2D::ZeroVector; float Block = 0, Aside = 0; void FreeRun(bool b); void Hunt(const FVector2D& G); float Think = 0; UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> BlueM; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BlueL; UPROPERTY() TObjectPtr<class UDkSiren> Siren;
 	ADkRoadCar(); void Build(int32 K, const FLinearColor& C); /** Where it stands on the ground. */ FTransform Under() const; FLinearColor Colour = FLinearColor::White; float Mid = 60; void Setup(int32 Kind, uint32 Seed, int32 E, bool bF, float At); virtual void Tick(float Dt) override; void Loosen(); bool bLoose = false; float V = 0, Limit = 0, Half = 230, Wide = 90, Old = 0; FVector2D EN, Dir; UPROPERTY() TObjectPtr<class UBoxComponent> Box; bool bGone = false; UPROPERTY() TObjectPtr<class UDkEngineSound> Engine; int32 Kind = 0; int32 Edge = -1; float Ahead = 1e4f, AheadV = 0;
 private:
 	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Part; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Wheel; bool bFwd = true, bNextF = true; int32 Next = -1; float S = 0, Z = 0, Roll = 0, Mass = 1350, Wait = 0, Pass = 0; FRandomStream R; void Choose(); FVector2D Point(float s, FVector2D* D = nullptr) const; FVector2D On(int32 E, bool F, float s, FVector2D* D) const; double Road(const FVector2D& P) const;
@@ -27,7 +28,7 @@ UCLASS() class ADkTraffic : public AActor
 {
 	GENERATED_BODY()
 public:
-	ADkTraffic() { PrimaryActorTick.bCanEverTick = true; } virtual void Tick(float Dt) override; UPROPERTY() TArray<TObjectPtr<ADkRoadCar>> Cars; int32 Hits = 0; ADkRoadCar* Near(const AActor* P) const; void Park(int32 K, const FLinearColor& C, const FTransform& Ground); static constexpr int32 Want = 16;
+	ADkTraffic() { PrimaryActorTick.bCanEverTick = true; } virtual void Tick(float Dt) override; UPROPERTY() TArray<TObjectPtr<ADkRoadCar>> Cars; int32 Hits = 0; float HitV = 0; /* our speed at the last one, m/s */ ADkRoadCar* Near(const AActor* P) const; void Park(int32 K, const FLinearColor& C, const FTransform& Ground); static constexpr int32 Want = 16;
 private:
 	uint32 Seed = 1; float T = 0;
 };

@@ -33,11 +33,11 @@ void ADkGirl::Dress(bool b)
 	bFancy = b; if (Cloth) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, b ? TEXT("/Game/People/Tex/T_p90_body2_C.T_p90_body2_C") : TEXT("/Game/People/Tex/T_p90_body_C.T_p90_body_C"))) Cloth->SetTextureParameterValue(TEXT("Color"), T); if (Things.Num() == 5) { Things[1]->SetVisibility(b); Things[2]->SetVisibility(b && !bSeat); Things[3]->SetVisibility(!b); Things[4]->SetVisibility(!b && !bSeat); }
 }
 void ADkGirl::Come(const FVector& F, float Y) { Trail.Reset(); Feet = F; Yaw = Y; V = 0; FHitResult H; if (GetWorld()->LineTraceSingleByObjectType(H, F + FVector(0, 0, 90), F - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic))) Feet.Z = H.ImpactPoint.Z; SetActorLocationAndRotation(Feet, FRotator(0, Yaw, 0)); }
-void ADkGirl::Say(const TCHAR* K)
+void ADkGirl::Say(const TCHAR* K, const TCHAR* Who)
 { // text and voice from data/world/npc (pipeline/girl_voices.py)
 	auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); const TArray<FDkLine>* L = FDkTalk::Get().Say.Find(K); if (!PC || !L || !L->Num()) return; int32& o = Last.FindOrAdd(K, -1); o = o < 0 ? FMath::RandRange(0, L->Num() - 1) : (o + 1 + FMath::RandRange(0, FMath::Max(0, L->Num() - 2))) % L->Num(); const FDkLine& q = (*L)[o];
 	static const FString Nm = [] { FString S, N; FFileHelper::LoadFileToString(S, *FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")), FFileHelper::EHashOptions::None, FILEREAD_Silent); return FParse::Value(*S, TEXT("Daughter="), N) && !N.IsEmpty() ? N : FString(TEXT("Din datter")); }(); // her name stays on the player's own computer
-	PC->Toast = Nm + TEXT(": ") + q.Text; PC->ToastT = FMath::Max(3.5f, q.Len + 1.5f); if (!Voice) { Voice = NewObject<UAudioComponent>(this); Voice->bAutoActivate = false; Voice->bAllowSpatialization = false; Voice->SetupAttachment(GetRootComponent()); Voice->RegisterComponent(); }
+	PC->Toast = (Who ? FString(Who) : Nm) + TEXT(": ") + q.Text; PC->ToastT = FMath::Max(3.5f, q.Len + 1.5f); if (!Voice) { Voice = NewObject<UAudioComponent>(this); Voice->bAutoActivate = false; Voice->bAllowSpatialization = false; Voice->SetupAttachment(GetRootComponent()); Voice->RegisterComponent(); }
 	Voice->Stop(); USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this); W->SetSampleRate(q.Rate); W->NumChannels = 1; W->Duration = INDEFINITELY_LOOPING_DURATION; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false; W->QueueAudio(q.Pcm.GetData(), q.Pcm.Num()); Voice->SetSound(W); Voice->SetVolumeMultiplier(1.3f); Voice->Play(); UE_LOG(LogTemp, Display, TEXT("DK girl says (%s, %.1f s, sound %s): %s"), K, q.Len, Voice->IsPlaying() ? TEXT("on") : TEXT("off"), *q.Text);
 }
 void ADkGirl::Tick(float Dt)

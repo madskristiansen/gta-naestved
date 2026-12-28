@@ -83,3 +83,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Holsted Kirke has its own shape and cannot be broken; tower ladder climbed to 17 m and back by a test.
 - Sidestepping (A/D) and walking or running backwards (S).
 - The clock now runs on the summer day too. K switches to the real date and time.
+
+### Police (2026-12-28)
+- One patrol among the traffic; up to three when wanted. Sees up to 140 m with a free line of sight. Punishes speeding (measured after deducting 3 km/h or 3 %), hitting people or cars, wrecking houses, borrowing cars. Unseen offences are reported by somebody after 5-11 s.
+- Checked with `-DkPolice` (fine, arrest, station, getting away, a real measurement: 51 after deduction at 54-55 km/h) and `-DkChases`: 9 of 9 patrols reached a parked car, in 14-41 s. A tenth was cut off by the time limit.
+- Not checked: long chases of a fast moving car, chases off the road, on foot, in the dark, sound by ear. Officers do not leave the car. Fines are only counted, there is no money yet. In a shared world every player has their own police.
