@@ -1,14 +1,15 @@
 {
- "build": 11,
- "version": "0.11",
- "notes": "Aldrig alene: Når der er få rigtige spillere, kører fem computerspillere rundt i byen, parkerer og går ture. De er mærket med (bot) og kan slås fra under O.\nKortet viser nu alle andre spillere. Er de uden for det lille kort, peger en pil i deres retning.\nTrafikken bremser for andre spillere.",
+ "build": 12,
+ "version": "0.12",
+ "notes": "Spil med alle: Tryk O og vælg SPIL MED ALLE. Der er plads til 16 ad gangen, og du skal ikke logge ind. Smadrede huse, biler og fly bliver stående, til du kommer igen. Du starter et tilfældigt sted i midtbyen.",
+ "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "def128cc10a710fe75e1c48cb371ba159bcb7e97683cb72ecccf3ae60977d686",
-   "sha256": "c87386f233401d7fae8cf8d86b8e9694e233ac1e84b9299546ae1eb0d0e95f45",
-   "size": 150095867,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v11/game.zip"
+   "tree": "f522938574c536cc86bd550590c55adf1433fa6a6d60a3e1ec03cce2435b5b24",
+   "sha256": "f10dd912449d1bd7103bdbe2e3c6e733e48ca943eb9f379d6a1dd1ea1e4f5da0",
+   "size": 150097023,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v12/game.zip"
   },
   {
    "name": "engine.zip",
@@ -35,16 +36,41 @@
  "patches": [
   {
    "name": "game.zip",
-   "from": "4ae458a64a2d69d3435fda319cab3d2c6cf6d3616b5408c2686e9a649e11cced",
-   "file": "game-from-4ae458a64a.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v11/game-from-4ae458a64a.dkp",
-   "size": 16913043,
-   "sha256": "8694c7fe831fb4b461dc16feb1d0912e201256a23b99601fd6fc4ecc12337a72",
+   "from": "def128cc10a710fe75e1c48cb371ba159bcb7e97683cb72ecccf3ae60977d686",
+   "file": "game-from-def128cc10.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v12/game-from-def128cc10.dkp",
+   "size": 10918788,
+   "sha256": "abf3b653174b42b5c7c2cbf443b7be552de3f347ac80f1b7c7e921fda3a0e828",
    "files": [
     {
+     "p": "LAES MIG.txt",
+     "size": 2598,
+     "sha256": "d584fdd7959d9ca9bc6650e5ebc23a686ba8a535a2065ab0b4ae883131456f23"
+    },
+    {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369496064,
-     "sha256": "2286a6b91ae1b3c9f1301e65df130a42b30845055257861dde2efe6e6efe9fe5"
+     "size": 369500672,
+     "sha256": "1835fd97662f984d07f0e810931b61be2958b133ca27f991f20ddf4f001fe043"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "4ae458a64a2d69d3435fda319cab3d2c6cf6d3616b5408c2686e9a649e11cced",
+   "file": "game-from-4ae458a64a.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v12/game-from-4ae458a64a.dkp",
+   "size": 17291270,
+   "sha256": "7c58dfa93960942061b5d61487b94272afee318c188c4a4080c8a8fe2f594f39",
+   "files": [
+    {
+     "p": "LAES MIG.txt",
+     "size": 2598,
+     "sha256": "d584fdd7959d9ca9bc6650e5ebc23a686ba8a535a2065ab0b4ae883131456f23"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 369500672,
+     "sha256": "1835fd97662f984d07f0e810931b61be2958b133ca27f991f20ddf4f001fe043"
     }
    ]
   },
@@ -52,14 +78,14 @@
    "name": "game.zip",
    "from": "1925150c0ec1db2632283d607c269c4ef20390081e71e3662ef67bbce0a2849a",
    "file": "game-from-1925150c0e.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v11/game-from-1925150c0e.dkp",
-   "size": 16815468,
-   "sha256": "36a0f681db597820545902dc29c9a137814b847f092f783f4623e8da3a37220f",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v12/game-from-1925150c0e.dkp",
+   "size": 17202381,
+   "sha256": "723cc7362a67f9e21b79e1692b22cfd13a4ca2d6b0685baa6bf15b7f31ce9ab2",
    "files": [
     {
      "p": "LAES MIG.txt",
-     "size": 2465,
-     "sha256": "91d68dea189f1e9c429e2532dc1e4a077cffb5496ae584390b4841599c70cfac"
+     "size": 2598,
+     "sha256": "d584fdd7959d9ca9bc6650e5ebc23a686ba8a535a2065ab0b4ae883131456f23"
     },
     {
      "p": "LICENSES.md",
@@ -68,33 +94,8 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369496064,
-     "sha256": "2286a6b91ae1b3c9f1301e65df130a42b30845055257861dde2efe6e6efe9fe5"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "9db19cd9c3f0027356a386dc05beb9aa9ac7d494f12e1ab0f01ae8c15f3b8385",
-   "file": "game-from-9db19cd9c3.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v11/game-from-9db19cd9c3.dkp",
-   "size": 17678831,
-   "sha256": "b0e1bb0b23458f302f2d1cff36da95aa7ed443986431406ecb22715bfc269f7e",
-   "files": [
-    {
-     "p": "LAES MIG.txt",
-     "size": 2465,
-     "sha256": "91d68dea189f1e9c429e2532dc1e4a077cffb5496ae584390b4841599c70cfac"
-    },
-    {
-     "p": "LICENSES.md",
-     "size": 7755,
-     "sha256": "d5a1275809a4d9668d78c656146b17d3a7d77f1a3ac1d1cf4bdc6e3a371ca153"
-    },
-    {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369496064,
-     "sha256": "2286a6b91ae1b3c9f1301e65df130a42b30845055257861dde2efe6e6efe9fe5"
+     "size": 369500672,
+     "sha256": "1835fd97662f984d07f0e810931b61be2958b133ca27f991f20ddf4f001fe043"
     }
    ]
   },
