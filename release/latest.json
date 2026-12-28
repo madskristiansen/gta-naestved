@@ -1,15 +1,15 @@
 {
- "build": 13,
- "version": "0.13",
- "notes": "Nummerplader på alle spilbare biler: Tryk O og skriv din egen, op til syv tegn. Ellers får du en tilfældig, som ikke findes i Danmark. Opdateringen er nødvendig for at spille med alle.",
+ "build": 14,
+ "version": "0.14",
+ "notes": "Ny installer til nye spillere. Spillet starter nu også på computere uden Visual C++. Fører og passager sidder rigtigt i bilen i stedet for at stikke hovedet ud gennem ruden, og buschaufføren sidder ved rattet.",
  "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "ff9833d78caac7836e8e4f1bee6a5892652eded16c825b7c215f3d95cfb2aefe",
-   "sha256": "3bd4b07a23a4988856bdf0b233dbb96eb61df3afedaa1ed6b9ada636c1d6f52d",
-   "size": 150123620,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v13/game.zip"
+   "tree": "6e4f9c7e81095a1703e999261301de7ee828ae917de17bf57f270ce3ebe34879",
+   "sha256": "b7dcb6794c34e985fa691713f77f83bd81ce95c2e9d1d641ee083c873eac24d9",
+   "size": 150894476,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v14/game.zip"
   },
   {
    "name": "engine.zip",
@@ -36,12 +36,102 @@
  "patches": [
   {
    "name": "game.zip",
+   "from": "15da33b8ad52dbaa95682158af109d30379e9c46e6f96c025e8a3023a38a97e2",
+   "file": "game-from-15da33b8ad.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v14/game-from-15da33b8ad.dkp",
+   "size": 706,
+   "sha256": "d32bc83ff27bb5e8d9047b6d0954988316bcef9c5d1656e45f66bc2ce89087d8",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 138240,
+     "sha256": "913e188c5205fe52cbb85fdf6ea60c4726d6e108ef95beb98b599b6210aef896"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "ff9833d78caac7836e8e4f1bee6a5892652eded16c825b7c215f3d95cfb2aefe",
+   "file": "game-from-ff9833d78c.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v14/game-from-ff9833d78c.dkp",
+   "size": 11733912,
+   "sha256": "fccad6006c8714fd0b96cf26e909d6843527c9ca357bd1f2ff97736e0720152d",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 138240,
+     "sha256": "913e188c5205fe52cbb85fdf6ea60c4726d6e108ef95beb98b599b6210aef896"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 369558016,
+     "sha256": "3ee17a07ae5f90c8a3b312f520a79adb469888ab7c99a5c2bd374fcad8fe365b"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/concrt140.dll",
+     "size": 332392,
+     "sha256": "40dc17ab9dfb99edd4c3a7c318c91cefbb2809494c067a0adb52da96633292e9"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140.dll",
+     "size": 564240,
+     "sha256": "2a30499e8982f5b3263e305c4e257937ebc1ec4ec2ea2f9fd46c17900ffe58ae"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_1.dll",
+     "size": 46184,
+     "sha256": "189fa8b7ae33ba00b435ecf95dff8c000754a69b82216963b01b4c7e6bacec19"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_2.dll",
+     "size": 289296,
+     "sha256": "96863450e723528333dfcfd09ad4f2ccd5f361eed559938c3f17494bbd280373"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_atomic_wait.dll",
+     "size": 59496,
+     "sha256": "303436fa1ab7604f7fa7a1fecde50aff9988acd281606ccad685edd1188135e5"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_codecvt_ids.dll",
+     "size": 42088,
+     "sha256": "8af9e237f50bad7e5d9d2c67b6ee2bd07ad1bdda18e8d8429da700b0fa58c7f2"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vccorlib140.dll",
+     "size": 361568,
+     "sha256": "7492dd04032e80e233d4c5cb8fa4225af220726893579fb46fb8b18bcabed445"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140.dll",
+     "size": 134168,
+     "sha256": "a9a19187dae04b4a512c524570bde48c0b1e452f7dc53bb93bae3ffde4ed7d97"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140_1.dll",
+     "size": 57960,
+     "sha256": "f4a3e6544de2462a595aa40c280d542219f8536fd3f594675eb998f5fe4b868f"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140_threads.dll",
+     "size": 48144,
+     "sha256": "5f40a38ba0c043f2386c26831995d91d4fe1ebaae3a10da282b41d0176a680d8"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
    "from": "f522938574c536cc86bd550590c55adf1433fa6a6d60a3e1ec03cce2435b5b24",
    "file": "game-from-f522938574.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v13/game-from-f522938574.dkp",
-   "size": 13477965,
-   "sha256": "51b384db99b3e0a0376d7fac2ed9286b64e3a002494069f238ebff6196d2d42f",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v14/game-from-f522938574.dkp",
+   "size": 17753505,
+   "sha256": "e0834361c81539f61d7e3ae1fb013b9c5508b93c6ded958413ca9dbb648c2b2e",
    "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 138240,
+     "sha256": "913e188c5205fe52cbb85fdf6ea60c4726d6e108ef95beb98b599b6210aef896"
+    },
     {
      "p": "LAES MIG.txt",
      "size": 2755,
@@ -54,58 +144,58 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369555968,
-     "sha256": "f82aa788d275240ea6a6686f4ec946ced894e6384e87977f33c4d861e54067b1"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "def128cc10a710fe75e1c48cb371ba159bcb7e97683cb72ecccf3ae60977d686",
-   "file": "game-from-def128cc10.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v13/game-from-def128cc10.dkp",
-   "size": 13704735,
-   "sha256": "7073d6cafcc9b78c6750a9086a2fff697ab69cc085471c23e540494c30cdac8d",
-   "files": [
-    {
-     "p": "LAES MIG.txt",
-     "size": 2755,
-     "sha256": "4fd197a65e11c3330005720a2fa5be4b73de909e8005b57735e31900951f16b8"
+     "size": 369558016,
+     "sha256": "3ee17a07ae5f90c8a3b312f520a79adb469888ab7c99a5c2bd374fcad8fe365b"
     },
     {
-     "p": "LICENSES.md",
-     "size": 7843,
-     "sha256": "2d0df9d7add5a690d8832f72a391bf4344ca2bf315701b88b105ca2ae3665cc3"
+     "p": "Denmark/Binaries/Win64/concrt140.dll",
+     "size": 332392,
+     "sha256": "40dc17ab9dfb99edd4c3a7c318c91cefbb2809494c067a0adb52da96633292e9"
     },
     {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369555968,
-     "sha256": "f82aa788d275240ea6a6686f4ec946ced894e6384e87977f33c4d861e54067b1"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "4ae458a64a2d69d3435fda319cab3d2c6cf6d3616b5408c2686e9a649e11cced",
-   "file": "game-from-4ae458a64a.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v13/game-from-4ae458a64a.dkp",
-   "size": 17452616,
-   "sha256": "57fef5c7d6fd4d5cd81fd39faf3875c0258d1418263a0097ad8f029c44b6ab7b",
-   "files": [
-    {
-     "p": "LAES MIG.txt",
-     "size": 2755,
-     "sha256": "4fd197a65e11c3330005720a2fa5be4b73de909e8005b57735e31900951f16b8"
+     "p": "Denmark/Binaries/Win64/msvcp140.dll",
+     "size": 564240,
+     "sha256": "2a30499e8982f5b3263e305c4e257937ebc1ec4ec2ea2f9fd46c17900ffe58ae"
     },
     {
-     "p": "LICENSES.md",
-     "size": 7843,
-     "sha256": "2d0df9d7add5a690d8832f72a391bf4344ca2bf315701b88b105ca2ae3665cc3"
+     "p": "Denmark/Binaries/Win64/msvcp140_1.dll",
+     "size": 46184,
+     "sha256": "189fa8b7ae33ba00b435ecf95dff8c000754a69b82216963b01b4c7e6bacec19"
     },
     {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369555968,
-     "sha256": "f82aa788d275240ea6a6686f4ec946ced894e6384e87977f33c4d861e54067b1"
+     "p": "Denmark/Binaries/Win64/msvcp140_2.dll",
+     "size": 289296,
+     "sha256": "96863450e723528333dfcfd09ad4f2ccd5f361eed559938c3f17494bbd280373"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_atomic_wait.dll",
+     "size": 59496,
+     "sha256": "303436fa1ab7604f7fa7a1fecde50aff9988acd281606ccad685edd1188135e5"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/msvcp140_codecvt_ids.dll",
+     "size": 42088,
+     "sha256": "8af9e237f50bad7e5d9d2c67b6ee2bd07ad1bdda18e8d8429da700b0fa58c7f2"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vccorlib140.dll",
+     "size": 361568,
+     "sha256": "7492dd04032e80e233d4c5cb8fa4225af220726893579fb46fb8b18bcabed445"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140.dll",
+     "size": 134168,
+     "sha256": "a9a19187dae04b4a512c524570bde48c0b1e452f7dc53bb93bae3ffde4ed7d97"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140_1.dll",
+     "size": 57960,
+     "sha256": "f4a3e6544de2462a595aa40c280d542219f8536fd3f594675eb998f5fe4b868f"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/vcruntime140_threads.dll",
+     "size": 48144,
+     "sha256": "5f40a38ba0c043f2386c26831995d91d4fe1ebaae3a10da282b41d0176a680d8"
     }
    ]
   },
