@@ -76,7 +76,9 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 ### Shared world, trains, new cars (2026-12-28)
 - World server (`server/`): one Python file, checked with `test_server.py` (16 players, 40 % packet loss, restart, crash, flood). With the real game: a broken house, the player's place and the car came back after leaving and joining; a second (scripted) player was seen with name and car model. Not yet run on a real server or over the internet. Traffic and passers-by are not shared.
 - Trains: 182 on a Monday, from the national timetable, on mapped tracks. Seen at Næstved station and running past a crossing with closed barriers (position logged, 125 km/h). Not checked: a train hitting a car, road traffic waiting at a barrier, all days of the timetable. Nobody can get on yet. The long platform roof at Næstved is still drawn as a closed building.
-- 16 car models. Pictures of all taken; the nine new ones have not been measured for speed or braking.
+- 16 car models. All driven from the same start: 43 (bus) to 94 km/h after 7 s, all stopped upright.
+- Fixed: after changing or borrowing a car while 1st gear was still selected, the new car stayed in neutral and could not move; R did not help. The car test now provokes this at every change.
+- Departures are shown on screen at Næstved station.
 - Kerbs: ground beside paving was up to 25 cm too low. 24 slow crossings at 8-90 degrees: none stopped by a kerb, 9 stopped by hedges or walls at narrow drives.
 - Holsted Kirke has its own shape and cannot be broken; tower ladder climbed to 17 m and back by a test.
 - Sidestepping (A/D) and walking or running backwards (S).
