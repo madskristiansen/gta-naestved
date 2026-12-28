@@ -16,16 +16,29 @@ def blow(b):
     h = HT.unpack(b); return h if fine(h[1:4] + h[12:13], 4e6) and fine(h[4:7], 1.01) and fine(h[7:10], 2e4) and fine(h[10:14:3], 400) and fine(h[11:12], 400) else None
 def clean(b): return "".join(c for c in b[:60].decode("utf8", "ignore") if c.isalnum() or c in " -_.")[:20].strip() or "Spiller"
 class Peer:
-    def __init__(s, addr, id, key, name): s.addr, s.id, s.key, s.name, s.heard, s.seq, s.state, s.ack, s.sent, s.sentat, s.mine, s.first, s.budget, s.thing, s.placed = addr, id, key, name, time.monotonic(), 0, None, 0, 0, 0., set(), 0, 200., 0, False
+    def __init__(s, addr, id, key, name): s.addr, s.id, s.key, s.name, s.heard, s.seq, s.state, s.ack, s.sent, s.sentat, s.mine, s.first, s.budget, s.thing, s.placed = addr, id, key, name, time.monotonic(), 0, None, 0, 0, 0., set(), 0, 200., 0, False; s.blows, s.blowat = 400., s.heard
 class World:
-    def __init__(w, port, data, players, code, bind="0.0.0.0", rebuild=0):
+    def __init__(w, port, data, players, code, bind="0.0.0.0", rebuild=0, per_ip=4):
+        w.rebuild, w.per_ip, w.again, w.joins, w.new, w.blows, w.bans = rebuild, per_ip, False, {}, {}, {}, set()
         w.code, w.players, w.dir = code.encode(), min(players, GHOST0 - 1), Path(data); w.dir.mkdir(parents=True, exist_ok=True); w.db = d = sqlite3.connect(w.dir / "world.db"); d.execute("pragma journal_mode=wal")
         d.executescript("create table if not exists meta(k text primary key, v); create table if not exists hits(n integer primary key, who text, t real, b blob); create table if not exists players(key text primary key, name text, seen real, b blob); create table if not exists crafts(id integer primary key, b blob);")
         if rebuild and d.execute("delete from hits where t<?", (time.time() - rebuild * 86400,)).rowcount: d.execute("delete from meta where k='world'")   # repaired houses: everybody starts again from the new list
+        d.execute("delete from players where seen<?", (time.time() - 90 * 86400,))
         r = d.execute("select v from meta where k='world'").fetchone(); w.id = r[0] if r else secrets.randbits(31) | 1; d.execute("insert or replace into meta values('world',?)", (w.id,)); d.commit()
         w.hits = [(who, b, 0) for who, b in d.execute("select who,b from hits order by n")]; w.crafts = dict(d.execute("select id,b from crafts")); w.saved = {k: [n, t, b] for k, n, t, b in d.execute("select key,name,seen,b from players") if state(b)}
-        w.fresh, w.dirty, w.moved, w.peers, w.ghosts, w.wrong, w.secret = len(w.hits), set(), set(), {}, {}, {}, secrets.token_bytes(16); w.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); w.so.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20); w.so.bind((bind, port)); w.so.settimeout(.02); w.stop = False; w.n = w.serial = 0; w.day = None; w.haunt()
+        w.fresh, w.dirty, w.moved, w.peers, w.ghosts, w.wrong, w.secret = len(w.hits), set(), set(), {}, {}, {}, secrets.token_bytes(16); w.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); w.so.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20); w.so.bind((bind, port)); w.so.settimeout(.02); w.stop = False; w.n = w.serial = 0; w.day = None; w.banned(); w.haunt()
         w.log(f"world {w.id}: {len(w.hits)} blows, {len(w.saved)} players, {len(w.crafts)} moved craft; port {w.so.getsockname()[1]}, room for {w.players}, {'with' if code else 'WITHOUT'} access code")
+    def banned(w):
+        """ban.txt in the data folder: an address or the first 8+ characters of a player's mark from the log, one a line."""
+        f = w.dir / "ban.txt"
+        try: w.bans = {x for x in (l.split("#")[0].strip().lower() for l in f.read_text(encoding="utf8").splitlines()) if len(x) >= 7} if f.exists() else set()
+        except (OSError, ValueError): w.log("ban.txt cannot be read, the old list stays")
+    def out(w, ip, key): return ip in w.bans or any(len(x) >= 8 and key.startswith(x) for x in w.bans)
+    def often(w, d, ip, sec, most):
+        """Whether this address has done something `most` times in the last `sec` seconds; counts this time too when not."""
+        now = time.monotonic(); L = [x for x in d.get(ip, []) if x > now - sec]
+        if len(d) > 5000: d.clear()
+        d[ip] = L if len(L) >= most else L + [now]; return len(L) >= most
     def log(w, s): print(time.strftime("%Y-%m-%d %H:%M:%S"), s, flush=True)
     def send(w, a, t, id=0, n=0, d=b""):
         try: w.so.sendto(HEAD.pack(MAGIC, t, id, n & 0xFFFFFFFF) + d, a)
@@ -56,9 +69,12 @@ class World:
                 if len(w.wrong) > 5000: w.wrong.clear()
                 w.wrong[a[0]] = bad + [now]; w.log("wrong access code"); return w.send(a, DENY)
             key = hashlib.sha256(b[20:36]).hexdigest(); old = next((q for q in w.peers.values() if q.key == key), None)
+            if w.out(a[0], key): return w.send(a, DENY)
+            if w.often(w.joins, a[0], 60, w.per_ip * 5) or sum(q.addr[0] == a[0] and q is not old for q in w.peers.values()) >= w.per_ip: return w.send(a, FULL)
+            if key not in w.saved and w.often(w.new, a[0], 3600, w.per_ip * 5): return w.send(a, FULL)
             if old: w.leave(old, "replaced by a new connection")
             if len(w.peers) >= w.players: return w.send(a, FULL)
-            used = {q.id for q in w.peers.values()}; p = Peer(a, next(i for i in range(1, GHOST0) if i not in used), key, clean(b[36:])); w.serial += 1; p.first = w.serial; w.peers[a] = p; w.haunt(); w.log(f"player {p.id} joined, {len(w.peers)} on"); return w.welcome(p)
+            used = {q.id for q in w.peers.values()}; p = Peer(a, next(i for i in range(1, GHOST0) if i not in used), key, w.called(clean(b[36:]))); w.serial += 1; p.first = w.serial; w.peers[a] = p; w.haunt(); w.log(f"player {p.id} joined, mark {key[:12]}, name {p.name}, {len(w.peers)} on"); return w.welcome(p)
         if not p: return
         p.budget -= 1
         if p.budget < 0: return
@@ -71,8 +87,18 @@ class World:
             if s[0] == 2 and 0 <= s[3] < 4096 and math.hypot(*s[27:30]) < 100: w.crafts[s[3]] = CR.pack(s[3], *s[21:27]); w.moved.add(s[3])
         elif t == HIT:
             h = blow(b)
-            if h and h[0] not in p.mine and len(w.hits) < 200000: p.mine.add(h[0]); w.hits.append((p.key, b, p.first))
+            if h and h[0] not in p.mine and len(w.hits) < 60000 and w.allowed(p, h): p.mine.add(h[0]); w.hits.append((p.key, b, p.first))
         elif t == ACK and n <= len(w.hits): p.ack = max(p.ack, n)
+    def called(w, n):
+        """No two with the same name at a time."""
+        used = {q.name.casefold() for q in w.peers.values()}; return next(x for x in [n] + [f"{n[:17]} {i}" for i in range(2, 99)] if x.casefold() not in used)
+    def allowed(w, p, h):
+        """A blow has to be near the player, who gets 400 at once and then 3 a second; an address gets 5000 a day."""
+        now = time.monotonic(); p.blows = min(400., p.blows + 3 * (now - p.blowat)); p.blowat = now; ip = p.addr[0]
+        if not p.state or p.blows < 1 or w.blows.get(ip, 0) >= 5000: return False
+        s = ST.unpack(p.state)
+        if min(math.dist(h[1:4], s[i:i + 3]) for i in (4, 14, 21)) > 1e4: return False
+        p.blows -= 1; w.blows[ip] = w.blows.get(ip, 0) + 1; return True
     def welcome(w, p):
         w.send(p.addr, WELCOME, p.id, 0, struct.pack("<III", w.id, len(w.hits), p.key in w.saved))
         if p.key in w.saved: w.send(p.addr, SAVED, p.id, 0, w.saved[p.key][2])
@@ -87,11 +113,15 @@ class World:
         if w.n % 40 == 0:   # the name of a player also goes to that player: a sign of life for somebody who is alone
             for i, k in w.ghosts.items(): b, nm = w.parked(k), w.saved[k][0].encode(); [(w.send(q.addr, STATE, i, w.n, b), w.send(q.addr, NAME, i, 0, nm)) for q in w.peers.values()]
             for p in w.peers.values(): [w.send(q.addr, NAME, p.id, 0, p.name.encode()) for q in w.peers.values()]
-        if w.n % 200 == 0: w.save()
+        if w.n % 200 == 0:
+            w.save(); w.banned()
+            for p in list(w.peers.values()):
+                if w.out(p.addr[0], p.key): w.send(p.addr, DENY); w.leave(p, "banned")
+        if w.rebuild and w.n > 72000 and w.n % 1200 == 0 and time.strftime("%H") == "05" and w.db.execute("select 1 from hits where t<? limit 1", (time.time() - w.rebuild * 86400,)).fetchone(): w.again = w.stop = True   # mend the old damage while most are asleep
     def save(w):
         d = w.db; t = time.time(); d.executemany("insert into hits(who,t,b) values(?,?,?)", [(k, t, b) for k, b, _ in w.hits[w.fresh:]]); w.fresh = len(w.hits); d.executemany("insert or replace into players values(?,?,?,?)", [(k, *w.saved[k]) for k in w.dirty]); d.executemany("insert or replace into crafts values(?,?)", [(i, w.crafts[i]) for i in w.moved]); d.commit(); w.dirty.clear(); w.moved.clear(); day = time.strftime("%Y-%m-%d")
         if day != w.day:   # one copy a day, a week back
-            w.day = day; c = sqlite3.connect(w.dir / f"backup-{day}.db"); d.backup(c); c.close(); [q.unlink() for q in sorted(w.dir.glob("backup-*.db"))[:-7]]
+            w.day = day; w.blows.clear(); c = sqlite3.connect(w.dir / f"backup-{day}.db"); d.backup(c); c.close(); [q.unlink() for q in sorted(w.dir.glob("backup-*.db"))[:-7]]
     def run(w):
         nxt = time.monotonic()
         while not w.stop:
@@ -101,9 +131,14 @@ class World:
             if time.monotonic() >= nxt: nxt = max(nxt + .05, time.monotonic() - .2); w.tick()
         [w.send(p.addr, BYE, 0) for p in w.peers.values()]; w.save(); w.db.close(); w.log("saved and closed")
 if __name__ == "__main__":
-    q = argparse.ArgumentParser(); q.add_argument("--port", type=int, default=7787); q.add_argument("--data", default="world"); q.add_argument("--players", type=int, default=16); q.add_argument("--bind", default="0.0.0.0"); q.add_argument("--rebuild", type=float, default=0, help="repair houses after this many days, at start (0: never)"); q.add_argument("--open", action="store_true", help="allow running without an access code"); o = q.parse_args()
+    q = argparse.ArgumentParser(); q.add_argument("--port", type=int, default=7787); q.add_argument("--data", default="world"); q.add_argument("--players", type=int, default=16); q.add_argument("--bind", default="0.0.0.0"); q.add_argument("--rebuild", type=float, default=0, help="mend houses after this many days, at start and at 5 in the morning (0: never)"); q.add_argument("--per-ip", type=int, default=4, help="players at a time from one address"); q.add_argument("--forget", metavar="MARK", help="undo all damage by this player and stop; the server must not be running"); q.add_argument("--open", action="store_true", help="allow running without an access code"); o = q.parse_args()
+    if o.forget:
+        if len(o.forget) < 8 or not all(c in "0123456789abcdef" for c in o.forget): sys.exit("At least 8 characters of the mark from the log.")
+        d = sqlite3.connect(Path(o.data) / "world.db"); n = d.execute("delete from hits where who like ?", (o.forget + "%",)).rowcount
+        if n: d.execute("delete from meta where k='world'")
+        d.commit(); d.close(); sys.exit(f"{n} blows undone")
     f = os.environ.get("DENMARK_CODE_FILE"); code = (Path(f).read_text(encoding="utf8") if f else os.environ.get("DENMARK_CODE", "")).strip()
     if not code and not o.open: sys.exit("Set DENMARK_CODE, or use --open on a closed network.")
-    W = World(o.port, o.data, o.players, code, o.bind, o.rebuild)
-    for g in (signal.SIGTERM, signal.SIGINT): signal.signal(g, lambda *_: setattr(W, "stop", True))
-    W.run()
+    W = None
+    for g in (signal.SIGTERM, signal.SIGINT): signal.signal(g, lambda *_: (setattr(W, "again", False), setattr(W, "stop", True)) if W else sys.exit(0))
+    while W is None or W.again: W = World(o.port, o.data, o.players, code, o.bind, o.rebuild, o.per_ip); W.run(); W.so.close()

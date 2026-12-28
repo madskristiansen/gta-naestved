@@ -4,8 +4,8 @@ from pathlib import Path
 import denmark_server as D
 PORT = 17787; CODE = "prøve-kode"; A = ("127.0.0.1", PORT); tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); ok = True
 def check(n, v): global ok; ok &= bool(v); print("ok  " if v else "FAIL", n)
-def start():
-    p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--port", str(PORT), "--data", tmp.name, "--bind", "127.0.0.1"], env={**os.environ, "DENMARK_CODE": CODE, "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)); time.sleep(.8); return p
+def start(*more, code=CODE):
+    p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--port", str(PORT), "--data", tmp.name, "--bind", "127.0.0.1", *(more or ("--per-ip", "99"))], env={**os.environ, "DENMARK_CODE": code, "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)); time.sleep(.8); return p
 def end(p, hard=False): p.kill() if hard else p.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM); p.wait(10)
 class P:
     def __init__(s, name, key, code=CODE, loss=0.): s.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.so.bind(("127.0.0.1", 0)); s.so.setblocking(False); s.name, s.key, s.code, s.loss, s.token, s.id, s.seq, s.k, s.world, s.saved, s.denied, s.hits, s.got, s.names, s.byes, s.things, s.full = name, key, code, loss, 0, None, 0, 0, None, None, False, {}, {}, {}, [], {}, False
@@ -57,5 +57,17 @@ try:
     end(sv); sv = start(); a2 = P("Anna", b"A" * 16); c = P("Ny", b"D" * 16); run([a2, c], 4); check("after a restart: same world, own place and car back", a2.world == world and a2.saved and a2.saved[4:7] == (111., 222., 333.) and a2.saved[30] == 5); check("after a restart: a new player gets all damage", c.ack() == n and c.saved is None and [c.hits[i][1] for i in range(1, n + 1)] == [b.hits[i][1] for i in range(1, n + 1)]); check("the plane is still there", 7 in c.things)
     c.hit(9999.); run([a2, c], 11); end(sv, True); sv = start(); e = P("Efter", b"E" * 16); run([e], 4); check("after a crash of the server nothing older than 10 s is lost", e.ack() == n + 1)
     many = [P(f"S{i}", bytes([i + 100]) * 16) for i in range(18)]; run([e] + many, 3); check("at most 16 at a time", sum(p.id is not None for p in many) == 15 and any(p.full for p in many)); k = len(e.hits); [e.hit(1., 1) for _ in range(2000)]; run([e], 5); check(f"a flood is cut off ({len(e.hits) - k} of 2000 let through)", len(e.hits) - k < 600); check("a daily copy is kept", len(list(Path(tmp.name).glob("backup-*.db"))) >= 1)
+    # open to everybody: ordinary limits, no access code
+    end(sv); tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); sv = start("--open", code="")
+    u, v = P("Ib", b"U" * 16, code="ligemeget"), P("ib", b"V" * 16, code=""); run([u, v], 3); check("open: anybody gets in, two with one name are told apart", u.id and v.id and v.names.get(u.id) != v.names.get(v.id))
+    for i in range(20): u.hit(50000. + i, 2); v.hit(float(i), 2)
+    run([u, v], 1.5); check(f"blows far from the player do not count ({len(v.hits)})", len(v.hits) == 20)
+    T = time.time()
+    while time.time() < T + 8: v.hit(1., 1); v.hit(1., 1); u.rx(); v.rx(); u.ack(); v.ack(); (u.state(), v.state()) if v.k % 10 == 0 else None; time.sleep(.012)
+    run([u, v], 1.5); check(f"somebody who smashes all the time is slowed down ({len(v.hits)} of {v.k})", 350 < len(v.hits) < 440 < v.k)
+    more = [P(f"M{i}", bytes([i + 50]) * 16) for i in range(4)]; run([u, v] + more, 2); check("at most 4 from one address", sum(p.id is not None for p in more) == 2 and any(p.full for p in more))
+    mark = hashlib.sha256(b"V" * 16).hexdigest()[:12]; Path(tmp.name, "ban.txt").write_text(mark + "  # smashes everything\n", encoding="utf8"); run([u, v], 11.5); check("a banned player is put out, the others stay", v.denied and v.id in u.byes and not u.denied)
+    z = P("Ny", b"V" * 16); run([u, z], 1.5); check("and does not get in again", z.id is None and z.denied)
+    n0 = len(u.hits); end(sv); q = subprocess.run([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--data", tmp.name, "--forget", mark], capture_output=True, text=True); print("   ", q.stderr.strip()); sv = start("--open", code=""); y = P("Bagefter", b"Y" * 16); run([y], 2); check(f"the damage of one player can be undone ({n0} -> {y.total})", n0 > 300 and y.total == 0 and y.world != u.world)
 finally: end(sv)
 print("ALL OK" if ok else "FAILED"); sys.exit(not ok)

@@ -1,9 +1,10 @@
-# DENMARK_CODE is the access code players type in. Put it in a file named .env beside this one: DENMARK_CODE=...
+# In a file named .env beside this one, either   DENMARK_CODE=the access code players type in   or, open to everybody,   DENMARK_ARGS=--open --rebuild 14
 services:
   denmark:
     build: .
     restart: unless-stopped
-    environment: { DENMARK_CODE: "${DENMARK_CODE:?write an access code in .env}" }
+    command: python -u /app/denmark_server.py --port 7787 --data /data ${DENMARK_ARGS:-}
+    environment: { DENMARK_CODE: "${DENMARK_CODE:-}", TZ: Europe/Copenhagen }
     ports: ["7787:7787/udp"]
     volumes: ["world:/data"]
     read_only: true

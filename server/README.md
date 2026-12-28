@@ -14,10 +14,17 @@ In the game: press O, type the address (`host` or `host:port`) and the access co
 Only **UDP 7787**, and only to those who play.
 - Same house: nothing in the router.
 - A few friends: a VPN such as Tailscale or WireGuard, nothing in the router. Recommended.
-- Everybody: forward UDP 7787 to the server. Use a long access code, and keep the machine apart from the rest of the network.
+- Everybody: forward UDP 7787 to the server, and keep the machine apart from the rest of the network. See below.
 
 The access code itself is never sent, but the traffic is not encrypted: others on the way can see player names and positions. The server never connects to anything itself.
 
+## Open to everybody
+Put this in `.env` instead of an access code: `DENMARK_ARGS=--open --rebuild 14`. Nobody registers and no e-mail is asked for: the game makes a random secret for each installation, and that is what brings a player's place and car back. The server keeps only a hash of it, the chosen name and the last position, and drops them after 90 days without a visit.
+- One address: 4 players at a time (`--per-ip`), 20 joins a minute, 20 new players an hour, 5000 blows a day. Blows count only within 100 m of the player.
+- Put somebody out: write their mark from the log (or an address) on a line in `ban.txt` in the data folder. It works within 10 seconds. A new installation gives a new mark, so a determined person needs an address ban too.
+- Undo what they broke: stop the server, run it once with `--data ... --forget MARK`, start it again.
+- Not done: names are not checked for bad words, and movement is not checked for cheating.
+
 ## Data
-`world.db` (SQLite) plus one copy a day for a week, in the data folder. Written every 10 seconds, so a power cut costs at most that. `--rebuild 30` mends houses broken more than 30 days ago. `python test_server.py` runs the checks.
+`world.db` (SQLite) plus one copy a day for a week, in the data folder. Written every 10 seconds, so a power cut costs at most that. `--rebuild 30` mends houses broken more than 30 days ago, at start and at five in the morning. `python test_server.py` runs the checks.
 Traffic and passers-by are each player's own. Trains follow the clock and are the same for everybody.
