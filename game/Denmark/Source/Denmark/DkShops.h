@@ -9,7 +9,7 @@ UCLASS() class ADkShops : public AActor
 {
 	GENERATED_BODY()
 public:
-	ADkShops(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; bool Use(class ADkCharacter* C); FString Prompt(const FVector& P) const; bool Inside() const { return In >= 0; } FString Name() const { return In >= 0 ? List[In].Name : FString(); } int32 Find(const FString& N) const; void Front(int32 I, FVector& P, float& Yaw) const; FString Info() const;
+	ADkShops(); virtual void BeginPlay() override; virtual void Tick(float Dt) override; bool Use(class ADkCharacter* C); FString Prompt(const FVector& P) const; bool Inside() const { return In >= 0; } FString Name() const { return In >= 0 ? List[In].Name : FString(); } int32 Find(const FString& N) const; void Front(int32 I, FVector& P, float& Yaw) const; FString Info() const; int32 Num() const { return List.Num(); } FVector2D At(int32 I) const { return List[I].EN; } FString NameOf(int32 I) const { return List[I].Name; } FString KindOf(int32 I) const { return List[I].Kind; }
 private:
 	struct FShop { FString Name, Kind; FVector2D EN; float Yaw, Area; TArray<TWeakObjectPtr<USceneComponent>> Door; }; TArray<FShop> List; int32 In = -1; float T = 0, Hello = 0; FVector O = FVector::ZeroVector;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Room; UPROPERTY() TMap<uint64, TObjectPtr<class UInstancedStaticMeshComponent>> Bits; UPROPERTY() TArray<TObjectPtr<class ADkPerson>> Staff; UPROPERTY() TObjectPtr<class UMaterialInterface> TextM; UPROPERTY() TObjectPtr<class UFont> Font;

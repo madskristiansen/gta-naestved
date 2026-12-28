@@ -26,7 +26,8 @@ You need Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and pref
 ## Things that happen
 - Knock over a lamp post, and two people from the council turn up in orange vests and put it back.
 - The trains follow the real timetable. This includes when there isn't one.
-- The police fine you at the official rates. You may also make a run for it. Somebody will ring them about you.
+- There is a goal now: earn money (parcels, taxi, bus, sightseeing flights) and buy the town, one place at a time. The churches are not for sale. We asked.
+- The police fine you at the official rates. You may also make a run for it. They will get out and run too. Somebody will ring them about you.
 - The weather is the weather outside. Sorry.
 - You can drive through a house. The bricks have opinions about it.
 - The zoo is run by the animals now. Nobody has complained.

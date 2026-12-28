@@ -151,3 +151,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 ### Police on foot (2026-12-28)
 - Two officers get out when the car is near and the player is on foot or has stopped, four at most. Straight run with sliding along walls and cars, a hop over what ends below the chest, else the trail the player left (`ADkPolice::Foot`, `ADkPerson::Slide`). Seen: caught standing, caught running after 11 s, pulled out of the car (`-DkPolice -DkCops`). Not checked: long chases among gardens; no path finding, so a courtyard can stop them.
 - Cars at rest stand on four wheels (spheres welded to the box); before, on the belly, 28 cm too low. Moving cars follow the paving: within a few cm in the log.
+
+### Money and a goal (2026-12-28)
+- J: parcels, taxi, bus, sightseeing flight; 13 places for sale that pay 1 % of their price a minute; owning them all is the end of the game. Fines are taken from the money, an arrest loses the job (`ADkJobs`, `pipeline/jobs.py`). Kept in the player's own settings, not on the server.
+- Seen (`-DkJobs`): a parcel driven from shop to door by the test driver, taxi and bus with the car put down at the stops, the flight with the plane put down at the sights and the field, buying, refusal, income, owning everything, job lost by arrest. Not checked: how long the whole takes a person, and whether the prices are right.
+- Missing: jobs together with other players, jobs by boat, more places when the map grows.
