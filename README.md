@@ -20,7 +20,11 @@ Needs Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and prefera
 
 Pictures are from the game itself.
 
+## Take part
+Everybody may, also with an AI agent: fork, let your agent read [AGENTS.md](AGENTS.md), and send a pull request. Compiling does not require the models or the Unreal editor's content. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## What is in this repository
+- `dev/dev.py` fetches, compiles, photographs and tests the game
 - `pipeline/` turns OpenStreetMap and the Danish elevation model into 500 m map squares
 - `game/Denmark/Source/` the game, C++
 - `server/` the server for the shared world, one Python file
