@@ -1,14 +1,14 @@
 {
- "build": 8,
- "version": "0.8",
- "notes": "BonBon-Land er åbnet: 22 forlystelser, du kan prøve. Gå hen til en af dem, og tryk E. Der er også andebåde på søen.\nBilligblomst ligger ved siden af med planter ude og inde.\nFar og datter sidder nu synligt i både, fly, biler og forlystelser.\nRettet: Flyet stod stille på fuld gas i medvind, og spillet kunne lukke ned inde i mange butikker.",
+ "build": 9,
+ "version": "0.9",
+ "notes": "Zoopark har fået dyr: tigre, kameler, kænguruer, aber og mange flere. Dyrene har selv overtaget ledelsen. Tal med kontrollanten ved indgangen, og find de fem sager (opdigtet historie).\nFlyet er meget lettere at styre. Tryk R for at stå klar på startbanen, og hold W, så letter det selv. Slip tasterne, og det flyver lige ud.\nRettet: Flyets hale gik ned gennem jorden.",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "9db19cd9c3f0027356a386dc05beb9aa9ac7d494f12e1ab0f01ae8c15f3b8385",
-   "sha256": "ac31c184af1223444ce57e842f0d72d2c25a46f295b634620c186ee9bd9bc5dc",
-   "size": 149997800,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/game.zip"
+   "tree": "1925150c0ec1db2632283d607c269c4ef20390081e71e3662ef67bbce0a2849a",
+   "sha256": "d1403591d8ab3a7a2811275b6c9b346e176fdc396bec6ddc6381b8597279cf9b",
+   "size": 150063505,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/game.zip"
   },
   {
    "name": "engine.zip",
@@ -26,35 +26,60 @@
   },
   {
    "name": "map.zip",
-   "tree": "0d022e82d606cc9461e524fccdf9c4dc5aca25570aeef1ba2b28151467b5a172",
-   "sha256": "e3864dfb16305bf8c544ea165402ba2f0870e9cc95255c2cb4dfc822d43a4360",
-   "size": 163956780,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/map.zip"
+   "tree": "81efe8fdc2f581eca51f7094a269bfa39a6c885df609f6f899dbe294933ec3c4",
+   "sha256": "ce86178dc879676f87b64a84495f0cb2f8a398be26abad602dfa0d33ff788b04",
+   "size": 174509210,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/map.zip"
   }
  ],
  "patches": [
   {
    "name": "game.zip",
-   "from": "efdd35abcc66054d182eeed829a919aa6f3ad16c032fe274717e484fa3512cdd",
-   "file": "game-from-efdd35abcc.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/game-from-efdd35abcc.dkp",
-   "size": 16436322,
-   "sha256": "a70be7f371254c4ff37355e0589490a245ec81eb52a76877586a3dd335ffd791",
+   "from": "9db19cd9c3f0027356a386dc05beb9aa9ac7d494f12e1ab0f01ae8c15f3b8385",
+   "file": "game-from-9db19cd9c3.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/game-from-9db19cd9c3.dkp",
+   "size": 17696631,
+   "sha256": "6a3263ccecccf99f73c419907520a916d3fff111da6438f0360e5df9f2de3445",
    "files": [
     {
      "p": "LAES MIG.txt",
-     "size": 2246,
-     "sha256": "323fb5ccc79cff6d694d75a767c733fc1851c7a9dcea9c076dafb1f0afe7c01a"
+     "size": 2435,
+     "sha256": "8a6b627f14f35f92f6c73671d899f7e6cb2a28f8ac3de2ae8ece5ceb34500565"
     },
     {
      "p": "LICENSES.md",
-     "size": 6841,
-     "sha256": "bf12443926dc4a761b464291dde01539f5588cf795b841143220b81fb5341336"
+     "size": 7593,
+     "sha256": "1b54664d62332fc62db1e78cdbeed8cf6b5704426e3857036ab5faa8434e5971"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369314816,
-     "sha256": "a3b2a0098314b560eda0a0aeea61ee4b0e709a0b1845f7e91905dae7318a454d"
+     "size": 369419264,
+     "sha256": "92fbe269b94fff50368a70ce6ba5ce16b3e42feaf909824d93f99317bbadcc6c"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "efdd35abcc66054d182eeed829a919aa6f3ad16c032fe274717e484fa3512cdd",
+   "file": "game-from-efdd35abcc.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/game-from-efdd35abcc.dkp",
+   "size": 17254516,
+   "sha256": "37c0a1732f0b7b5a59ca2b270b5430c7b91fa0490bc3b2d6286e0a4ab9061287",
+   "files": [
+    {
+     "p": "LAES MIG.txt",
+     "size": 2435,
+     "sha256": "8a6b627f14f35f92f6c73671d899f7e6cb2a28f8ac3de2ae8ece5ceb34500565"
+    },
+    {
+     "p": "LICENSES.md",
+     "size": 7593,
+     "sha256": "1b54664d62332fc62db1e78cdbeed8cf6b5704426e3857036ab5faa8434e5971"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 369419264,
+     "sha256": "92fbe269b94fff50368a70ce6ba5ce16b3e42feaf909824d93f99317bbadcc6c"
     }
    ]
   },
@@ -62,49 +87,24 @@
    "name": "game.zip",
    "from": "c68719c3050f83610ef2d2f70d27af8525101a88fcc4d6e4fcadae3fba70b9a1",
    "file": "game-from-c68719c305.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/game-from-c68719c305.dkp",
-   "size": 17331916,
-   "sha256": "57bd3d35d82a6f510b50aa5f52a5297b4f400ca7534cf5cfcfa89d5e14eed943",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/game-from-c68719c305.dkp",
+   "size": 16760995,
+   "sha256": "d517be094b532d51e93cdaa4a4cb7b3752a205282278ff21b55d90d43021460d",
    "files": [
     {
      "p": "LAES MIG.txt",
-     "size": 2246,
-     "sha256": "323fb5ccc79cff6d694d75a767c733fc1851c7a9dcea9c076dafb1f0afe7c01a"
+     "size": 2435,
+     "sha256": "8a6b627f14f35f92f6c73671d899f7e6cb2a28f8ac3de2ae8ece5ceb34500565"
     },
     {
      "p": "LICENSES.md",
-     "size": 6841,
-     "sha256": "bf12443926dc4a761b464291dde01539f5588cf795b841143220b81fb5341336"
+     "size": 7593,
+     "sha256": "1b54664d62332fc62db1e78cdbeed8cf6b5704426e3857036ab5faa8434e5971"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369314816,
-     "sha256": "a3b2a0098314b560eda0a0aeea61ee4b0e709a0b1845f7e91905dae7318a454d"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "083a44851f8fa3f0152eb5158820b32cb0a72f350c658656120786e5dbec1665",
-   "file": "game-from-083a44851f.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/game-from-083a44851f.dkp",
-   "size": 17500324,
-   "sha256": "e70bb52aad568fda2f75697c876baca6898740dcdfd207e2a1635d39a3756522",
-   "files": [
-    {
-     "p": "LAES MIG.txt",
-     "size": 2246,
-     "sha256": "323fb5ccc79cff6d694d75a767c733fc1851c7a9dcea9c076dafb1f0afe7c01a"
-    },
-    {
-     "p": "LICENSES.md",
-     "size": 6841,
-     "sha256": "bf12443926dc4a761b464291dde01539f5588cf795b841143220b81fb5341336"
-    },
-    {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369314816,
-     "sha256": "a3b2a0098314b560eda0a0aeea61ee4b0e709a0b1845f7e91905dae7318a454d"
+     "size": 369419264,
+     "sha256": "92fbe269b94fff50368a70ce6ba5ce16b3e42feaf909824d93f99317bbadcc6c"
     }
    ]
   },
@@ -185,12 +185,187 @@
   },
   {
    "name": "map.zip",
+   "from": "0d022e82d606cc9461e524fccdf9c4dc5aca25570aeef1ba2b28151467b5a172",
+   "file": "map-from-0d022e82d6.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/map-from-0d022e82d6.dkp",
+   "size": 10384433,
+   "sha256": "5478c92d07ece06c8c54d38732eea019e03e63901c7a56188844e50ae34c811f",
+   "files": [
+    {
+     "p": "data/world/animals/animals.bin",
+     "size": 11641940,
+     "sha256": "3dafe307be61a26a2c5c166399578339977fdb9426bf863a30540456b96f8e56"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_17ca61f2.wav",
+     "size": 69722,
+     "sha256": "f667add48deb5f15793992a117a3b0f78b8baf0d9d29d3c2a6989ba89f02906b"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_23152b29.wav",
+     "size": 80526,
+     "sha256": "0cb1cdad4dae97c5a8b7ca3a749595d02daf751388f20709df8564bcb4aadaa2"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_8967e3eb.wav",
+     "size": 56050,
+     "sha256": "b548624b5b0e2d75ac9f97937d942f0462fcb844d391da29ae79fc0c25cbf843"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_fd8bb49c.wav",
+     "size": 76998,
+     "sha256": "dd28a92455bc8e037b6b5a5bf33cdcadf09acc9bef119f23b0212b5f87f54ccc"
+    },
+    {
+     "p": "data/world/npc/talk.json",
+     "size": 13585,
+     "sha256": "9e6ae4f018223a0b196f539a973df9b882451a24364794453bfe0e4919e909ae"
+    },
+    {
+     "p": "data/world/npc/zoo_alpaca_f83c3c9a.wav",
+     "size": 103016,
+     "sha256": "d49effb836a9aea24a0573833dbf503c22d1922a93f8bf8133814d8de3c48634"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_2cfa5588.wav",
+     "size": 140502,
+     "sha256": "75dc0f0256d20ee62bdcb66c1b1c66ce21a411b8eada9e0fbe8a0fd1b010c71d"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_954619b9.wav",
+     "size": 179310,
+     "sha256": "ecffab13150ced7b7b70f87000e6be93c14c9316693dc77fa810cf01f2a507e1"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_d35dc90f.wav",
+     "size": 133886,
+     "sha256": "67267c08659ba4f13f22fa348fa82f522c6524f088ec590ad8147fadb5c8ed94"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_47098022.wav",
+     "size": 107648,
+     "sha256": "edbd7957115f6b99a2c85efa814f2a557e5b2813e88fc718ea80e031237639d8"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_490d6773.wav",
+     "size": 69722,
+     "sha256": "765c55a50665293f08540c8563f68349c59d4b7bc243ada813ff2bd846d7abda"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_6021fbd0.wav",
+     "size": 129256,
+     "sha256": "dba39915743c12d9408d6742dd7fdfde99822ca401f36956f83bea42d13f2009"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_2c8a409b.wav",
+     "size": 118828,
+     "sha256": "1fee6e9b438daabee9f9a1cf89e9863cf056fe976017c36f0b5e351fd548fc87"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_9a692e8c.wav",
+     "size": 301612,
+     "sha256": "23e0aef98ab70a0ba15702f93c5ab560f3b0ceae54beb862ae23f7cad0cf13b3"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_a7c3d8c0.wav",
+     "size": 182828,
+     "sha256": "23898109875cdf5c82e11b12cb6178ed2a5226a47f61b3c1fa417af70c9264bc"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_21007b62.wav",
+     "size": 128154,
+     "sha256": "02e71f979d88e195c4cc721bd616eeed824e3c39be9912f48fdaefb6135aab3f"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_86c26daf.wav",
+     "size": 96402,
+     "sha256": "97559a941a941d87502c7de298663135243e157199e8ccbf09e86fc23efd57be"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_946b67dd.wav",
+     "size": 97504,
+     "sha256": "c62d72f44f3a19f7cd7ede7372437139a1de4e391dba2fb7738fff718cce8b7d"
+    },
+    {
+     "p": "data/world/npc/zoo_donkey_07420f9e.wav",
+     "size": 144470,
+     "sha256": "9def5fe885673804a408594cb853bf2d2a9451a97a2471c2b820219ba7fd68cf"
+    },
+    {
+     "p": "data/world/npc/zoo_emu_aad446be.wav",
+     "size": 157260,
+     "sha256": "bae390e3c2e3c65aa76e7e0af7a64915e752de75c0f8545c56528f290b728725"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_29f478d2.wav",
+     "size": 155716,
+     "sha256": "96153cd52e9ae8c538a799d4ccce5d6127b6c24848fa3b4d7590b45fa3ff0140"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_378fb18b.wav",
+     "size": 97946,
+     "sha256": "4c743a509b0956199fd9a5971c969f280d8b4ad5ca237ed822e5103dd61f1037"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_2139259c.wav",
+     "size": 104560,
+     "sha256": "4eb0c3020116a956efb806f8f2bce00ec0e00353865df46c3b1c13dab1bfc1a1"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_adde0230.wav",
+     "size": 84054,
+     "sha256": "f27da369daf5c8fb4b96bbe5259ac2802b0120b74b60d12a06aecc8d6a12636f"
+    },
+    {
+     "p": "data/world/npc/zoo_pig_b8352761.wav",
+     "size": 83172,
+     "sha256": "b4cddb5d14edbf8b72041bc8e414c036fc53efd083fe1b8aebbe85fe65b6a116"
+    },
+    {
+     "p": "data/world/npc/zoo_roo_434c80bb.wav",
+     "size": 88684,
+     "sha256": "0cb8b95806f971d58e70d560eee9e654b72597aace8ed59148ae2e49a88347e9"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_0b0c98d5.wav",
+     "size": 194744,
+     "sha256": "effb9da9d81ce7e7d2dc06a40e3524ff06f5e9cf00ff0af1aad8884262c3c3cb"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_be5f61b7.wav",
+     "size": 204446,
+     "sha256": "852a1813bb3a0b7927a70c9d7f2d4e8372da2f7949426631d081031e43e1379b"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_41051916.wav",
+     "size": 151086,
+     "sha256": "33be230349b6d283b38869ac9d066ed3792fbaf4015ce99d36a54a392e12dec7"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_d0f44098.wav",
+     "size": 148660,
+     "sha256": "8737413eb589b22efa83552a57ca8c4c142fe4dbaede228d3b092157d128bb83"
+    },
+    {
+     "p": "data/world/regions/sydsj/zoo.json.gz",
+     "size": 3727,
+     "sha256": "3ddf4a7fce9c2e889bde55d2350f06f67418362a67f4bcb1e8b9253e353d7015"
+    }
+   ]
+  },
+  {
+   "name": "map.zip",
    "from": "dd74ac2a4033b9e71c0a33ac9b8a253d293123f72e077c68af390df04981edc4",
    "file": "map-from-dd74ac2a40.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/map-from-dd74ac2a40.dkp",
-   "size": 2267174,
-   "sha256": "d61312a82d4ab3328bd3866f166c9ab8541f2675ab42ac43ad48bee2ead62399",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/map-from-dd74ac2a40.dkp",
+   "size": 12643508,
+   "sha256": "ec39f2ddb85a0fe8b599c5933e1ec2d03159d2dc8da3b28aecdf1b14ea7adcff",
    "files": [
+    {
+     "p": "data/world/animals/animals.bin",
+     "size": 11641940,
+     "sha256": "3dafe307be61a26a2c5c166399578339977fdb9426bf863a30540456b96f8e56"
+    },
     {
      "p": "data/world/npc/girl_boat_3f7dc478.wav",
      "size": 54506,
@@ -367,14 +542,164 @@
      "sha256": "9ba44121cd4437fb54de20bcba8fea1819a9d6397b3cd638b301c243fe1d4833"
     },
     {
+     "p": "data/world/npc/girl_zoo_17ca61f2.wav",
+     "size": 69722,
+     "sha256": "f667add48deb5f15793992a117a3b0f78b8baf0d9d29d3c2a6989ba89f02906b"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_23152b29.wav",
+     "size": 80526,
+     "sha256": "0cb1cdad4dae97c5a8b7ca3a749595d02daf751388f20709df8564bcb4aadaa2"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_8967e3eb.wav",
+     "size": 56050,
+     "sha256": "b548624b5b0e2d75ac9f97937d942f0462fcb844d391da29ae79fc0c25cbf843"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_fd8bb49c.wav",
+     "size": 76998,
+     "sha256": "dd28a92455bc8e037b6b5a5bf33cdcadf09acc9bef119f23b0212b5f87f54ccc"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 10182,
-     "sha256": "c1efa312652eeaf71511a43bebd6bb636a3b635d81e9d07be06fc93d153167f3"
+     "size": 13585,
+     "sha256": "9e6ae4f018223a0b196f539a973df9b882451a24364794453bfe0e4919e909ae"
+    },
+    {
+     "p": "data/world/npc/zoo_alpaca_f83c3c9a.wav",
+     "size": 103016,
+     "sha256": "d49effb836a9aea24a0573833dbf503c22d1922a93f8bf8133814d8de3c48634"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_2cfa5588.wav",
+     "size": 140502,
+     "sha256": "75dc0f0256d20ee62bdcb66c1b1c66ce21a411b8eada9e0fbe8a0fd1b010c71d"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_954619b9.wav",
+     "size": 179310,
+     "sha256": "ecffab13150ced7b7b70f87000e6be93c14c9316693dc77fa810cf01f2a507e1"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_d35dc90f.wav",
+     "size": 133886,
+     "sha256": "67267c08659ba4f13f22fa348fa82f522c6524f088ec590ad8147fadb5c8ed94"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_47098022.wav",
+     "size": 107648,
+     "sha256": "edbd7957115f6b99a2c85efa814f2a557e5b2813e88fc718ea80e031237639d8"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_490d6773.wav",
+     "size": 69722,
+     "sha256": "765c55a50665293f08540c8563f68349c59d4b7bc243ada813ff2bd846d7abda"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_6021fbd0.wav",
+     "size": 129256,
+     "sha256": "dba39915743c12d9408d6742dd7fdfde99822ca401f36956f83bea42d13f2009"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_2c8a409b.wav",
+     "size": 118828,
+     "sha256": "1fee6e9b438daabee9f9a1cf89e9863cf056fe976017c36f0b5e351fd548fc87"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_9a692e8c.wav",
+     "size": 301612,
+     "sha256": "23e0aef98ab70a0ba15702f93c5ab560f3b0ceae54beb862ae23f7cad0cf13b3"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_a7c3d8c0.wav",
+     "size": 182828,
+     "sha256": "23898109875cdf5c82e11b12cb6178ed2a5226a47f61b3c1fa417af70c9264bc"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_21007b62.wav",
+     "size": 128154,
+     "sha256": "02e71f979d88e195c4cc721bd616eeed824e3c39be9912f48fdaefb6135aab3f"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_86c26daf.wav",
+     "size": 96402,
+     "sha256": "97559a941a941d87502c7de298663135243e157199e8ccbf09e86fc23efd57be"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_946b67dd.wav",
+     "size": 97504,
+     "sha256": "c62d72f44f3a19f7cd7ede7372437139a1de4e391dba2fb7738fff718cce8b7d"
+    },
+    {
+     "p": "data/world/npc/zoo_donkey_07420f9e.wav",
+     "size": 144470,
+     "sha256": "9def5fe885673804a408594cb853bf2d2a9451a97a2471c2b820219ba7fd68cf"
+    },
+    {
+     "p": "data/world/npc/zoo_emu_aad446be.wav",
+     "size": 157260,
+     "sha256": "bae390e3c2e3c65aa76e7e0af7a64915e752de75c0f8545c56528f290b728725"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_29f478d2.wav",
+     "size": 155716,
+     "sha256": "96153cd52e9ae8c538a799d4ccce5d6127b6c24848fa3b4d7590b45fa3ff0140"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_378fb18b.wav",
+     "size": 97946,
+     "sha256": "4c743a509b0956199fd9a5971c969f280d8b4ad5ca237ed822e5103dd61f1037"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_2139259c.wav",
+     "size": 104560,
+     "sha256": "4eb0c3020116a956efb806f8f2bce00ec0e00353865df46c3b1c13dab1bfc1a1"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_adde0230.wav",
+     "size": 84054,
+     "sha256": "f27da369daf5c8fb4b96bbe5259ac2802b0120b74b60d12a06aecc8d6a12636f"
+    },
+    {
+     "p": "data/world/npc/zoo_pig_b8352761.wav",
+     "size": 83172,
+     "sha256": "b4cddb5d14edbf8b72041bc8e414c036fc53efd083fe1b8aebbe85fe65b6a116"
+    },
+    {
+     "p": "data/world/npc/zoo_roo_434c80bb.wav",
+     "size": 88684,
+     "sha256": "0cb8b95806f971d58e70d560eee9e654b72597aace8ed59148ae2e49a88347e9"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_0b0c98d5.wav",
+     "size": 194744,
+     "sha256": "effb9da9d81ce7e7d2dc06a40e3524ff06f5e9cf00ff0af1aad8884262c3c3cb"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_be5f61b7.wav",
+     "size": 204446,
+     "sha256": "852a1813bb3a0b7927a70c9d7f2d4e8372da2f7949426631d081031e43e1379b"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_41051916.wav",
+     "size": 151086,
+     "sha256": "33be230349b6d283b38869ac9d066ed3792fbaf4015ce99d36a54a392e12dec7"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_d0f44098.wav",
+     "size": 148660,
+     "sha256": "8737413eb589b22efa83552a57ca8c4c142fe4dbaede228d3b092157d128bb83"
     },
     {
      "p": "data/world/regions/sydsj/park.json.gz",
      "size": 132549,
      "sha256": "9fa7fb927f5dd03f6399ea688b83b38140d9f97118d53261fecbb0dd74530cab"
+    },
+    {
+     "p": "data/world/regions/sydsj/zoo.json.gz",
+     "size": 3727,
+     "sha256": "3ddf4a7fce9c2e889bde55d2350f06f67418362a67f4bcb1e8b9253e353d7015"
     }
    ]
   },
@@ -382,264 +707,14 @@
    "name": "map.zip",
    "from": "a15200ba51a5a078dbdd47a2908f4805845764fb2125454119c7be5bc2e8f0f6",
    "file": "map-from-a15200ba51.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/map-from-a15200ba51.dkp",
-   "size": 2839613,
-   "sha256": "56465f087d74de3d6ab5d001d57fec328063abe5d054e9130245c3e8d1d4c109",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v9/map-from-a15200ba51.dkp",
+   "size": 13218647,
+   "sha256": "4ba9dfd7d8f4fe7e0f258b7ace5249a2e6b2efe105785e488fe6c6b28cd50e6d",
    "files": [
     {
-     "p": "data/world/npc/crew_done_16dabf46.wav",
-     "size": 92204,
-     "sha256": "0996557f9c937a84096581ade4e9ea6a5b7f0ae0c51293325c5114e844c051a6"
-    },
-    {
-     "p": "data/world/npc/crew_done_523765f1.wav",
-     "size": 105516,
-     "sha256": "3391ff013db308103964c5b11492badc8b92decde405a5f9fb8d03bf161c89a1"
-    },
-    {
-     "p": "data/world/npc/crew_done_8f473a29.wav",
-     "size": 108076,
-     "sha256": "f0e62a1ee0cc0ad24d86a2bf9ad2a3ace38e3b2de483ae364d02638ba0dc6498"
-    },
-    {
-     "p": "data/world/npc/crew_look_366275fe.wav",
-     "size": 93740,
-     "sha256": "709488a984d0a3fae4ac1bc6d74fe081e0e2c5f24b77eb7d6fba649441ab170b"
-    },
-    {
-     "p": "data/world/npc/crew_look_8ba777b2.wav",
-     "size": 106028,
-     "sha256": "557197d340dbb2759a55adad8ecdd29ae9f1c8c9e69d7c7c22518909208c5a82"
-    },
-    {
-     "p": "data/world/npc/crew_look_f991c87d.wav",
-     "size": 129068,
-     "sha256": "4370cf1c6dc8143c3d1e181248c353d975eac1f5c97d047c4d79fed9a24f794e"
-    },
-    {
-     "p": "data/world/npc/girl_boat_3f7dc478.wav",
-     "size": 54506,
-     "sha256": "caa1284ed2db561ca7bb525f8e88e7f15a8a480d33d32563e8e2fab36197d222"
-    },
-    {
-     "p": "data/world/npc/girl_boat_44b434a2.wav",
-     "size": 66634,
-     "sha256": "687b295fa92f7b10ec8afb4a36223f990e0027979147f6a100b8d21383f0367a"
-    },
-    {
-     "p": "data/world/npc/girl_boat_62d8a54f.wav",
-     "size": 67736,
-     "sha256": "1a8af6ec38fcad0a8ad5b216396bef228bf76681d503611582a02ce071841a10"
-    },
-    {
-     "p": "data/world/npc/girl_boat_77e29a77.wav",
-     "size": 60460,
-     "sha256": "bd3b5b3dc27ea9a2e9b17566ca36393189e3ecabc17d586ee373b3ad88bf8304"
-    },
-    {
-     "p": "data/world/npc/girl_car_1eee51af.wav",
-     "size": 84716,
-     "sha256": "4a788c10146d20d8dcf79d0c670bf976328ace209dded51e2385e9ba37fefcfc"
-    },
-    {
-     "p": "data/world/npc/girl_car_48e2fc77.wav",
-     "size": 43262,
-     "sha256": "7a97f102ac0c263e82fb49b1f5aad0d6cada636c21ca789a366ab2aa620c3aa7"
-    },
-    {
-     "p": "data/world/npc/girl_car_d13483d5.wav",
-     "size": 73910,
-     "sha256": "36243311126b39e48a63b7e289ce5be6c2604fb6b82772f9adcb12d2343d7230"
-    },
-    {
-     "p": "data/world/npc/girl_car_e2ec0770.wav",
-     "size": 79424,
-     "sha256": "0e8dd063a8b659c55afc6a6b5fcc9b19e18dfc90ba35ddc7e68d227783eed623"
-    },
-    {
-     "p": "data/world/npc/girl_car_fb091c75.wav",
-     "size": 109632,
-     "sha256": "0cfb3d07bc020efee77f0c1cb929be66799ad07b3eb3e3efd8e5642b64c19833"
-    },
-    {
-     "p": "data/world/npc/girl_crash_6945396e.wav",
-     "size": 48774,
-     "sha256": "f0608f3fbe80177aa7ef037603e6caec02c5a047ba86322f974fb04f7edacd54"
-    },
-    {
-     "p": "data/world/npc/girl_crash_c872d95a.wav",
-     "size": 70824,
-     "sha256": "2548ace8fc20298a05e3c0da6a4288e26bbb51fc6845cbd546dec314cc491ff5"
-    },
-    {
-     "p": "data/world/npc/girl_crash_d0fbc42d.wav",
-     "size": 61562,
-     "sha256": "6b7266738340a627eac9d0826906d9b69a1b6ed2a4a681bd210b897fb0317e91"
-    },
-    {
-     "p": "data/world/npc/girl_fast_639fd2b5.wav",
-     "size": 76998,
-     "sha256": "4f6e6048e32a8e4484c201395d861c12b677e5578c121e871046d9c9ea9042f5"
-    },
-    {
-     "p": "data/world/npc/girl_fast_679da67a.wav",
-     "size": 97504,
-     "sha256": "8d8cf0fc67652534285612183c0789126fd16ac47209cfd1b3368a25f3bc3110"
-    },
-    {
-     "p": "data/world/npc/girl_fast_7540bbc2.wav",
-     "size": 67736,
-     "sha256": "4adba15d10437120243fa8834b07c73851db919b0122a35e7ae0b61e6d53fe5f"
-    },
-    {
-     "p": "data/world/npc/girl_fast_8b6c1769.wav",
-     "size": 76998,
-     "sha256": "7af5912e6c05ff15ce9153e512bef9cce56b3f4180939e6d4ef44ce4e05de450"
-    },
-    {
-     "p": "data/world/npc/girl_fast_ae4ae8ea.wav",
-     "size": 63106,
-     "sha256": "28ddfee18f196c5313493b0f05105987f4733a67ea4d512d078eec7b7628103c"
-    },
-    {
-     "p": "data/world/npc/girl_fast_da067f74.wav",
-     "size": 112718,
-     "sha256": "23cc60dfd208854ad40433155d4fad1c8a1c5a0395c2d59cd03ffffc29f83b21"
-    },
-    {
-     "p": "data/world/npc/girl_fast_e2c9c58b.wav",
-     "size": 92212,
-     "sha256": "b0f30dab922726e2e672f8525074d75715b9fe68e6c1f2f49399cc295615d318"
-    },
-    {
-     "p": "data/world/npc/girl_fly_3e91e976.wav",
-     "size": 61562,
-     "sha256": "db6d0b7410c8ad0f54d7c89e2b17eac7c4218ce097c9e284b98fe162f4fc7edc"
-    },
-    {
-     "p": "data/world/npc/girl_fly_a99388da.wav",
-     "size": 69722,
-     "sha256": "cde011e39ce34a473e0456782972635b6429e11bb66a83777952beb01ebcc242"
-    },
-    {
-     "p": "data/world/npc/girl_fly_cff29a7e.wav",
-     "size": 58034,
-     "sha256": "6524ae2835a741c390e835fedd2277ae329efeacf53306f171375b4f390c11ac"
-    },
-    {
-     "p": "data/world/npc/girl_fly_dec5d43a.wav",
-     "size": 67736,
-     "sha256": "930278e210621779663a0f2f04b02f659ddf439cbc6beafefe3d7aa8997d222f"
-    },
-    {
-     "p": "data/world/npc/girl_ride_082d7418.wav",
-     "size": 54506,
-     "sha256": "b585e0ead97da6a851a07e4c3f91cb7b912c7dec97a3aae91c139482640c0d8e"
-    },
-    {
-     "p": "data/world/npc/girl_ride_56c8bcc9.wav",
-     "size": 62004,
-     "sha256": "ce9b972a3efbaeed9afd9236aa478d70dd31e90114efde22899b04bd9ef0f127"
-    },
-    {
-     "p": "data/world/npc/girl_ride_5f8ebf79.wav",
-     "size": 32456,
-     "sha256": "20191c1695f57e8757a4036c7a4dcc8825465469f468988b90c0cfdeccd236dd"
-    },
-    {
-     "p": "data/world/npc/girl_ride_b7a49046.wav",
-     "size": 80084,
-     "sha256": "a9b82835c334ce33364b8a2b3221f4c525a365f82985f81bdfb0c1b9a2754949"
-    },
-    {
-     "p": "data/world/npc/girl_ride_f06c33f4.wav",
-     "size": 50318,
-     "sha256": "59efc864b3b15654ddf465f6238c2fa51e2a2494a7b59088681444ff1dedf9f6"
-    },
-    {
-     "p": "data/world/npc/girl_ride_fd43cd3b.wav",
-     "size": 74352,
-     "sha256": "c48eb651210653e82f92909a36fc1819559d34576fba5a8cf398d5f825824e10"
-    },
-    {
-     "p": "data/world/npc/girl_walk_0a0946e1.wav",
-     "size": 56492,
-     "sha256": "2ec67f690a776f2a1427aeca2829de3302b421b8623b29ecb1b1231a9e436b53"
-    },
-    {
-     "p": "data/world/npc/girl_walk_28e3a0e0.wav",
-     "size": 56492,
-     "sha256": "3b4004a80ac583611055f35a1915f4c5cb2ae0456768b2780296670424d118f4"
-    },
-    {
-     "p": "data/world/npc/girl_walk_47055b92.wav",
-     "size": 64650,
-     "sha256": "0eea54d7f3b1e5fc18fa80bf8ca62bb76d32110cb671f52aced4406120e49908"
-    },
-    {
-     "p": "data/world/npc/girl_walk_49f19c97.wav",
-     "size": 44804,
-     "sha256": "1cefabf231326f22828206f3f9a462d3956dc7487c1aabfea46a42112e5685e6"
-    },
-    {
-     "p": "data/world/npc/girl_walk_8eebe55b.wav",
-     "size": 47230,
-     "sha256": "dd6f1be4ee308c2bf433cb69b1bb7d5c0f05827252146fb95a2121a4922593a7"
-    },
-    {
-     "p": "data/world/npc/girl_walk_f0e46056.wav",
-     "size": 96402,
-     "sha256": "9ba44121cd4437fb54de20bcba8fea1819a9d6397b3cd638b301c243fe1d4833"
-    },
-    {
-     "p": "data/world/npc/talk.json",
-     "size": 10182,
-     "sha256": "c1efa312652eeaf71511a43bebd6bb636a3b635d81e9d07be06fc93d153167f3"
-    },
-    {
-     "p": "data/world/regions/sydsj/park.json.gz",
-     "size": 132549,
-     "sha256": "9fa7fb927f5dd03f6399ea688b83b38140d9f97118d53261fecbb0dd74530cab"
-    }
-   ]
-  },
-  {
-   "name": "map.zip",
-   "from": "4ce5ab958af59442896b517069a6921e15417eafe0e58fc05bfb683995d42e47",
-   "file": "map-from-4ce5ab958a.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v8/map-from-4ce5ab958a.dkp",
-   "size": 3559048,
-   "sha256": "c63f73c2836afc999d98a673b2c70f0d61eaf91e38c25c0515debee0f26d7281",
-   "files": [
-    {
-     "p": "data/world/npc/cop_arrest_52b86d36.wav",
-     "size": 114220,
-     "sha256": "c1307c821a3309f9beabd734e69b0497e9a5f9763c3b1be76bf1bbc229cb473b"
-    },
-    {
-     "p": "data/world/npc/cop_arrest_cc80645f.wav",
-     "size": 146988,
-     "sha256": "f144253e8ee549a477f4ddb70185095bca4aa9c54725a6ef7e252b269a0652b8"
-    },
-    {
-     "p": "data/world/npc/cop_foot_9f193de2.wav",
-     "size": 127532,
-     "sha256": "22664a6c3cfe0edbcd26f2144d19289f6f14135cab49fadbc5d16343e1db5d07"
-    },
-    {
-     "p": "data/world/npc/cop_stop_80761bb1.wav",
-     "size": 163372,
-     "sha256": "9db5d236080c207a469bf868862da27ca85715fbe8a9ef2dee712b7896ce4d82"
-    },
-    {
-     "p": "data/world/npc/cop_stop_a402d7fe.wav",
-     "size": 134700,
-     "sha256": "f8390e3f7580a6445cfcbbe01c0a56118e6f9bc76539d301bfc4627b856de9e3"
-    },
-    {
-     "p": "data/world/npc/cop_stop_b76b9ba7.wav",
-     "size": 111148,
-     "sha256": "b81b2f734decf5daf4815cb40d42064f708589d9c6cb2db074425596e161ff18"
+     "p": "data/world/animals/animals.bin",
+     "size": 11641940,
+     "sha256": "3dafe307be61a26a2c5c166399578339977fdb9426bf863a30540456b96f8e56"
     },
     {
      "p": "data/world/npc/crew_done_16dabf46.wav",
@@ -847,9 +922,154 @@
      "sha256": "9ba44121cd4437fb54de20bcba8fea1819a9d6397b3cd638b301c243fe1d4833"
     },
     {
+     "p": "data/world/npc/girl_zoo_17ca61f2.wav",
+     "size": 69722,
+     "sha256": "f667add48deb5f15793992a117a3b0f78b8baf0d9d29d3c2a6989ba89f02906b"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_23152b29.wav",
+     "size": 80526,
+     "sha256": "0cb1cdad4dae97c5a8b7ca3a749595d02daf751388f20709df8564bcb4aadaa2"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_8967e3eb.wav",
+     "size": 56050,
+     "sha256": "b548624b5b0e2d75ac9f97937d942f0462fcb844d391da29ae79fc0c25cbf843"
+    },
+    {
+     "p": "data/world/npc/girl_zoo_fd8bb49c.wav",
+     "size": 76998,
+     "sha256": "dd28a92455bc8e037b6b5a5bf33cdcadf09acc9bef119f23b0212b5f87f54ccc"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 10182,
-     "sha256": "c1efa312652eeaf71511a43bebd6bb636a3b635d81e9d07be06fc93d153167f3"
+     "size": 13585,
+     "sha256": "9e6ae4f018223a0b196f539a973df9b882451a24364794453bfe0e4919e909ae"
+    },
+    {
+     "p": "data/world/npc/zoo_alpaca_f83c3c9a.wav",
+     "size": 103016,
+     "sha256": "d49effb836a9aea24a0573833dbf503c22d1922a93f8bf8133814d8de3c48634"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_2cfa5588.wav",
+     "size": 140502,
+     "sha256": "75dc0f0256d20ee62bdcb66c1b1c66ce21a411b8eada9e0fbe8a0fd1b010c71d"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_954619b9.wav",
+     "size": 179310,
+     "sha256": "ecffab13150ced7b7b70f87000e6be93c14c9316693dc77fa810cf01f2a507e1"
+    },
+    {
+     "p": "data/world/npc/zoo_camel_d35dc90f.wav",
+     "size": 133886,
+     "sha256": "67267c08659ba4f13f22fa348fa82f522c6524f088ec590ad8147fadb5c8ed94"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_47098022.wav",
+     "size": 107648,
+     "sha256": "edbd7957115f6b99a2c85efa814f2a557e5b2813e88fc718ea80e031237639d8"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_490d6773.wav",
+     "size": 69722,
+     "sha256": "765c55a50665293f08540c8563f68349c59d4b7bc243ada813ff2bd846d7abda"
+    },
+    {
+     "p": "data/world/npc/zoo_coati_6021fbd0.wav",
+     "size": 129256,
+     "sha256": "dba39915743c12d9408d6742dd7fdfde99822ca401f36956f83bea42d13f2009"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_2c8a409b.wav",
+     "size": 118828,
+     "sha256": "1fee6e9b438daabee9f9a1cf89e9863cf056fe976017c36f0b5e351fd548fc87"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_9a692e8c.wav",
+     "size": 301612,
+     "sha256": "23e0aef98ab70a0ba15702f93c5ab560f3b0ceae54beb862ae23f7cad0cf13b3"
+    },
+    {
+     "p": "data/world/npc/zoo_ctrl_a7c3d8c0.wav",
+     "size": 182828,
+     "sha256": "23898109875cdf5c82e11b12cb6178ed2a5226a47f61b3c1fa417af70c9264bc"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_21007b62.wav",
+     "size": 128154,
+     "sha256": "02e71f979d88e195c4cc721bd616eeed824e3c39be9912f48fdaefb6135aab3f"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_86c26daf.wav",
+     "size": 96402,
+     "sha256": "97559a941a941d87502c7de298663135243e157199e8ccbf09e86fc23efd57be"
+    },
+    {
+     "p": "data/world/npc/zoo_cubs_946b67dd.wav",
+     "size": 97504,
+     "sha256": "c62d72f44f3a19f7cd7ede7372437139a1de4e391dba2fb7738fff718cce8b7d"
+    },
+    {
+     "p": "data/world/npc/zoo_donkey_07420f9e.wav",
+     "size": 144470,
+     "sha256": "9def5fe885673804a408594cb853bf2d2a9451a97a2471c2b820219ba7fd68cf"
+    },
+    {
+     "p": "data/world/npc/zoo_emu_aad446be.wav",
+     "size": 157260,
+     "sha256": "bae390e3c2e3c65aa76e7e0af7a64915e752de75c0f8545c56528f290b728725"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_29f478d2.wav",
+     "size": 155716,
+     "sha256": "96153cd52e9ae8c538a799d4ccce5d6127b6c24848fa3b4d7590b45fa3ff0140"
+    },
+    {
+     "p": "data/world/npc/zoo_goat_378fb18b.wav",
+     "size": 97946,
+     "sha256": "4c743a509b0956199fd9a5971c969f280d8b4ad5ca237ed822e5103dd61f1037"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_2139259c.wav",
+     "size": 104560,
+     "sha256": "4eb0c3020116a956efb806f8f2bce00ec0e00353865df46c3b1c13dab1bfc1a1"
+    },
+    {
+     "p": "data/world/npc/zoo_monkey_adde0230.wav",
+     "size": 84054,
+     "sha256": "f27da369daf5c8fb4b96bbe5259ac2802b0120b74b60d12a06aecc8d6a12636f"
+    },
+    {
+     "p": "data/world/npc/zoo_pig_b8352761.wav",
+     "size": 83172,
+     "sha256": "b4cddb5d14edbf8b72041bc8e414c036fc53efd083fe1b8aebbe85fe65b6a116"
+    },
+    {
+     "p": "data/world/npc/zoo_roo_434c80bb.wav",
+     "size": 88684,
+     "sha256": "0cb8b95806f971d58e70d560eee9e654b72597aace8ed59148ae2e49a88347e9"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_0b0c98d5.wav",
+     "size": 194744,
+     "sha256": "effb9da9d81ce7e7d2dc06a40e3524ff06f5e9cf00ff0af1aad8884262c3c3cb"
+    },
+    {
+     "p": "data/world/npc/zoo_skunk_be5f61b7.wav",
+     "size": 204446,
+     "sha256": "852a1813bb3a0b7927a70c9d7f2d4e8372da2f7949426631d081031e43e1379b"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_41051916.wav",
+     "size": 151086,
+     "sha256": "33be230349b6d283b38869ac9d066ed3792fbaf4015ce99d36a54a392e12dec7"
+    },
+    {
+     "p": "data/world/npc/zoo_tiger_d0f44098.wav",
+     "size": 148660,
+     "sha256": "8737413eb589b22efa83552a57ca8c4c142fe4dbaede228d3b092157d128bb83"
     },
     {
      "p": "data/world/regions/sydsj/park.json.gz",
@@ -857,9 +1077,9 @@
      "sha256": "9fa7fb927f5dd03f6399ea688b83b38140d9f97118d53261fecbb0dd74530cab"
     },
     {
-     "p": "data/world/regions/sydsj/sites.json.gz",
-     "size": 21810,
-     "sha256": "4694376cb73e1123432a5b0437a69a3a4b77d2a31b02cc7c3bf84e33856c42ba"
+     "p": "data/world/regions/sydsj/zoo.json.gz",
+     "size": 3727,
+     "sha256": "3ddf4a7fce9c2e889bde55d2350f06f67418362a67f4bcb1e8b9253e353d7015"
     }
    ]
   }
