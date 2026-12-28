@@ -106,3 +106,11 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Father and daughter are seen sitting in boats, planes, rides and cars with clear windows. Checked with `-DkFly` for all four kinds of boat and the aeroplane, by picture..
 - Fixed: an aeroplane with the wind behind it got no thrust and stood still at full throttle. Now airborne after 383 m with 8 m/s behind it (`-DkWindTo`).
 - Fixed: the game crashed in about half of the shops when the shopkeeper greeted (negative number from a name hash).
+
+### Zoo and easier flying (2026-12-28)
+- Zoo at its mapped place with the mapped meadows, paths and houses: 48 animals of 16 models that walk, graze and look at the visitor. `pipeline/animals.py` sculpts them, `pipeline/zoo.py` lays out pens, `DkZoo` runs them.
+- The story there is invented and is a satire: the animals run the place, and an inspector has five cases to solve. It plays on publicly reported cases without naming or showing anybody. Deaths, injuries and unproven accusations are deliberately left out.
+- Checked with `-DkZoo`: all five cases, the inspector and the parade, by log and picture; 114 fps on average at 960x540. Voices were not judged by ear.
+- Known limits: animals pass through each other and through people, there is no fur, visitors are missing, and in a shared world every player has their own animals.
+- Aeroplane: the keys now ask for climb and bank, and a built-in pilot moves the control surfaces. It takes off by itself at speed, cannot be pulled into a stall by the keys and levels out when they are let go. The tail has contact with the ground. R puts it on the runway, facing the wind.
+- Checked with `-DkFly`, also with every key held right down (`-DkNovice`): airborne after 250-271 m in still air, 135 m with 8 m/s from ahead. Lowest point of the tail 0.53 m above ground. One landing: 36 m past the threshold, sink 1.3 m/s.

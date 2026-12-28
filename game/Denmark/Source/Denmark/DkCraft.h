@@ -25,9 +25,9 @@ UCLASS() class ADkPlane : public ADkCraft
 	GENERATED_BODY()
 public:
 	ADkPlane(); virtual void Tick(float Dt) override; virtual void Home() override; virtual FString Prompt() const override; virtual bool CanLeave(FVector& At, FString& Why) override; virtual void Hud(TArray<FString>& L) const override;
-	virtual bool SeatOf(int32 I, FTransform& X) const override { X = FTransform(FVector(-2, I ? 23 : -23, -4)); return true; } float Power = 0, Flaps = 0, FlapsWant = 0, Alpha = 0, Air = 0, OnGround = 0, HeightM = 0; bool bStall = false; void Break(const TCHAR* Why, float Speed);
+	virtual bool SeatOf(int32 I, FTransform& X) const override { X = FTransform(FVector(-2, I ? 23 : -23, -4)); return true; } float Power = 0, Flaps = 0, FlapsWant = 0, Alpha = 0, Air = 0, OnGround = 0, HeightM = 0; bool bStall = false, bTail = false; void Break(const TCHAR* Why, float Speed);
 private:
-	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Prop; UPROPERTY() TObjectPtr<class UStaticMeshComponent> Disc; UPROPERTY() TObjectPtr<class UBoxComponent> WingBox; float Spin = 0, Trim = 0, Hold = 0, P = 0, R = 0, Y = 0; bool bHold = false; virtual void Simulate(float Dt) override;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Prop; UPROPERTY() TObjectPtr<class UStaticMeshComponent> Disc; UPROPERTY() TObjectPtr<class UBoxComponent> WingBox; float Spin = 0, Trim = 0, Hold = 0, P = 0, R = 0, Y = 0; bool bHold = false, bAutoFlap = false; virtual void Simulate(float Dt) override;
 };
 
 UCLASS() class ADkBoat : public ADkCraft

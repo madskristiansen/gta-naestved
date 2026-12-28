@@ -31,9 +31,16 @@ static double N(const TSharedPtr<FJsonObject>& O, const TCHAR* K, double D = 0) 
 // ------------------------------------------------------------------ what is different in the map
 const DkPark::FMap& DkPark::Map()
 {
-	static const FMap M = [] { FMap Q; const FArr* A; if (!DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("park.json.gz"), Q.J)) return Q; if (Q.J->TryGetArrayField(TEXT("hide"), A)) for (const auto& v : *A) Q.Hide.Add(int64(v->AsNumber())); if (Q.J->TryGetArrayField(TEXT("open"), A)) for (const auto& v : *A) Q.Open.Add(int64(v->AsNumber()));
-		const TSharedPtr<FJsonObject>* S; if (Q.J->TryGetObjectField(TEXT("style"), S)) for (const auto& k : (*S)->Values) { const auto& a = k.Value->AsArray(); Q.Style.Add(FCString::Atoi64(*FString(k.Key)), MakeTuple(a[0]->AsString(), a[1]->AsString(), a[2]->IsNull() ? 0.f : float(a[2]->AsNumber()))); }
-		if (Q.J->TryGetArrayField(TEXT("clear"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); const double x = a[0]->AsNumber(), y = a[1]->AsNumber(), r = a[2]->AsNumber(); for (int32 i = FMath::FloorToInt(x - r); i <= x + r; i++) for (int32 j = FMath::FloorToInt(y - r); j <= y + r; j++) if (FMath::Square(i + .5 - x) + FMath::Square(j + .5 - y) < r * r) Q.Clear.Add(FIntPoint(i, j)); } return Q; }(); return M;
+	static const FMap M = []
+	{ // the amusement park and the zoo both change houses and trees around them
+		FMap Q; TSharedPtr<FJsonObject> Z; DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("park.json.gz"), Q.J); DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("zoo.json.gz"), Z); if (!Q.J && Z) Q.J = MakeShared<FJsonObject>();
+		for (const auto& J : { Q.J, Z }) if (J)
+		{
+			const FArr* A; if (J->TryGetArrayField(TEXT("hide"), A)) for (const auto& v : *A) Q.Hide.Add(int64(v->AsNumber())); if (J->TryGetArrayField(TEXT("open"), A)) for (const auto& v : *A) Q.Open.Add(int64(v->AsNumber()));
+			const TSharedPtr<FJsonObject>* S; if (J->TryGetObjectField(TEXT("style"), S)) for (const auto& k : (*S)->Values) { const auto& a = k.Value->AsArray(); Q.Style.Add(FCString::Atoi64(*FString(k.Key)), MakeTuple(a[0]->AsString(), a[1]->AsString(), a[2]->IsNull() ? 0.f : float(a[2]->AsNumber()))); }
+			if (J->TryGetArrayField(TEXT("clear"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); const double x = a[0]->AsNumber(), y = a[1]->AsNumber(), r = a[2]->AsNumber(); for (int32 i = FMath::FloorToInt(x - r); i <= x + r; i++) for (int32 j = FMath::FloorToInt(y - r); j <= y + r; j++) if (FMath::Square(i + .5 - x) + FMath::Square(j + .5 - y) < r * r) Q.Clear.Add(FIntPoint(i, j)); }
+		} return Q;
+	}(); return M;
 }
 
 // ------------------------------------------------------------------ shapes

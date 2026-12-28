@@ -57,7 +57,7 @@ ADkPlane::ADkPlane()
 	Arm->TargetArmLength = 1150; Inside->SetRelativeLocation(FVector(8, -27, 60)); Arm->bEnableCameraLag = false;
 }
 FString ADkPlane::Prompt() const { return TEXT("E   S\u00e6t dig ind i flyet"); }
-void ADkPlane::Home() { Power = Flaps = FlapsWant = 0; Trim = 0; bHold = false; Super::Home(); }
+void ADkPlane::Home() { Power = Flaps = FlapsWant = 0; Trim = 0; bHold = bAutoFlap = false; Super::Home(); }
 bool ADkPlane::CanLeave(FVector& At, FString& Why) { if (Kmh() > 8 || OnGround <= 0 && !bBroken) { Why = TEXT("Land og stop flyet f\u00f8rst"); return false; } Power = 0; At = GetActorLocation() - GetActorRightVector().GetSafeNormal2D() * 190 + FVector(0, 0, 60); return true; }
 void ADkPlane::Break(const TCHAR* Why, float S) { if (bBroken) return; bBroken = true; Power = 0; UE_LOG(LogTemp, Display, TEXT("DK plane broken: %s at %.1f m/s, %.1f m over ground"), Why, S, HeightM); if (S > 9) if (ADkPeople* A = ADkPeople::Get(this)) A->Crash(GetActorLocation()); }
 void ADkPlane::Tick(float Dt)
@@ -67,28 +67,45 @@ void ADkPlane::Tick(float Dt)
 void ADkPlane::Hud(TArray<FString>& L) const
 {
 	const FVector V = Box->GetPhysicsLinearVelocity(); L.Add(FString::Printf(TEXT("%.0f"), bLive ? FMath::Max(double(Air > 5 ? Air : 0), 0.) : 0.)); L.Add(TEXT("km/t gennem luften")); L.Add(FString::Printf(TEXT("%.0f m over jorden   %+.1f m/s"), FMath::Max(0.f, HeightM), V.Z / 100)); L.Add(FString::Printf(TEXT("Gas %.0f %%   Flaps %.0f\u00b0"), Power * 100, Flaps * 30));
-	L.Add(bBroken ? TEXT("Flyet er smadret - R: nyt fly") : bStall ? TEXT("STALL - n\u00e6sen ned!") : TEXT("")); L.Add(TEXT("W/S gas   Pil ned/op: n\u00e6se op/ned   A/D kr\u00e6ng   Pil h\u00f8jre/venstre: ror   F flaps   Hold mellemrum: bremse   C kamera"));
+	L.Add(bBroken ? TEXT("Flyet er smadret - R: nyt fly") : bStall ? TEXT("STALL - n\u00e6sen ned!") : TEXT("")); L.Add(OnGround > 0 && Air < 60 ? TEXT("Hold W: flyet letter selv, n\u00e5r farten er h\u00f8j nok   A/D: styr p\u00e5 jorden   R: hen til startbanen   Hold mellemrum: bremse") : TEXT("W/S gas   Pil ned/op: stig/dyk   A/D kr\u00e6ng   Pil h\u00f8jre/venstre: ror   F flaps   Hold mellemrum: bremse   C kamera"));
 }
 void ADkPlane::Simulate(float Dt)
 {
 	ADkWorld* W = ADkWorld::Get(this); if (!W) return; const FTransform X = Box->GetComponentTransform(); const FVector C = X.GetLocation(), Vw = Box->GetPhysicsLinearVelocity() / 100; const ADkWeather* Wx = ADkWeather::Get(this); const FVector V = X.InverseTransformVectorNoScale(Vw - (Wx ? Wx->Wind(HeightM) : FVector::ZeroVector)), Om = X.InverseTransformVectorNoScale(Box->GetPhysicsAngularVelocityInRadians()); const double p = -Om.X, q = -Om.Y, r = Om.Z, S = 16.2, b = 11., c = 1.47;
 	const double v = FMath::Max(1., V.Size()), qd = .6125 * V.SizeSquared(); double gz = 0; W->Ground(DkGeo::ToEN(C), gz); HeightM = float(C.Z / 100 - 1.17 - gz); Air = float(v * 3.6);
 	const float want = GetController() && !bBroken ? 1.f : 0.f; Power = bBroken ? 0 : FMath::Clamp(Power + Stick.Throttle * Dt * .55f, 0.f, 1.f) * want; Flaps = FMath::FInterpConstantTo(Flaps, FlapsWant, Dt, .25f); auto Ease = [&](float& a, float t) { a = FMath::FInterpConstantTo(a, t, Dt, 3.2f); }; Ease(P, Stick.Pitch); Ease(R, Stick.Roll); Ease(Y, Stick.Yaw);
-	// attitude hold for keyboards: the nose stays where it was let go and the wings come level by themselves
-	const double th = FMath::Asin(FMath::Clamp(X.GetUnitAxis(EAxis::X).Z, -1., 1.)), bank = FMath::Atan2(-X.GetUnitAxis(EAxis::Y).Z, X.GetUnitAxis(EAxis::Z).Z); const bool air = OnGround <= 0 && V.X > 15; double de = P * .42, da = R * .34, dr = Y * .35;
-	if (air && FMath::Abs(P) < .02f) { if (!bHold) { bHold = true; Hold = th; } const double e = FMath::Clamp(Hold - th, -.25, .25); Trim = FMath::Clamp(Trim + float(e * Dt * .5), -.35f, .35f); de = Trim + e * 1.6 - q * .5; } else { bHold = false; de += air ? Trim : 0; if (!air) Trim = FMath::FInterpTo(Trim, 0, Dt, .5f); } if (air && FMath::Abs(R) < .02f) da = FMath::Clamp(-bank * .45, -.2, .2); de = FMath::Clamp(de, -.45, .45);
+	// The keys ask for what the aeroplane should do and this pilot moves the control surfaces: up/down sets the slope of the flight path, left/right the bank.
+	// Let go and it flies on straight with level wings. It never pulls into a stall and leaves the runway by itself when it is fast enough.
+	const double th = FMath::Asin(FMath::Clamp(X.GetUnitAxis(EAxis::X).Z, -1., 1.)), bank = FMath::Atan2(-X.GetUnitAxis(EAxis::Y).Z, X.GetUnitAxis(EAxis::Z).Z), al = FMath::Atan2(-V.Z, FMath::Max(.5, V.X)); const bool air = OnGround <= 0 && V.X > 15; const double kq = 980 / FMath::Max(260., .6125 * V.SizeSquared() + (bBroken ? 0 : .45 * Power * 2750 / 2.84)); double de, da, dr;
+	if (air)
+	{
+		const double ga = FMath::Asin(FMath::Clamp(Vw.Z / FMath::Max(8., Vw.Size()), -1., 1.)); if (!bHold) { bHold = true; Hold = Power > .6f ? FMath::Max(ga, .09) : ga; Trim = 0; }
+		if (FMath::Abs(P) > .02f) Hold = FMath::Clamp(Hold + P * .22 * Dt, ga - .09, ga + .09); Hold = FMath::Clamp(double(Hold), -.5, HeightM < 6 && Power < .3f ? .3 : FMath::GetMappedRangeValueClamped(FVector2D(26, 40), FVector2D(-.02, .24), v));
+		const double turn = 9.81 / v * FMath::Tan(FMath::Clamp(bank, -1., 1.)) * FMath::Sin(bank), guard = FMath::Max(0., al - (.20 - .02 * Flaps)) * 4, want_q = FMath::Clamp((Hold - ga) * 1.3 + P * .04, -.3, .3) + turn - guard, eq = want_q - q; Trim = FMath::Clamp(Trim + float(eq * kq * 3.2 * Dt), -.4f, .4f); de = Trim + eq * kq * 1.1;
+		const double want_p = FMath::Clamp((R * .78 - bank) * 1.9, -.9, .9); da = (want_p - p) * kq * .42; dr = Y * .22 + FMath::Clamp((9.81 / v * FMath::Sin(bank) - r) * .9, -.2, .2) * (FMath::Abs(Y) < .05f);
+	}
+	else
+	{ // on the wheels: the nose may rise a little, but not so far that the tail hits the ground
+		bHold = false; Trim = 0; const double lift = V.X > 24 && Power > .6f ? .125 : 0, tgt = FMath::Max(lift, P > 0 ? P * .14 * FMath::Clamp((V.X - 14) / 8, 0., 1.) : 0.); de = tgt > .005 ? (tgt - th) * 2.2 * kq - q * .8 * kq : FMath::Min(0.f, P) * .2; if (OnGround <= 0) de = -q * .5; da = -bank * .45 - p * .1; dr = Y * .35 - r * .25;
+		if (Power > .7f && FlapsWant < .05f && V.X < 20) { FlapsWant = 1.f / 3; bAutoFlap = true; }
+	}
+	if (bAutoFlap && HeightM > 45 && v > 34) { bAutoFlap = false; if (FlapsWant < .4f) FlapsWant = 0; }
+	de = FMath::Clamp(de, -.45, .45); da = FMath::Clamp(da, -.34, .34); dr = FMath::Clamp(dr, -.35, .35);
 	// air
 	const double a = FMath::Atan2(-V.Z, FMath::Max(.5, V.X)), be = FMath::Asin(FMath::Clamp(V.Y / v, -1., 1.)); Alpha = float(a); const double st = 1 / (1 + FMath::Exp(-(FMath::Abs(a + .02) - (.275 - .03 * Flaps)) * 45)), ge = 1 - .35 * FMath::Exp(-FMath::Max(0., HeightM + 2.1) / 3.5);
 	const double CL = (.31 + 5.0 * a + .62 * Flaps) * (1 - st) + st * 1.05 * FMath::Sin(2 * a), CD = .033 + .054 * CL * CL * ge + .035 * Flaps + st * 1.4 * FMath::Square(FMath::Sin(a)) + .25 * be * be; bStall = air && st > .35; const double sg = V.X < 0 ? 0 : 1;
-	const FVector dir = V / v, up(FMath::Sin(a), 0, FMath::Cos(a)); const double T = Power * FMath::Min(2750., 119000 * .78 / FMath::Max(1., V.X)); /* the propeller pulls with a tail wind too */ const FVector F = up * (qd * S * CL * sg) - dir * (qd * S * CD) + FVector(0, -.35 * be * qd * S, 0) + FVector(T, 0, 0); Force(X.TransformVectorNoScale(F), C);
+	const FVector dir = V / v, up(FMath::Sin(a), 0, FMath::Cos(a)); const double T = Power * FMath::Min(3250., 134000 * .8 / FMath::Max(1., V.X)); /* the propeller pulls with a tail wind too */ const FVector F = up * (qd * S * CL * sg) - dir * (qd * S * CD) + FVector(0, -.35 * be * qd * S, 0) + FVector(T, 0, 0); Force(X.TransformVectorNoScale(F), C);
 	const double qt = qd + (bBroken ? 0 : .45 * T / 2.84), Lr = qd * S * b * (-.089 * be - .47 * p * b / (2 * v) + .10 * r * b / (2 * v) + .178 * da * (1 - .6 * st)), My = qd * S * c * (-.89 * a - 17 * q * c / (2 * v) + .02 * Flaps) + qt * S * c * 1.28 * de, Nz = qd * S * b * (.065 * be - .115 * r * b / (2 * v)) + qt * S * b * .066 * dr;
 	Box->AddTorqueInRadians(X.TransformVectorNoScale(FVector(-Lr / 1285, -My / 1825, Nz / 2667)), NAME_None, true);
 	// undercarriage: springs, rolling resistance on grass, brakes, steerable nose wheel
-	const FVector Wh[3] = { { 152, 0, -117 }, { -45, -128, -117 }, { -45, 128, -117 } }; OnGround = 0; FCollisionQueryParams Q; Q.AddIgnoredActor(this);
+	const FVector Wh[3] = { { 152, 0, -117 }, { -45, -128, -117 }, { -45, 128, -117 } }; OnGround = 0; bTail = false; FCollisionQueryParams Q; Q.AddIgnoredActor(this);
 	for (int32 i = 0; i < 3; i++)
 	{
 		const FVector top = X.TransformPosition(Wh[i] + FVector(0, 0, 70)), bot = X.TransformPosition(Wh[i] - FVector(0, 0, 9)); FHitResult H; if (!GetWorld()->LineTraceSingleByChannel(H, top, bot, ECC_Visibility, Q)) continue; const FVector At = H.ImpactPoint, n = H.ImpactNormal, vp = Box->GetPhysicsLinearVelocityAtPoint(At) / 100; const double x = (bot - H.ImpactPoint).Size() / 100, k = i ? 45000 : 26000, d = i ? 5200 : 3000; const double N = FMath::Clamp(k * x + (x > .16 ? 1.6e5 * (x - .16) : 0) - d * (vp | n), 0., 45000.); if (N <= 0) continue; OnGround += 1;
 		FVector f = X.GetUnitAxis(EAxis::X); if (!i) f = f.RotateAngleAxis(Y * 24 / (1 + v * .12), X.GetUnitAxis(EAxis::Z)); f = FVector::VectorPlaneProject(f, n).GetSafeNormal(); const FVector s = FVector::CrossProduct(n, f); const double mu = (i ? .045 + .42 * Stick.Brake : .045) + (GetController() ? 0 : .4); Force(n * N - f * FMath::Clamp((vp | f) * 6000, -mu * N, mu * N) - s * FMath::Clamp((vp | s) * 5000, -.75 * N, .75 * N), At);
+	}
+	{ // the tail end: slides over the ground instead of through it
+		const FVector t = X.TransformPosition(FVector(-520, 0, 12)); FHitResult H; if (GetWorld()->LineTraceSingleByChannel(H, t + FVector(0, 0, 150), t, ECC_Visibility, Q)) { const FVector vp = Box->GetPhysicsLinearVelocityAtPoint(t) / 100, g = FVector::VectorPlaneProject(vp, H.ImpactNormal); const double N = FMath::Clamp(3e4 * (H.ImpactPoint.Z - t.Z) / 100 - 2600 * (vp | H.ImpactNormal), 0., 12000.); bTail = N > 0; Force(H.ImpactNormal * N - g.GetClampedToMaxSize(1) * .35 * N, t); }
 	}
 	// damage
 	const FVector J = Box->GetPhysicsLinearVelocity() - Was; if (Skip <= 0 && J.Size() > 550) Break(TEXT("hard knock"), J.Size() / 100); double wl; if (W->Water(DkGeo::ToEN(C), wl) && C.Z / 100 - .8 < wl) { Break(TEXT("water"), v); const double d = FMath::Clamp(wl - (C.Z / 100 - .8), 0., 1.2); Force(FVector(0, 0, 13500 * d) - Vw * (900 * d), C); }

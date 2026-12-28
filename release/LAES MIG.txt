@@ -6,7 +6,7 @@ E  ind/ud af bil, butik, fly og båd      W A S D  gå og kør     Shift  skift 
 M  kort     T  søg sted eller adresse    F  snak med folk       C  kamera        L  lys (bil)     Q  bilradio            G  skift datterens tøj
 V  vejr     K  rigtig dato og tid        P  foto                O  spil sammen   Esc  afslut
 N  skift bilmodel (når bilen holder stille)       R  sæt bilen på vejen igen, hvis den sidder fast      E  lån en bil, der holder stille        U  søg efter ny version
-Fly: W/S gas, pile op/ned næse, A/D krængning, pile venstre/højre ror, F flaps, hold mellemrum: bremse, R tilbage til plads
+Fly: R stiller flyet klar på startbanen. Hold W, så letter det selv. Pil ned/op stig/dyk, A/D sving, slip tasterne og flyet flyver lige ud. S mindre gas, F flaps, hold mellemrum: bremse
 
 Sendemasten ved Bilka kan bestiges: gå hen til stigen, tryk E, og brug W/S. Mellemrum giver slip.
 Kirketårnet på Holsted Kirke har også en stige.
@@ -14,6 +14,7 @@ Togene kører efter den rigtige køreplan. Stå på en station for at se de næs
 Politiet kører patrulje. De måler farten, hvis de kan se dig, og folk ringer efter dem, hvis du påkører nogen. Hold ind og stop, så får du en bøde efter de rigtige takster, eller stik af, til de har mistet dig i 40 sekunder.
 Tager du selv en politibil, tænder B for blå blink og sirene. Lygtepæle og skilte vælter, når du rammer dem, og så kommer kommunen og rejser dem igen.
 BonBon-Land i Holme-Olstrup: gå hen til en forlystelse, og tryk E. Mus: se dig om, C: kamera, E: stå af. Søen har andebåde. Billigblomst ligger lige ved siden af.
+Zoopark ved Karrebækvej styres nu af dyrene. Tal med kontrollanten ved indgangen, og find de fem sager. Historien er opdigtet.
 Fælles verden på en server: tryk O, og skriv adresse og adgangskode. Vejledning til serveren ligger på GitHub i mappen server.
 Spillet viser blod ved påkørsler.
 
