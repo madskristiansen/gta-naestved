@@ -6,7 +6,7 @@ Keeps one shared, lasting world: broken houses, where players and their cars wer
     echo "DENMARK_CODE=choose-something-long" > .env
     docker compose up -d --build
 
-Or with systemd: see `denmark.service`. Or by hand: `DENMARK_CODE=... python denmark_server.py --port 7787 --data world`.
+Or with systemd: see `denmark.service`. With Podman: `denmark.container` and `denmark.network` (with ufw also `ufw route allow proto udp to 10.89.77.0/24 port 7787`). Or by hand: `DENMARK_CODE=... python denmark_server.py --port 7787 --data world`.
 
 In the game: press O, type the address (`host` or `host:port`) and the access code, and choose to join. The game reconnects by itself and puts you back where you were.
 

@@ -55,7 +55,7 @@ for n, L in parts.items():   # remember this one
     else: delta.index(L, ix)
     if n == "game.zip": (KEEP / f"{trees[n]}.exe").write_bytes(exe.read_bytes())
     for q in sorted(KEEP.glob(f"{n}-*.npz"), key=lambda q: -q.stat().st_mtime)[3:]: q.unlink(); (KEEP / f"{q.stem.split('-')[-1]}.exe").unlink(missing_ok=True)
-shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, parts=out, patches=patches), ensure_ascii=False, indent=1)
+shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, server=(R / "release/server.txt").read_text("utf-8").strip(), parts=out, patches=patches), ensure_ascii=False, indent=1)
 (U / "version.json").write_text(txt, "utf-8", newline="\n"); (U / "notes.md").write_text(notes + "\n\nNy spiller: hent **Denmark-full.zip**, pak den ud i en mappe, og start Denmark.exe. De andre filer bruger spillet selv til opdateringer.\n", "utf-8")
 if not any((U / "chunks").iterdir()): sys.exit("nothing changed")
 if dry: print("dry run:", U); sys.exit()

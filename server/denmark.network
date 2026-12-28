@@ -1,0 +1,5 @@
+[Network]
+NetworkName=denmark
+Subnet=10.89.77.0/24
+DisableDNS=true
+Options=isolate=strict

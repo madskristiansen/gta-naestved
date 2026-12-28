@@ -78,7 +78,7 @@ class World:
                 w.wrong[a[0]] = bad + [now]; w.log("wrong access code"); return w.send(a, DENY)
             key = hashlib.sha256(b[20:36]).hexdigest(); old = next((q for q in w.peers.values() if q.key == key), None)
             if w.out(a[0], key): return w.send(a, DENY)
-            if w.often(w.joins, a[0], 60, w.per_ip * 5) or sum(q.addr[0] == a[0] and q is not old for q in w.peers.values()) >= w.per_ip: return w.send(a, FULL)
+            if sum(q.addr[0] == a[0] and q is not old for q in w.peers.values()) >= w.per_ip or w.often(w.joins, a[0], 60, w.per_ip * 5): return w.send(a, FULL)
             if key not in w.saved and w.often(w.new, a[0], 3600, w.per_ip * 5): return w.send(a, FULL)
             if old: w.leave(old, "replaced by a new connection")
             if len(w.peers) >= w.players: return w.send(a, FULL)

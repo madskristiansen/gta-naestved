@@ -70,6 +70,7 @@ try:
     while time.time() < T + 8: v.hit(1., 1); v.hit(1., 1); u.rx(); v.rx(); u.ack(); v.ack(); (u.state(), v.state()) if v.k % 10 == 0 else None; time.sleep(.012)
     run([u, v], 1.5); check(f"somebody who smashes all the time is slowed down ({len(v.hits)} of {v.k})", 350 < len(v.hits) < 440 < v.k)
     more = [P(f"M{i}", bytes([i + 50]) * 16) for i in range(4)]; run([u, v] + more, 2); check("at most 4 from one address", sum(p.id is not None for p in more) == 2 and any(p.full for p in more))
+    run([u, v] + more, 9); more[0].tx(D.BYE); run([u, v] + [p for p in more[1:] if p.id], .5); w2 = P("Efter", b"\xee" * 16); run([u, v, w2] + [p for p in more[1:] if p.id], 1.5); check("one who keeps knocking does not lock the others at that address out", w2.id is not None)
     mark = hashlib.sha256(b"V" * 16).hexdigest()[:12]; Path(tmp.name, "ban.txt").write_text(mark + "  # smashes everything\n", encoding="utf8"); run([u, v], 11.5); check("a banned player is put out, the others stay", v.denied and v.id in u.byes and not u.denied)
     z = P("Ny", b"V" * 16); run([u, z], 1.5); check("and does not get in again", z.id is None and z.denied)
     n0 = len(u.hits); end(sv); q = subprocess.run([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--data", tmp.name, "--forget", mark], capture_output=True, text=True); print("   ", q.stderr.strip()); sv = start("--open", code=""); y = P("Bagefter", b"Y" * 16); run([y], 2); check(f"the damage of one player can be undone ({n0} -> {y.total})", n0 > 300 and y.total == 0 and y.world != u.world)

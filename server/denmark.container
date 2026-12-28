@@ -1,0 +1,31 @@
+# Podman with systemd, open to everybody. Copy denmark_server.py to /opt/denmark, this file and denmark.network to /etc/containers/systemd,
+# then: systemctl daemon-reload && systemctl start denmark. New version: replace denmark_server.py and systemctl restart denmark.
+[Unit]
+Description=Denmark world server
+After=network-online.target
+Wants=network-online.target
+[Container]
+ContainerName=denmark
+Image=docker.io/library/python:3.13-slim
+Pull=missing
+Exec=python -u /app/denmark_server.py --port 7787 --data /data --open --rebuild 14
+Volume=/opt/denmark:/app:ro
+Volume=denmark-world:/data:U
+Network=denmark.network
+PublishPort=7787:7787/udp
+Environment=TZ=Europe/Copenhagen PYTHONDONTWRITEBYTECODE=1
+User=10001
+Group=10001
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+PodmanArgs=--memory=256m --cpus=0.5
+PidsLimit=32
+StopSignal=SIGINT
+[Service]
+Restart=always
+RestartSec=3
+# never talks to the networks behind the machine
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16
+[Install]
+WantedBy=multi-user.target

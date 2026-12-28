@@ -34,6 +34,9 @@ FString ADkUpdate::Dir() { return Root() / TEXT("Update"); }
 static TSharedPtr<FJsonObject> Json(const FString& S) { TSharedPtr<FJsonObject> J; FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), J); return J; }
 static TSharedPtr<FJsonObject> Mine() { FString S; FFileHelper::LoadFileToString(S, *(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("..")) / TEXT("version.json")), FFileHelper::EHashOptions::None, FILEREAD_Silent); return S.IsEmpty() ? nullptr : Json(S); }
 FString ADkUpdate::Version() { static const FString V = [] { const auto J = Mine(); FString v; if (J) J->TryGetStringField(TEXT("version"), v); return v; }(); return V; }
+static FString Heard; // the address that came with the last answer
+static FString Plain(const TSharedPtr<FJsonObject>& J) { FString s; if (J) J->TryGetStringField(TEXT("server"), s); if (s.Len() > 80) return FString(); for (TCHAR c : s) if (c > 127 || !FChar::IsAlnum(c) && c != '.' && c != '-' && c != ':') return FString(); return s; }
+FString ADkUpdate::Server() { if (!Heard.IsEmpty()) return Heard; static const FString Own = Plain(Mine()); return Own; }
 void ADkUpdate::BeginPlay()
 {
 	Super::BeginPlay(); bAuto = FParse::Param(FCommandLine::Get(), TEXT("DkUpdate")); if (Version().IsEmpty() || FParse::Param(FCommandLine::Get(), TEXT("unattended")) && !bAuto) return; IFileManager::Get().DeleteDirectory(*Dir(), false, true); Check(true); bShow = true; bQuietStart = true; GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this] { Check(false); }), 1200, true);
@@ -48,7 +51,7 @@ void ADkUpdate::Check(bool bAsk)
 void ADkUpdate::EndPlay(const EEndPlayReason::Type R) { if (Req) { Req->OnProcessRequestComplete().Unbind(); Req->CancelRequest(); } Close(); Super::EndPlay(R); }
 void ADkUpdate::Got(const FString& Text)
 {
-	const auto N = Json(Text), O = Mine(); int32 n = 0, o = 0; const TArray<TSharedPtr<FJsonValue>>* P; if (!N || !O || !N->TryGetNumberField(TEXT("build"), n) || !O->TryGetNumberField(TEXT("build"), o) || !N->TryGetArrayField(TEXT("parts"), P)) return; UE_LOG(LogTemp, Display, TEXT("DK update: this is build %d, newest is %d"), o, n); if (n <= o) { if (bShow && !bQuietStart) Tell(FString::Printf(TEXT("Du har den nyeste version (%s)"), *Version())); return; } Todo.Reset(); Full.Reset(); Total = 0;
+	const auto N = Json(Text), O = Mine(); if (const FString s = Plain(N); !s.IsEmpty()) Heard = s; int32 n = 0, o = 0; const TArray<TSharedPtr<FJsonValue>>* P; if (!N || !O || !N->TryGetNumberField(TEXT("build"), n) || !O->TryGetNumberField(TEXT("build"), o) || !N->TryGetArrayField(TEXT("parts"), P)) return; UE_LOG(LogTemp, Display, TEXT("DK update: this is build %d, newest is %d"), o, n); if (n <= o) { if (bShow && !bQuietStart) Tell(FString::Printf(TEXT("Du har den nyeste version (%s)"), *Version())); return; } Todo.Reset(); Full.Reset(); Total = 0;
 	TMap<FString, FString> Have; const TArray<TSharedPtr<FJsonValue>>* Q; if (O->TryGetArrayField(TEXT("parts"), Q)) for (const auto& v : *Q) Have.Add(v->AsObject()->GetStringField(TEXT("name")), v->AsObject()->GetStringField(TEXT("tree")));
 	for (const auto& v : *P)
 	{ // only parts that changed, and only files from our own releases with plain names
