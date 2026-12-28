@@ -16,6 +16,7 @@ Tager du selv en politibil, tænder B for blå blink og sirene. Lygtepæle og sk
 BonBon-Land i Holme-Olstrup: gå hen til en forlystelse, og tryk E. Mus: se dig om, C: kamera, E: stå af. Søen har andebåde. Billigblomst ligger lige ved siden af.
 Zoopark ved Karrebækvej styres nu af dyrene. Tal med kontrollanten ved indgangen, og find de fem sager. Historien er opdigtet.
 Spil med alle: Tryk O og vælg SPIL MED ALLE. Intet login. Navn, placering og bil gemmes på serveren, og andre spillere kan se dem.
+Nummerplade: Tryk O og skriv din egen, op til syv tegn. Alle kan se den, så brug ikke din rigtige. Ellers får du en tilfældig, som ikke findes i Danmark.
 Fælles verden på en server: tryk O, og skriv adresse og adgangskode. Vejledning til serveren ligger på GitHub i mappen server.
 Spillet viser blod ved påkørsler.
 

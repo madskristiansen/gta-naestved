@@ -1,4 +1,6 @@
 #include "DkNet.h"
+#include "DkPlate.h"
+#include "ProceduralMeshComponent.h"
 #include "DkAnim.h"
 #include "DkCraft.h"
 #include "DkGame.h"
@@ -28,7 +30,7 @@
 #include "Misc/SecureHash.h"
 
 static constexpr uint32 MAGIC = 0x584E4B44; // "DKNX". This, the header, JOIN's first two bytes, TOKEN and OLD never change: that is how two versions can tell each other that they differ
-static constexpr uint16 PROTO = 3; // goes up when any other packet changes, here and in server/denmark_server.py; server/check_sync.py watches over it
+static constexpr uint16 PROTO = 4; // goes up when any other packet changes, here and in server/denmark_server.py; server/check_sync.py watches over it
 #pragma pack(push, 1)
 struct FHead { uint32 M; uint8 T, Id; uint32 N; };
 #pragma pack(pop)
@@ -36,11 +38,11 @@ enum : uint8 { T_JOIN = 1, T_TOKEN, T_WELCOME, T_STATE, T_HIT, T_AIR, T_BYE, T_N
 #pragma pack(push, 1)
 struct FThing { int16 Id; float P[3], R[3]; };
 #pragma pack(pop)
-static_assert(sizeof(FHead) == 10 && sizeof(FDkState) == 117 && sizeof(FDkHit) == 56 && sizeof(FThing) == 26 && sizeof(FDkAir) == 56, "a packet changed: raise PROTO here and in the server, and mend server/denmark_server.py");
+static_assert(sizeof(FHead) == 10 && sizeof(FDkState) == 125 && sizeof(FDkHit) == 56 && sizeof(FThing) == 26 && sizeof(FDkAir) == 56, "a packet changed: raise PROTO here and in the server, and mend server/denmark_server.py");
 static FVector V3(const float* p) { return FVector(p[0], p[1], p[2]); } static void Put(float* p, const FVector& v) { p[0] = v.X; p[1] = v.Y; p[2] = v.Z; }
 static bool Good(const float* p, int32 n, float Lim) { for (int32 i = 0; i < n; i++) if (!FMath::IsFinite(p[i]) || FMath::Abs(p[i]) > Lim) return false; return true; }
 static bool Good(const FDkHit& H) { return Good(H.Pos, 3, 4e6f) && Good(H.Dir, 3, 1.01f) && Good(H.Vel, 3, 2e4f) && Good(&H.Half, 1, 300) && Good(&H.Top, 1, 400) && Good(&H.Ground, 1, 4e6f) && Good(&H.Len, 1, 400); }
-static bool Good(const FDkState& S) { return S.Kind < 3 && S.CraftType < 4 && Good(S.Car, 3, 4e6f) && Good(S.CarR, 3, 720) && Good(S.CarV, 3, 3e4f) && Good(&S.Steer, 1, 90) && Good(S.P, 3, 4e6f) && Good(S.PV, 3, 3e4f) && Good(&S.Yaw, 1, 720) && Good(S.C, 3, 4e6f) && Good(S.CR, 3, 720) && Good(S.CV, 3, 3e4f) && S.Model < FDkModel::Num && S.Look.Good(); }
+static bool Good(const FDkState& S) { return S.Kind < 3 && S.CraftType < 4 && Good(S.Car, 3, 4e6f) && Good(S.CarR, 3, 720) && Good(S.CarV, 3, 3e4f) && Good(&S.Steer, 1, 90) && Good(S.P, 3, 4e6f) && Good(S.PV, 3, 3e4f) && Good(&S.Yaw, 1, 720) && Good(S.C, 3, 4e6f) && Good(S.CR, 3, 720) && Good(S.CV, 3, 3e4f) && S.Model < FDkModel::Num && S.Look.Good() && FDkPlate::Good(S.Plate); }
 
 // ------------------------------------------------------------------ the others
 ADkGuest::ADkGuest()
@@ -71,9 +73,9 @@ void ADkGuest::Figure()
 }
 void ADkGuest::Dress()
 { // the model and colour they drive
-	const uint32 c = S.Col[0] | S.Col[1] << 8 | S.Col[2] << 16; if (Look == S.Model && LookC == c) return; Look = S.Model; LookC = c; const FDkModel& m = FDkModel::Get(Look); auto L = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; }; MidZ = 56 + (m.High - 142) / 2; WheelR = m.R; CarBox->SetBoxExtent(FVector(m.HalfL, m.HalfW, MidZ - 25));
+	const uint32 c = S.Col[0] | S.Col[1] << 8 | S.Col[2] << 16; const FString q = FDkPlate::Unpack(S.Plate); if (Look == S.Model && LookC == c && Plate == q) return; Plate = q; Look = S.Model; LookC = c; const FDkModel& m = FDkModel::Get(Look); auto L = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; }; MidZ = 56 + (m.High - 142) / 2; WheelR = m.R; CarBox->SetBoxExtent(FVector(m.HalfL, m.HalfW, MidZ - 25));
 	UStaticMesh* W = L(m.Wheel); CarM[0]->EmptyOverrideMaterials(); CarM[0]->SetStaticMesh(L(m.Body)); CarM[1]->SetStaticMesh(L(m.Glass)); if (Look != FDkModel::Own) { const int32 i = CarM[0]->GetMaterialIndex(TEXT("Paint")); if (i >= 0) CarM[0]->SetMaterial(i, ADkCar::Paint(this, FLinearColor(FColor(S.Col[0], S.Col[1], S.Col[2])), CarM[0]->GetMaterial(i))); }
-	const FVector o(0, 0, -MidZ); CarM[0]->SetRelativeLocation(o); CarM[1]->SetRelativeLocation(o); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, k = m.R / mr; for (int32 i = 0; i < 4; i++) { CarM[2 + i]->SetStaticMesh(W); CarM[2 + i]->SetRelativeScale3D(FVector(k, m.WheelW, k)); CarM[2 + i]->SetRelativeLocation(o + FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R)); } for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), 62 - MidZ));
+	const FVector o(0, 0, -MidZ); CarM[0]->SetRelativeLocation(o); CarM[1]->SetRelativeLocation(o); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, k = m.R / mr; for (int32 i = 0; i < 4; i++) { CarM[2 + i]->SetStaticMesh(W); CarM[2 + i]->SetRelativeScale3D(FVector(k, m.WheelW, k)); CarM[2 + i]->SetRelativeLocation(o + FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R)); } for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), 62 - MidZ)); FDkPlate::Mount(CarM[0], Look, Plate, false, Plates);
 }
 void ADkGuest::Free()
 { // they climbed out: the craft now stands where they left it, for everybody
@@ -136,7 +138,7 @@ void ADkNet::Hit(int32 From, const FDkHit& H)
 }
 void ADkNet::Mine(FDkState& S) const
 {
-	FMemory::Memzero(&S, sizeof S); S.Craft = -1; S.Look = FDkLook(); S.Model = FDkModel::Own; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC) return; S.Look = PC->Look; auto Rot = [](float* p, const FRotator& r) { p[0] = r.Pitch; p[1] = r.Yaw; p[2] = r.Roll; };
+	FMemory::Memzero(&S, sizeof S); S.Craft = -1; S.Look = FDkLook(); S.Model = FDkModel::Own; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC) return; S.Look = PC->Look; FDkPlate::Pack(S.Plate, FDkPlate::Mine()); auto Rot = [](float* p, const FRotator& r) { p[0] = r.Pitch; p[1] = r.Yaw; p[2] = r.Roll; };
 	if (const ADkCar* C = PC->Car()) { S.Model = C->Model; const FColor c = C->Colour.ToFColor(true); S.Col[0] = c.R; S.Col[1] = c.G; S.Col[2] = c.B; Put(S.Car, C->GetActorLocation()); Rot(S.CarR, C->GetActorRotation()); Put(S.CarV, C->GetVelocity()); S.Steer = FMath::Clamp(C->Wheels[0]->GetRelativeRotation().Yaw, -45.f, 45.f); if (C->Heads.Num() && C->Heads[0]->IsVisible()) S.Flags |= 4; } S.Kind = PC->InCar() ? 1 : PC->InCraft() ? 2 : 0;
 	if (const ACharacter* M = Cast<ACharacter>(PC->GetPawn())) { Put(S.P, M->GetActorLocation()); Put(S.PV, M->GetVelocity()); S.Yaw = M->GetActorRotation().Yaw; if (const ADkCharacter* H = Cast<ADkCharacter>(M)) if (H->AirT > .22f) S.Flags |= 1; if (M->bIsCrouched) S.Flags |= 2; }
 	if (const ADkCraft* C = PC->InCraft()) { S.Craft = C->Id; const ADkBoat* B = Cast<ADkBoat>(C); S.CraftType = !B ? 0 : B->Kind == TEXT("sail") ? 2 : B->Kind == TEXT("dinghy") ? 3 : 1; Put(S.C, C->GetActorLocation()); Rot(S.CR, C->GetActorRotation()); Put(S.CV, C->GetVelocity()); }

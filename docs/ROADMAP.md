@@ -136,3 +136,9 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - The server runs in a container of its own (`server/denmark.container`): 256 MB at most, read-only, no way to the machine's own services or the networks behind it, one open port (UDP 7787), starts again by itself. Checked from outside: about 40 ms, four players an address, back after being killed.
 - Room for 16 at a time. Names are not checked for bad words; see `server/README.md` for putting somebody out.
 - Newcomers begin at a random address near the middle of the town, never at their own start place, which may be home. Checked with a second client: that is so from the first packet on. The number plate a player keeps on their own computer is not sent; others see a neutral one.
+
+### Number plates (2026-12-28, protocol 4)
+- O: write a plate of up to seven letters and digits, or get one at random. A random one has I or Q among its two letters. Ordinary Danish plates never use those, and a personalised plate may not be two letters followed only by digits, so no real car can have it.
+- Shown on all 16 models, front and back, also on other players' cars and those of the computer players. Traffic has none, except for the foreign one that is part of two of the models.
+- A picture of one's own plate kept on the computer (`plate.png`) is only seen by oneself, on the CLA, and is never sent.
+- Plates are not checked for bad words, and nothing stops somebody from writing a real one.

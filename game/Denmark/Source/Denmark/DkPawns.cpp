@@ -1,4 +1,6 @@
 #include "DkPawns.h"
+#include "DkPlate.h"
+#include "ProceduralMeshComponent.h"
 #include "DkGirl.h"
 #include "DkCraft.h"
 #include "DkPolice.h"
@@ -91,9 +93,9 @@ ADkCar::ADkCar(const FObjectInitializer& O) : Super(O)
 	Chase = CreateDefaultSubobject<UCameraComponent>(TEXT("Chase")); Chase->SetupAttachment(Arm); Chase->FieldOfView = 80; Chase->SetRelativeRotation(FRotator(-7, 0, 0)); Cockpit = CreateDefaultSubobject<UCameraComponent>(TEXT("Cockpit")); Cockpit->SetupAttachment(M); Cockpit->SetRelativeLocation(FVector(98, -34, 116)); Cockpit->FieldOfView = 78; Cockpit->bAutoActivate = false;
 	for (int32 s = -1; s <= 1; s += 2) { USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(s < 0 ? TEXT("HeadL") : TEXT("HeadR")); L->SetupAttachment(M); L->SetRelativeLocationAndRotation(FVector(215, s * 72, 62), FRotator(-3, s * 2, 0)); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(120); L->SetAttenuationRadius(6500); L->SetInnerConeAngle(12); L->SetOuterConeAngle(34); L->SetVisibility(false); Heads.Add(L); }
 }
-static UTexture2D* OwnPlate() { static UTexture2D* T = [] { const FString F = FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/plate.png")); UTexture2D* t = FPaths::FileExists(F) ? FImageUtils::ImportFileAsTexture2D(F) : nullptr; if (t) t->AddToRoot(); return t; }(); return T; }
-void ADkCar::BeginPlay() { Super::BeginPlay(); if (UTexture2D* T = OwnPlate()) { const int32 i = Body->GetMaterialIndex(TEXT("Plate")); if (i >= 0) if (UMaterialInstanceDynamic* M = Body->CreateDynamicMaterialInstance(i)) M->SetTextureParameterValue(TEXT("Plate"), T); UE_LOG(LogTemp, Display, TEXT("DK own number plate in slot %d"), i); } for (int32 i = 0; i < 4; i++) Rest[i] = CLA_WHEEL[i] + FVector(0, 0, i < 2 ? 4.f : 6.3f); PlaceWheels(); }
+void ADkCar::BeginPlay() { Super::BeginPlay(); Plate(); for (int32 i = 0; i < 4; i++) Rest[i] = CLA_WHEEL[i] + FVector(0, 0, i < 2 ? 4.f : 6.3f); PlaceWheels(); }
 FString ADkCar::WheelInfo() const { FString S; for (const UChaosVehicleWheel* W : Move()->Wheels) if (W) S += FString::Printf(TEXT("[ground %d travel %.1f torque %.0f] "), int32(!W->IsInAir()), W->GetSuspensionOffset(), W->DebugWheelTorque); return S; }
+void ADkCar::Plate() { FDkPlate::Mount(Body, Model, FDkPlate::Mine(), true, Plates); }
 void ADkCar::PlaceWheels()
 { // the visible wheels follow the simulated ones: suspension travel, steering and roll
 	auto* M = Move(); for (int32 i = 0; i < 4; i++) { FVector P = Rest[i]; float Steer = 0, Roll = 0; if (M->Wheels.IsValidIndex(i) && M->Wheels[i]) { const UChaosVehicleWheel* W = M->Wheels[i]; const float Off = W->GetSuspensionOffset(); P.Z += Off; Steer = W->GetSteerAngle(); Roll = W->GetRotationAngle(); if (FMath::Abs(Off) > WheelOff + 3) { WheelOff = FMath::Abs(Off); UE_LOG(LogTemp, Display, TEXT("DK wheel %d travel %.1f cm at %.0f km/h"), i, Off, Kmh()); } }
@@ -119,7 +121,7 @@ void ADkCar::Dress(int32 K, const FLinearColor& C)
 	const float k = m.Mass / float(V_MASS), kb = k * m.R / 30.1f * (K == 3 ? .42f : 1.f); UDkWheelFront* F = GetMutableDefault<UDkWheelFront>(); UDkWheelRear* R = GetMutableDefault<UDkWheelRear>(); F->WheelRadius = R->WheelRadius = m.R; const float ks = K == 3 ? 1.9f : 1.f; F->SpringRate = 320 * k * ks; R->SpringRate = 300 * k * ks; F->MaxBrakeTorque = 3200 * kb; R->MaxBrakeTorque = 1700 * kb; R->MaxHandBrakeTorque = 3500 * kb; F->CorneringStiffness = R->CorneringStiffness = 1000 * k; F->bAffectedByEngine = m.Drive != 1; R->bAffectedByEngine = m.Drive != 0; F->MaxSteerAngle = K == 3 ? 46 : 38;
 	V->Mass = m.Mass; V->ChassisHeight = m.High - 10; V->ChassisWidth = m.HalfW * 2; V->DragCoefficient = m.Drag; V->CenterOfMassOverride = FVector(m.Drive == 1 ? -m.HalfL * .02f : m.HalfL * .11f, 0, m.ComZ); V->EngineSetup.MaxTorque = m.Nm; V->EngineSetup.MaxRPM = m.MaxRpm; V->EngineSetup.EngineIdleRPM = m.Idle; V->TransmissionSetup.FinalRatio = m.Final; V->TransmissionSetup.ChangeUpRPM = m.Up; V->TransmissionSetup.ChangeDownRPM = m.Down; V->DifferentialSetup.DifferentialType = m.Drive == 0 ? EVehicleDifferential::FrontWheelDrive : m.Drive == 1 ? EVehicleDifferential::RearWheelDrive : EVehicleDifferential::AllWheelDrive;
 	V->RegisterComponent(); M->SetSimulatePhysics(true); M->WakeAllRigidBodies(); WheelOff = 0; const float big = m.HalfL - 232, tall = FMath::Max(0.f, m.High - 142); Arm->TargetArmLength = 560 + big * 1.35f + tall * 1.3f; Arm->SetRelativeLocation(FVector(0, 0, 90 + tall * .75f)); Cockpit->SetRelativeLocation(m.Eye); for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), K == 3 ? 78 : 62)); Engine->SetRelativeLocation(FVector(m.Front, 0, 60));
-	if (UTexture2D* T = OwnPlate()) if (const int32 i = Body->GetMaterialIndex(TEXT("Plate")); K == FDkModel::Own && i >= 0) if (UMaterialInstanceDynamic* D = Body->CreateDynamicMaterialInstance(i)) D->SetTextureParameterValue(TEXT("Plate"), T);
+	Plate();
 	const FBox b = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBoundingBox() : FBox(ForceInit); UE_LOG(LogTemp, Display, TEXT("DK car model %d %s: mesh %s to %s, %d wheels, %.0f kg"), K, m.Name, *b.Min.ToCompactString(), *b.Max.ToCompactString(), V->Wheels.Num(), M->GetMass()); PlaceWheels();
 }
 void ADkCar::Crash()

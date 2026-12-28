@@ -3,10 +3,10 @@ python denmark_server.py [--port 7787] [--data ./world] [--players 16]     Acces
 Everything from outside is checked for size, numbers and rate before use. Protocol: game/Denmark/Source/Denmark/DkNet.cpp"""
 import argparse, hashlib, hmac, math, os, secrets, signal, socket, sqlite3, struct, sys, time
 from pathlib import Path
-MAGIC = 0x584E4B44; PROTO = 3   # MAGIC, the header, JOIN's first two bytes, TOKEN and OLD never change; PROTO goes up when anything else does (check_sync.py)
+MAGIC = 0x584E4B44; PROTO = 4   # MAGIC, the header, JOIN's first two bytes, TOKEN and OLD never change; PROTO goes up when anything else does (check_sync.py)
 JOIN, TOKEN, WELCOME, STATE, HIT, AIR, BYE, NAME, FULL, SAVED, THING, ACK, DENY, OLD = range(1, 15)
-HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B4B"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); GHOST0, GHOSTS, AWAY = 17, 24, 8
-GREW = {113: b"\xff\x32\x37\x01"}   # what a state kept by an older version (its length) lacks at the end
+HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B4B8s"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); GHOST0, GHOSTS, AWAY = 17, 24, 8
+PLATE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00c6\u00d8\u00c50123456789".encode("latin-1"); GREW = {113: b"\xff\x32\x37\x01", 117: bytes(8)}   # what a state kept by an older version (its length) lacks at the end
 def grown(b):
     """A place from an older version of the server, in today's form."""
     while len(b) in GREW: b += GREW[len(b)]
@@ -15,7 +15,7 @@ fine = lambda v, lim: all(math.isfinite(x) and abs(x) <= lim for x in v)
 def state(b):
     """The unpacked state when it is believable, else None. 0-3 kind flags crafttype craft, 4 car, 7 turn, 10 speed, 13 steer, 14 person, 17 speed, 20 yaw, 21 craft, 24 turn, 27 speed, 30 model, 31 colour, 34 body, 35 height, 36 belly, 37 companion"""
     if len(b) != ST.size: return None
-    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and (s[34] < 7 or s[34] == 255) and s[35] < 101 and s[36] < 101 and s[37] & 127 < 9 and fine(s[4:7] + s[14:17] + s[21:24], 4e6) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
+    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and (s[34] < 7 or s[34] == 255) and s[35] < 101 and s[36] < 101 and s[37] & 127 < 9 and s[38][7] == 0 and all(c in PLATE for c in s[38].rstrip(b"\0")) and fine(s[4:7] + s[14:17] + s[21:24], 4e6) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
     return s if ok else None
 def blow(b):
     if len(b) != HT.size: return None

@@ -21,7 +21,7 @@ carries `src.height` / `src.style` and every line/prop `s` / `src` = `osm` or `i
 
 ## Unreal Engine content (Epic Games, Unreal Engine EULA; use only inside Unreal projects)
 - `Content/Vehicles/SportsCar`, `Content/Vehicles/PhysicsMaterials`, `Content/Characters/Mannequins`: copied from the engine templates.
-- Engine cloud material and Roboto font.
+- Engine cloud material and Roboto font (Apache License 2.0; also the letters on the number plates, `pipeline/plate_glyphs.py`).
 
 Google Street View is not used: its terms do not allow its pictures to be copied into other works.
 

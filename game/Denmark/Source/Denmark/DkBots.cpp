@@ -1,4 +1,5 @@
 #include "DkBots.h"
+#include "DkPlate.h"
 #include "DkGame.h"
 #include "DkGeo.h"
 #include "DkLife.h"
@@ -48,7 +49,7 @@ void ADkBots::Drive(int32 I, float Dt)
 		float want = Lag[I] > .5f ? 1.12f : 1; if (near && Stuck[I] < 9) { const float reach = 7 + v * 1.6f; auto Ahead = [&](const FVector2D& q, float r) { const FVector2D o = q - p; const double x = o | d, y = FMath::Abs(o.X * d.Y - o.Y * d.X); if (x > 0 && x < reach + r && y < 1.7) want = FMath::Min(want, float(FMath::Clamp((x - r - 4) / reach, 0., 1.))); }; for (TActorIterator<ADkCar> C(GetWorld()); C; ++C) Ahead(DkGeo::ToEN(C->GetActorLocation()), 2.3f); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (Cast<ADkCharacter>(PC->GetPawn())) Ahead(DkGeo::ToEN(PC->GetPawn()->GetActorLocation()), .5f); for (TActorIterator<ADkTraffic> T(GetWorld()); T; ++T) for (ADkRoadCar* C : T->Cars) if (IsValid(C)) Ahead(C->EN, C->Half / 100); }
 		if (want < .05f) Stuck[I] += Dt; else if (Stuck[I] > 9) { if ((Stuck[I] += Dt) > 13) Stuck[I] = 0; } else Stuck[I] = 0; Rate[I] = FMath::FInterpTo(Rate[I], want, Dt, 4); Lag[I] = FMath::Max(0.f, Lag[I] + (1 - Rate[I]) * Dt); v *= Rate[I];
 	}
-	FDkState S; S.Kind = go ? 1 : 0; S.Look = Who(I).Look; S.Model = uint8(Who(I).Car); S.Col[0] = Who(I).Paint.R; S.Col[1] = Who(I).Paint.G; S.Col[2] = Who(I).Paint.B; auto Put = [](float* q, const FVector& x) { q[0] = x.X; q[1] = x.Y; q[2] = x.Z; }; const double z0 = Floor(p + d * 1.4, Z[I], near), z1 = Floor(p - d * 1.4, Z[I], near), z = (z0 + z1) / 2; const bool jump = FMath::Abs(z - Z[I]) > 2; Z[I] = jump ? float(z) : FMath::FInterpTo(Z[I], float(z), Dt, 10);
+	FDkState S; S.Kind = go ? 1 : 0; S.Look = Who(I).Look; S.Model = uint8(Who(I).Car); FDkPlate::Pack(S.Plate, FDkPlate::Random(77 + I)); S.Col[0] = Who(I).Paint.R; S.Col[1] = Who(I).Paint.G; S.Col[2] = Who(I).Paint.B; auto Put = [](float* q, const FVector& x) { q[0] = x.X; q[1] = x.Y; q[2] = x.Z; }; const double z0 = Floor(p + d * 1.4, Z[I], near), z1 = Floor(p - d * 1.4, Z[I], near), z = (z0 + z1) / 2; const bool jump = FMath::Abs(z - Z[I]) > 2; Z[I] = jump ? float(z) : FMath::FInterpTo(Z[I], float(z), Dt, 10);
 	Put(S.Car, DkGeo::ToWorld(p.X, p.Y, Z[I])); S.CarR[0] = FMath::Clamp(float(FMath::RadiansToDegrees(FMath::Atan2(z0 - z1, 2.8))), -14.f, 14.f); S.CarR[1] = float(FMath::RadiansToDegrees(FMath::Atan2(-d.Y, d.X))); S.CarR[2] = 0; Put(S.CarV, FVector(d.X, -d.Y, 0) * v * 100); S.Steer = FMath::Clamp(float(FMath::RadiansToDegrees(FMath::Atan2(d0.Y * d1.X - d0.X * d1.Y, d0 | d1))) * 2, -32.f, 32.f); if (W->Hour < 8 || W->Hour > 17) S.Flags |= go ? 4 : 0;
 	Put(S.P, DkGeo::ToWorld(p.X, p.Y, Z[I] + .9)); Put(S.PV, FVector::ZeroVector); S.Yaw = S.CarR[1]; Put(S.C, FVector::ZeroVector); Put(S.CR, FVector::ZeroVector); Put(S.CV, FVector::ZeroVector);
 	if (!go && K.Walk.Num() > 3)

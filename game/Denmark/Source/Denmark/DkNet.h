@@ -7,7 +7,7 @@
 
 #pragma pack(push, 1)
 /** What one player tells the others, 20 times a second. Unreal axes, cm. */
-struct FDkState { uint8 Kind = 0 /*0 on foot, 1 car, 2 plane or boat*/, Flags = 0 /*1 in the air, 2 crouching, 4 headlights 8 away: only the parked car*/, CraftType = 0 /*0 plane 1 motor 2 sail 3 dinghy*/; int16 Craft = -1; float Car[3], CarR[3], CarV[3], Steer = 0, P[3], PV[3], Yaw = 0, C[3], CR[3], CV[3]; uint8 Model = 4, Col[3] = {}; FDkLook Look; };
+struct FDkState { uint8 Kind = 0 /*0 on foot, 1 car, 2 plane or boat*/, Flags = 0 /*1 in the air, 2 crouching, 4 headlights 8 away: only the parked car*/, CraftType = 0 /*0 plane 1 motor 2 sail 3 dinghy*/; int16 Craft = -1; float Car[3], CarR[3], CarV[3], Steer = 0, P[3], PV[3], Yaw = 0, C[3], CR[3], CV[3]; uint8 Model = 4, Col[3] = {}; FDkLook Look; uint8 Plate[8] = {}; };
 struct FDkHit { uint32 N; float Pos[3], Dir[3], Vel[3], Half, Top, Ground, Len; };
 struct FDkAir { float Hour, UtcOff; int32 Day; float Cloud, Rain, Snow, Depth, Wind, From, Gust, Vis, Temp, Humid; int32 Code; };
 #pragma pack(pop)
@@ -19,7 +19,7 @@ UCLASS() class ADkGuest : public AActor
 public:
 	ADkGuest(); void Take(const FDkState& S); virtual void Tick(float Dt) override; void Leave(); FVector Head() const; FString Name; int32 Id = 0; double Heard = 0; uint32 Seq = 0; FDkState S; bool bAny = false; FColor Colour() const; FTransform Stands() const;
 private:
-	void Figure(); UPROPERTY() TObjectPtr<class ADkMate> Mate; int32 Body = -1; UPROPERTY() TObjectPtr<class UBoxComponent> CarBox; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CarM; UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Heads; UPROPERTY() TObjectPtr<class UCapsuleComponent> Cap; UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Man; UPROPERTY() TObjectPtr<class UAnimSequence> Now; UPROPERTY() TObjectPtr<class UBoxComponent> CraftBox; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CraftM; int32 Shown = -1, Taken = -1; float Roll = 0, Spin = 0; double Got = 0; bool bFresh = true; int32 Look = -1; uint32 LookC = 0; float MidZ = 56, WheelR = 30.1f; void Dress(); void Move(USceneComponent* C, const float* P, const FRotator& R, const float* V, float Dt); void Free();
+	void Figure(); UPROPERTY() TObjectPtr<class ADkMate> Mate; int32 Body = -1; UPROPERTY() TObjectPtr<class UBoxComponent> CarBox; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CarM; UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Heads; UPROPERTY() TObjectPtr<class UCapsuleComponent> Cap; UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Man; UPROPERTY() TObjectPtr<class UAnimSequence> Now; UPROPERTY() TObjectPtr<class UBoxComponent> CraftBox; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> CraftM; int32 Shown = -1, Taken = -1; float Roll = 0, Spin = 0; double Got = 0; bool bFresh = true; int32 Look = -1; uint32 LookC = 0; FString Plate; UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> Plates; float MidZ = 56, WheelR = 30.1f; void Dress(); void Move(USceneComponent* C, const float* P, const FRotator& R, const float* V, float Dt); void Free();
 };
 
 /** Playing together: one game is the host, the others send it their state over UDP and get everybody else's back. Off until the player asks for it. */

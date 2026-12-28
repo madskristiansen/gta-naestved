@@ -32,7 +32,7 @@ class P:
         n = 0
         while n + 1 in s.hits: n += 1
         s.tx(D.ACK, n); return n
-    def state(s, kind=0, car=(100., 200., 300.), model=2, craft=-1, cp=(0., 0., 0.), cv=0.): s.seq += 1; s.tx(D.STATE, s.seq, D.ST.pack(kind, 0, 0, craft, *car, 0, 90, 0, 0, 0, 0, 0, 1., 2., 3., 0, 0, 0, 45, *cp, 0, 10, 0, cv, 0, 0, model, 9, 8, 7, 3, 50, 25, 129))
+    def state(s, kind=0, car=(100., 200., 300.), model=2, craft=-1, cp=(0., 0., 0.), cv=0., plate=b"QX47123"): s.seq += 1; s.tx(D.STATE, s.seq, D.ST.pack(kind, 0, 0, craft, *car, 0, 90, 0, 0, 0, 0, 0, 1., 2., 3., 0, 0, 0, 45, *cp, 0, 10, 0, cv, 0, 0, model, 9, 8, 7, 3, 50, 25, 129, plate))
     def hit(s, x, again=5):
         s.k += 1; b = D.HT.pack(s.k, x, 5, 6, 1, 0, 0, 900, 0, 0, 90, 100, 10, 230)
         for _ in range(again): s.tx(D.HIT, 0, b)
