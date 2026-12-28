@@ -147,3 +147,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - `installer/`: one file of 0.3 MB, C# for the .NET Framework that is part of Windows. Fetches the parts of the newest release, checks them, carries on after a broken connection, installs for the user only, makes shortcuts, removes everything but what it did not put there.
 - The Visual C++ runtime now lies next to the game. Before, a fresh Windows could not start it. The engine's launcher is replaced by our own (`installer/launcher.cpp`), which does not ask for a runtime to be installed. Checked that the game loads the files next to it; not checked on a machine without the runtime.
 - People in cars sit under the roof; before, heads stuck out through the windscreen of the CLA, and the bus driver sat in the middle of the bus.
+
+### Police on foot (2026-12-28)
+- Two officers get out when the car is near and the player is on foot or has stopped, four at most. Straight run with sliding along walls and cars, a hop over what ends below the chest, else the trail the player left (`ADkPolice::Foot`, `ADkPerson::Slide`). Seen: caught standing, caught running after 11 s, pulled out of the car (`-DkPolice -DkCops`). Not checked: long chases among gardens; no path finding, so a courtyard can stop them.
+- Cars at rest stand on four wheels (spheres welded to the box); before, on the belly, 28 cm too low. Moving cars follow the paving: within a few cm in the log.

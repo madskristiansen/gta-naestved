@@ -13,6 +13,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -50,7 +51,7 @@ ADkPolice::FFine ADkPolice::Speed(int32 Limit, float Kmh)
 	F.bMad = k >= 200 || k > 2 * Limit && k > 100; return F;
 }
 TArray<ADkRoadCar*> ADkPolice::Patrols() const { TArray<ADkRoadCar*> L; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (PC && PC->Traffic) for (ADkRoadCar* A : PC->Traffic->Cars) if (IsValid(A) && A->bPolice && !A->bLoose) L.Add(A); return L; }
-TArray<FVector2D> ADkPolice::Cars() const { TArray<FVector2D> L; if (Wanted) for (const ADkRoadCar* A : Patrols()) L.Add(A->EN); return L; }
+TArray<FVector2D> ADkPolice::Cars() const { TArray<FVector2D> L; if (Wanted) for (const ADkRoadCar* A : Patrols()) L.Add(A->EN); for (const FCop& c : Cops) if (c.P.IsValid()) L.Add(DkGeo::ToEN(c.P->GetActorLocation())); return L; }
 bool ADkPolice::Sees(const ADkRoadCar* A, const APawn* Me) const
 {
 	const FVector a = A->GetActorLocation() + FVector(0, 0, 60), b = Me->GetActorLocation() + FVector(0, 0, 70); if (FVector::Dist(a, b) > 14000) return false; FCollisionQueryParams Q; Q.AddIgnoredActor(A); Q.AddIgnoredActor(Me); FHitResult H; return !GetWorld()->LineTraceSingleByObjectType(H, a, b, FCollisionObjectQueryParams(ECC_WorldStatic), Q);
@@ -70,15 +71,17 @@ bool ADkPolice::Send(const FVector2D& To, bool bChase)
 	}
 	return false;
 }
-void ADkPolice::Clear() { Wanted = 0; Unseen = Near = Fast = 0; FastLimit = 0; Call = -1; bFled = false; for (int32& c : Count) c = 0; for (ADkRoadCar* A : Patrols()) { A->bChase = false; A->FreeRun(false); } }
+void ADkPolice::Clear() { Wanted = 0; Unseen = Near = Fast = 0; FastLimit = 0; Call = -1; bFled = bRan = bGrab = false; FootT = 0; for (int32& c : Count) c = 0; for (ADkRoadCar* A : Patrols()) { A->bChase = false; A->FreeRun(false); } }
 static FString Kr(int32 K) { FString S = FString::FromInt(K); for (int32 i = S.Len() - 3; i > 0; i -= 3) S.InsertAt(i, TEXT(".")); return S + TEXT(" kr."); }
 void ADkPolice::Stopped(ADkPlayerController* PC)
 {
-	Box.Reset(); Box.Add(Station); int32 sum = 0; bool gaol = Count[Person] > 0 || Count[Theft] > 0;
+	Box.Reset(); Box.Add(Station); int32 sum = 0; bool gaol = Count[Person] > 0 || Count[Theft] > 0 || bRan;
 	if (Fast > 0) { const FFine F = Speed(FastLimit, Fast); static const TCHAR* W[] = { TEXT(""), TEXT(", klip i k\u00f8rekortet"), TEXT(", betinget frakendelse"), TEXT(", k\u00f8rekortet er frakendt") }; Box.Add(FString::Printf(TEXT("%.0f km/t, hvor man m\u00e5 k\u00f8re %d:  %s%s"), Fast, FastLimit, *Kr(F.Kr), W[F.What])); sum += F.Kr; Klip += F.What == 1; if (F.bMad) { Box.Add(TEXT("Vanvidsk\u00f8rsel: bilen kan beslagl\u00e6gges")); gaol = true; } }
-	if (Count[Person]) Box.Add(FString::Printf(TEXT("P\u00e5k\u00f8rt %d %s:  sag i retten"), Count[Person], Count[Person] == 1 ? TEXT("person") : TEXT("personer"))); if (Count[Theft]) Box.Add(TEXT("Brugstyveri af bil:  sag i retten")); if (Count[Crash]) Box.Add(FString::Printf(TEXT("P\u00e5k\u00f8rt %d %s:  forsikringen betaler"), Count[Crash], Count[Crash] == 1 ? TEXT("bil") : TEXT("biler"))); if (Count[House]) Box.Add(TEXT("Smadret hus eller hegn:  erstatning")); if (bFled) Box.Add(TEXT("Standsede ikke for politiet:  sag i retten"));
+	if (Count[Person]) Box.Add(FString::Printf(TEXT("P\u00e5k\u00f8rt %d %s:  sag i retten"), Count[Person], Count[Person] == 1 ? TEXT("person") : TEXT("personer"))); if (Count[Theft]) Box.Add(TEXT("Brugstyveri af bil:  sag i retten")); if (Count[Crash]) Box.Add(FString::Printf(TEXT("P\u00e5k\u00f8rt %d %s:  forsikringen betaler"), Count[Crash], Count[Crash] == 1 ? TEXT("bil") : TEXT("biler"))); if (Count[House]) Box.Add(TEXT("Smadret hus eller hegn:  erstatning")); if (bRan) Box.Add(TEXT("L\u00f8b fra politiet:  sag i retten")); if (bFled) Box.Add(TEXT("Standsede ikke for politiet:  sag i retten"));
 	Paid += sum; if (sum) Box.Add(TEXT("B\u00f8der i alt:  ") + Kr(Paid) + (Klip ? FString::Printf(TEXT("     Klip:  %d"), Klip) : FString())); Box.Add(gaol ? TEXT("Du er anholdt og k\u00f8res til stationen") : TEXT("K\u00f8r forsigtigt videre")); BoxT = gaol ? 9 : 11; if (gaol) Jail = 6;
-	for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) { G->Say(gaol ? TEXT("cop_arrest") : PC->InCar() ? TEXT("cop_stop") : TEXT("cop_foot"), TEXT("Betjenten")); break; } UE_LOG(LogTemp, Display, TEXT("DK police: stopped: %s"), *FString::Join(Box, TEXT(" / "))); Clear();
+	FCop* By1 = nullptr; for (FCop& c : Cops) if (c.P.IsValid() && (!By1 || FVector::Dist(c.P->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < FVector::Dist(By1->P->GetActorLocation(), PC->GetPawn()->GetActorLocation()))) By1 = &c; for (FCop& c : Cops) c.Wait = gaol ? 0 : 5;
+	if (By1) { By1->P->LookAt = PC->GetPawn()->GetActorLocation(); By1->P->Say(bRan || gaol && !PC->InCar() ? TEXT("cop_got") : gaol ? TEXT("cop_arrest") : PC->InCar() ? TEXT("cop_stop") : TEXT("cop_foot")); if (gaol && PC->InCar()) { PC->EnterExit(); PC->Toast = TEXT("Betjentene hiver dig ud af bilen"); PC->ToastT = 4; } }
+	else for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) { G->Say(gaol ? TEXT("cop_arrest") : PC->InCar() ? TEXT("cop_stop") : TEXT("cop_foot"), TEXT("Betjenten")); break; } UE_LOG(LogTemp, Display, TEXT("DK police: stopped: %s"), *FString::Join(Box, TEXT(" / "))); Clear();
 }
 void ADkPolice::Tick(float Dt)
 {
@@ -98,24 +101,25 @@ void ADkPolice::Tick(float Dt)
 		Flash(C->BlueM, C->BlueL, C->bBlue); if (C->bBlue && Car && !C->Siren) { C->Siren = NewObject<UDkSiren>(C); C->Siren->SetVolumeMultiplier(.45f); C->Siren->SetupAttachment(C->Body); C->Siren->RegisterComponent(); C->Siren->Start(); } else if ((!C->bBlue || !Car) && C->Siren) { C->Siren->Stop(); C->Siren->DestroyComponent(); C->Siren = nullptr; } if (C->Siren) C->Siren->bFast = FMath::Abs(C->Kmh()) > 70;
 	}
 	{ const ADkCar* C = PC->Car(); const bool on = Car && C->bPolice && C->bBlue; if (on || bCleared) for (ADkRoadCar* A : PC->Traffic->Cars) if (IsValid(A) && !A->bPolice && !Wanted) A->bYield = on && FVector2D::Distance(A->EN, P) < 60; bCleared = on; }
-	if (Jail >= 0) { if (Car) Car->Drive(0, 1, 0, true); if ((Jail -= Dt) < 0) { Jail = -1; if (Posts.Num()) PC->ToStation(Posts[0].EN); } return; }
+	Foot(PC, Me, Car, fly, Dt); if (Jail >= 0) { if (!Car && !fly) Me->GetMovementComponent()->StopMovementImmediately(); if (Car) Car->Drive(0, 1, 0, true); if ((Jail -= Dt) < 0) { Jail = -1; if (Posts.Num()) PC->ToStation(Posts[0].EN); } return; }
 	// what happened since last time
 	if (PC->Traffic->Hits > Hits) { Hits = PC->Traffic->Hits; if (PC->Traffic->HitV > 2.5f) Report(Crash); } if (Car) { if (Car->Knocked < Knocked) Knocked = Car->Knocked; if (Car->Knocked > Knocked + 150) { Knocked = Car->Knocked; Report(House); } }
 	if (Call >= 0 && (Call -= Dt) < 0) { Call = -1; Wanted = FMath::Max(Wanted, Count[Person] > 2 ? 3 : Count[Person] ? 2 : 1); Unseen = 0; Last = P; PC->Toast = TEXT("Nogen har ringet til politiet"); PC->ToastT = 4; UE_LOG(LogTemp, Display, TEXT("DK police: somebody rang, wanted %d"), Wanted); }
-	TArray<ADkRoadCar*> L = Patrols(); L.RemoveAll([](const ADkRoadCar* A) { return A->Edge < 0; }); bSee = false; ADkRoadCar* N = nullptr; double nd = 1e9; for (ADkRoadCar* A : L) { const double d = FVector2D::Distance(A->EN, P); if (d < nd) { nd = d; N = A; } if (!fly && Sees(A, Me)) bSee = true; }
+	TArray<ADkRoadCar*> L = Patrols(); L.RemoveAll([](const ADkRoadCar* A) { return A->Edge < 0; }); bSee = false; ADkRoadCar* N = nullptr; double nd = 1e9; for (ADkRoadCar* A : L) { const double d = FVector2D::Distance(A->EN, P); if (d < nd) { nd = d; N = A; } if (!fly && Sees(A, Me)) bSee = true; } for (const FCop& c : Cops) if (c.bSee && !fly) bSee = true;
 	if (Car && bSee && PC->Limit > 0) { const float raw = FMath::Abs(Car->Kmh()), v = raw - FMath::Max(3.f, raw * .03f); if (v > PC->Limit + 1 && (!FastLimit || v / PC->Limit > Fast / FastLimit)) { const bool first = !FastLimit; Fast = v; FastLimit = PC->Limit; if (first) { Report(Speeding, true); PC->Toast = FString::Printf(TEXT("Politiet har m\u00e5lt dig til %.0f km/t"), v); PC->ToastT = 4; for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) { if (G->bSeat) G->Say(TEXT("girl_fast")); break; } } } }
 	const bool send = (SendT -= Dt) <= 0; if (!Wanted) { if (send) { SendT = L.Num() ? 20 : 6; if (!L.Num() && !fly) if (Send(P, false)) SendT = 45; } return; }
 	// the chase
-	if (bSee) { Unseen = 0; Last = P; } else Unseen += Dt; if (Unseen > 40) { UE_LOG(LogTemp, Display, TEXT("DK police: lost")); PC->Toast = TEXT("Politiet har mistet dig"); PC->ToastT = 5; Clear(); return; }
+	if (bSee) { Unseen = 0; Last = P; } else Unseen += nd < 150 ? Dt * .5f : Dt; /* they look longer when they are near */ if (Unseen > 40) { UE_LOG(LogTemp, Display, TEXT("DK police: lost")); PC->Toast = TEXT("Politiet har mistet dig"); PC->ToastT = 5; Clear(); return; }
 	if (bSee && V.Size() > 8 && nd < 60) bFled = true; const int32 want = Wanted; if (send) { SendT = 3; if (L.Num() < want) { if (Send(Last, true)) Tried = 0; else { Tried = FMath::Min(Tried + 1, 8); SendT = .5f; } } }
-	int32 i = 0; for (ADkRoadCar* A : L) { A->Hunt(bSee ? P : Last); A->GoalV = bSee ? V : FVector2D::ZeroVector; const double d = FVector2D::Distance(A->EN, A->Goal); if (!A->bFree && bSee && d < 38 && Sees(A, Me)) A->FreeRun(true); else if (A->bFree && (d > 60 || !bSee || A->Block > 1.2f)) A->FreeRun(false); i++; }
+	int32 i = 0; for (ADkRoadCar* A : L) { if (A->bOut) continue; A->Hunt(bSee ? P : Last); A->GoalV = bSee ? V : FVector2D::ZeroVector; const double d = FVector2D::Distance(A->EN, A->Goal); if (!A->bFree && bSee && d < 38 && Sees(A, Me)) A->FreeRun(true); else if (A->bFree && (d > 60 || !bSee || A->Block > 1.2f)) A->FreeRun(false); i++; }
 	for (ADkRoadCar* A : PC->Traffic->Cars) if (IsValid(A) && !A->bPolice) { A->bYield = false; for (const ADkRoadCar* q : L) if (FVector2D::Distance(A->EN, q->EN) < 55) A->bYield = true; if (Car && Car->bPolice && Car->bBlue && FVector2D::Distance(A->EN, P) < 60) A->bYield = true; }
-	const bool still = V.Size() < (Car ? 1.2f : 2.2f); Near = N && nd < (Car ? 15 : 9) && still && !fly ? Near + Dt : 0; if (Near > 2.2f) Stopped(PC);
+	const bool still = V.Size() < (Car ? 1.2f : 2.2f); Near = N && nd < (Car ? 15 : 9) && still && !fly ? Near + Dt : 0; if (Near > 9 || bGrab) Stopped(PC); /* the officers are normally there before that */
 }
 void ADkPolice::Test(ADkPlayerController* PC, float Dt)
 { // -DkPolice: speeding past a patrol, stopping for it; hitting somebody and being taken to the station; getting away
 	static float T = 0, Log = 0, LookedBack = 0; static int32 I = 0; T += Dt; ADkCar* C = PC->Car(); if (!C) return; auto Say = [&](const FString& S) { UE_LOG(LogTemp, Display, TEXT("DK police test: %s (%.1f s)"), *S, T); }; auto Next = [&] { I++; T = 0; };
 	if ((Log += Dt) > 3) { Log = 0; double d = 1e9; const ADkRoadCar* N = nullptr; for (const ADkRoadCar* A : Patrols()) if (A->Edge >= 0 && FVector2D::Distance(A->EN, PC->EN()) < d) { d = FVector2D::Distance(A->EN, PC->EN()); N = A; } UE_LOG(LogTemp, Display, TEXT("DK police now: step %d, wanted %d, seen %d, unseen %.0f s, patrols %d, nearest %.0f m at %.0f km/h, free %d, own speed %.0f"), I, Wanted, int32(bSee), Unseen, Patrols().Num(), N ? d : -1., N ? N->V * 3.6f : 0.f, N ? int32(N->bFree) : 0, C->Kmh()); }
+	static const bool bCops = FParse::Param(FCommandLine::Get(), TEXT("DkCops")); if (bCops) { TestFoot(PC, Dt); return; }
 	static const bool bMany = FParse::Param(FCommandLine::Get(), TEXT("DkChases"));
 	if (bMany && T > 0)
 	{ // -DkChases: patrols sent one at a time from random roads: how long until they have stopped us?
@@ -133,4 +137,54 @@ void ADkPolice::Test(ADkPlayerController* PC, float Dt)
 		bool any = false; for (ADkRoadCar* A : Patrols()) if (A->Edge >= 0) { any = true; if (!bSee) A->Hunt(PC->EN()); else A->bChase = false; } if (!any && T > 3) { SendT = 9; if (FMath::Frac(T) < Dt) Send(PC->EN(), false); } static float g = 0; if (bSee && any || g > 0) { g += Dt; C->Drive(1, 0, 0, false); } if (FastLimit) { Say(FString::Printf(TEXT("measured at %.0f in %d, the speedometer says %.0f"), Fast, FastLimit, C->Kmh())); Next(); } else if (T > 80) { Say(TEXT("NOT measured")); Next(); } return;
 	}
 	if (I == 7 && T > 1) { Say(TEXT("done")); FPlatformMisc::RequestExit(false); Next(); }
+}
+FVector ADkPolice::Door(const ADkRoadCar* A, int32 I) const { const FTransform X = A->Under(); return X.GetLocation() + X.GetUnitAxis(EAxis::X) * (FDkModel::Get(A->Kind).CabX + 25) + X.GetUnitAxis(EAxis::Y) * ((I ? 1 : -1) * (A->Wide + 48)); }
+void ADkPolice::GetOut(ADkRoadCar* A, bool bInCar)
+{
+	ADkPeople* Pe = ADkPeople::Get(this); if (!Pe) return; for (int32 i = 0; i < 2; i++) { ADkPerson* P = GetWorld()->SpawnActor<ADkPerson>(); const int32 n = Shift++; P->Stand(2 + n % 2 + 5 * (n / 2 % 3), i ? 2 : 4, Door(A, i), A->GetActorRotation().Yaw); P->bPost = false; P->bStuck = false; P->bCrew = true; P->Uniform(i); P->CrewTo = P->GetActorLocation(); P->CrewLook = P->CrewTo + P->GetActorForwardVector() * 200; Pe->Add(P); FCop c; c.P = P; c.Car = A; c.I = i; c.To = P->CrewTo; Cops.Add(c); if (!i && !bInCar) P->Say(TEXT("cop_halt")); }
+	UE_LOG(LogTemp, Display, TEXT("DK police: two officers out of the car, %d on foot"), Cops.Num());
+}
+void ADkPolice::Foot(ADkPlayerController* PC, APawn* Me, ADkCar* Car, bool bFly, float Dt)
+{
+	const FVector p = Me->GetActorLocation(); const FVector2D EN = DkGeo::ToEN(p); const double own = Me->GetVelocity().Size2D() / 100; const bool hunt = Wanted && Jail < 0 && !bFly;
+	if (Car || !hunt) Trail.Reset(); else if (!Trail.Num() || FVector::Dist(Trail.Last(), p) > 90) { Trail.Add(p); if (Trail.Num() > 160) Trail.RemoveAt(0, 40); }
+	for (ADkRoadCar* A : Patrols())
+	{ // the car stops, and out they get
+		if (A->Edge < 0) continue; const bool out = Cops.ContainsByPredicate([&](const FCop& c) { return c.Car == A; }); if (out) { A->bOut = true; continue; } const double d = FVector2D::Distance(A->EN, EN); A->bOut = hunt && Cops.Num() < 4 && (Car ? own < 1.2 && d < 17 && Sees(A, Me) : d < 27 && Sees(A, Me) || d < 130 && Unseen > 18 /* no road leads there: the rest on foot */); if (A->bOut && A->V < .4f) GetOut(A, Car != nullptr);
+	}
+	for (int32 i = Cops.Num() - 1; i >= 0; i--)
+	{
+		FCop& c = Cops[i]; ADkPerson* P = c.P.Get(); ADkRoadCar* A = c.Car.Get(); if (!P || P->bDown) { Cops.RemoveAt(i); continue; } const FVector l = P->GetActorLocation(); const double d = FVector::Dist2D(l, p); auto Off = [&] { if (ADkPeople* Pe = ADkPeople::Get(this)) Pe->Remove(P); P->Destroy(); Cops.RemoveAt(i); };
+		c.T += Dt; if (d > 13000) { Off(); continue; } if (P->Talking()) P->LookAt = p; if (!hunt) c.bSee = false;
+		if (Jail >= 0) { P->CrewTo = d < 2500 ? p + (l - p).GetSafeNormal2D() * (c.I ? 130 : 95) : l; P->CrewV = 300; P->CrewLook = p; P->CrewAct = TEXT("talk1"); continue; }
+		if (c.Wait > 0) { c.Wait -= Dt; P->CrewTo = l; P->CrewLook = p; P->CrewAct = P->Talking() ? TEXT("talk1") : TEXT("idle"); continue; }
+		if (!hunt || Car && own > 3 && d > 1500)
+		{ // back to the car, which waits
+			c.bSee = false; if (c.Back <= 0 && !Wanted && c.I == 0 && c.T > 8 && Jail < 0 && BoxT <= 0) P->Say(TEXT("cop_lost")); c.Back += Dt; if (!A || A->bLoose || c.Back > 25) { if (c.Back > 1 && (d > 3500 || c.Back > 25)) { Off(); continue; } P->CrewTo = l; continue; } P->CrewTo = Door(A, c.I); P->CrewV = Wanted ? 520 : 230; P->CrewLook = A->GetActorLocation(); P->CrewAct = TEXT("idle"); if (FVector::Dist2D(l, P->CrewTo) < 60) Off(); continue;
+		}
+		c.Back = 0; const FVector goal = Car ? Car->GetActorLocation() - Car->GetActorRightVector() * (Car->Spec().HalfW + 60) + Car->GetActorForwardVector() * 20 : p;
+		if ((c.Look -= Dt) < 0)
+		{ // does this one see the player, and if not, where did the player go?
+			c.Look = .22f; FCollisionQueryParams Q; Q.AddIgnoredActor(P); Q.AddIgnoredActor(Me); if (A) Q.AddIgnoredActor(A); auto Clear = [&](const FVector& t) { FHitResult H; return !GetWorld()->LineTraceSingleByObjectType(H, l + FVector(0, 0, 65), t + FVector(0, 0, 45), FCollisionObjectQueryParams(ECC_WorldStatic), Q); };
+			c.bSee = d < 7000 && Clear(p); c.To = c.bSee || Car ? goal : DkGeo::ToWorld(Last.X, Last.Y, l.Z / 100); if (!c.bSee && !Car) for (int32 k = Trail.Num() - 1, n = 0; k >= 0 && n < 60; k--, n++) if (Clear(Trail[k])) { c.To = Trail[k]; break; }
+		}
+		if (c.bSee) c.To = goal; if (FVector::Dist2D(l, c.Still) > 90) { c.Still = l; c.StillT = 0; } else if (d > 250) c.StillT += Dt; if ((P->Blocked > .7f || c.StillT > 1) && c.Side <= 0) { c.StillT = 0; c.Side = 1.1f; c.Way = -c.Way; P->Blocked = 0; } c.Side -= Dt; const FVector u = (c.To - l).GetSafeNormal2D(); P->CrewTo = c.Side > 0 ? l + (FVector(-u.Y, u.X, 0) * c.Way + u * .25) * 250 : c.To; P->CrewLook = p;
+		P->CrewV = Car ? 300 : d < 220 ? 420 : c.T < 13 ? 590 : 480; /* fresh out of the car they are faster than you, later they are not */ P->CrewAct = d < 400 ? TEXT("angry") : TEXT("idle"); if ((c.Talk -= Dt) < 0 && !Car && c.bSee && d > 250) { c.Talk = FMath::FRandRange(7.f, 12.f); if (!P->Talking()) P->Say(c.T > 15 ? TEXT("cop_tired") : TEXT("cop_run")); }
+		const bool at = FVector::Dist2D(l, goal) < (Car ? 85 : 125) && FMath::Abs(l.Z - p.Z) < 170 && (!Car || own < 1.2); c.Grab = at ? c.Grab + Dt : 0; if (c.Grab > (Car ? .7f : .3f)) { UE_LOG(LogTemp, Display, TEXT("DK police: caught by an officer after %.0f s"), c.T); bGrab = true; }
+	}
+	if (hunt && !Car && own > 3 && Cops.ContainsByPredicate([](const FCop& c) { return c.bSee; })) { if ((FootT += Dt) > 2) bRan = true; }
+}
+void ADkPolice::TestFoot(ADkPlayerController* PC, float Dt)
+{ // -DkCops: standing still for them on foot; running; in the car with a serious charge
+	static float T = 0, Log = 0, Cam = 0; static int32 I = 0; T += Dt; auto* H = Cast<ACharacter>(PC->GetPawn()); auto Next = [&](const TCHAR* S) { UE_LOG(LogTemp, Display, TEXT("DK cops test: step %d %s (%.1f s)"), I, S, T); I++; T = 0; Cam = 0; };
+	const FCop* N = nullptr; double d = 1e9; for (const FCop& c : Cops) if (c.P.IsValid()) { const double q = FVector::Dist2D(c.P->GetActorLocation(), PC->GetPawn()->GetActorLocation()); if (q < d) { d = q; N = &c; } } if ((Log += Dt) > 1) { Log = 0; UE_LOG(LogTemp, Display, TEXT("DK cops: step %d, wanted %d, on foot %d, nearest %.1f m, sees %d, blocked %.1f, side %.1f, own %.1f m/s, jail %.1f"), I, Wanted, Cops.Num(), N ? d / 100 : -1., N ? int32(N->bSee) : 0, N ? N->P->Blocked : 0.f, N ? N->Side : 0.f, PC->GetPawn()->GetVelocity().Size2D() / 100, Jail); }
+	if (N && H) PC->SetControlRotation(FRotator(-6, (N->P->GetActorLocation() - H->GetActorLocation()).Rotation().Yaw + 14, 0)); if (N) Cam += Dt; auto Pic = [&](float at, const TCHAR* S) { if (Cam >= at && Cam - Dt < at) PC->Shot(S); };
+	{ static float W = 0; if ((W += Dt) > 5 && PC->Traffic) { W = 0; for (const ADkRoadCar* A : PC->Traffic->Cars) if (IsValid(A) && FVector::Dist(A->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < 12000) { const FVector u = A->Under().GetLocation(); FHitResult h; FCollisionQueryParams Q; Q.AddIgnoredActor(A); if (GetWorld()->LineTraceSingleByObjectType(h, u + FVector(0, 0, 60), u - FVector(0, 0, 100), FCollisionObjectQueryParams(ECC_WorldStatic), Q)) UE_LOG(LogTemp, Display, TEXT("DK wheels: %s, police %d, standing loose %d: %.0f cm over the surface"), FDkModel::Get(A->Kind).Name, int32(A->bPolice), int32(A->bLoose), u.Z - h.ImpactPoint.Z); } } }
+	if (I == 0) { if (T < 9) return; if (PC->InCar()) PC->EnterExit(); Report(Crash, true); SendT = 0; Next(TEXT("wanted")); return; }
+	if (I == 1) { Pic(.4f, TEXT("cop_a1")); Pic(1.2f, TEXT("cop_a2")); if (BoxT > 0) { PC->Shot(TEXT("cop_a3")); Next(TEXT("stopped while standing")); } else if (T > 90) Next(TEXT("NOT caught")); return; }
+	if (I == 2) { Pic(4, TEXT("cop_b0")); if (T < 16 || Cops.Num() && T < 40) return; Report(Crash, true); SendT = 0; Next(TEXT("back in the car, wanted again")); return; }
+	if (I == 3) { if (H && N && Jail < 0) { H->GetCharacterMovement()->MaxWalkSpeed = 520; H->AddMovementInput((H->GetActorLocation() - N->P->GetActorLocation()).GetSafeNormal2D()); } Pic(1.5f, TEXT("cop_c1")); Pic(4, TEXT("cop_c2")); Pic(8, TEXT("cop_c3")); if (Jail >= 0) { PC->Shot(TEXT("cop_c4")); Next(TEXT("caught running")); } else if (!Wanted) Next(TEXT("got away")); else if (T > 110) Next(TEXT("neither")); return; }
+	if (I == 4) { if (Jail >= 0 || T < 12) return; if (!PC->InCar()) PC->EnterExit(); if (!PC->InCar()) return; Report(Person, true); SendT = 0; Next(TEXT("in the car")); return; }
+	if (I == 5) { if (ADkCar* C = PC->InCar()) C->Drive(0, 0, 0, true), C->Look(T < .5f ? 200 * Dt : .001f, 0); Pic(1.2f, TEXT("cop_d1")); if (Jail >= 0) { if (Jail < 4.5f) { PC->Shot(TEXT("cop_d2")); Next(TEXT("pulled out")); } } else if (T > 80) Next(TEXT("NOT arrested")); return; }
+	if (I == 6 && T > 2) FPlatformMisc::RequestExit(false);
 }

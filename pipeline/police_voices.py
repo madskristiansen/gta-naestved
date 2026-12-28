@@ -6,6 +6,11 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.j
 T = {
  "cop_stop": ["Goddaw. Ka' du sige mig, hvor stærkt du kørte der?", "Så, så. Sluk lige motoren. Kørekort og papirer, tak.", "Nå da da. Det gik vist lidt stærkt, hva'?"],
  "cop_arrest": ["Så er det nok. Du er anholdt. Du kommer med på stationen.", "Ud af bilen. Du skal med ind på Parkvej."],
+ "cop_halt": ["Stop! Det er politiet!", "Hov! Bliv stående, du der!", "Stå stille! Politiet!"],
+ "cop_run": ["Kom så her, din bandit!", "Det nytter ikke noget, vi ka' jo se dig!", "Stop så, for søren da!", "Ka' du så komme tilbage!"],
+ "cop_tired": ["Åh, pyha, jeg ka' snart ikke mere.", "Vent lige lidt, jeg har sidestik!", "Jeg er altså for gammel til det her."],
+ "cop_got": ["Så har vi dig! Du er anholdt.", "Sådan! Nu ska' du med på stationen.", "Færdig med at løbe. Du er anholdt."],
+ "cop_lost": ["Nå, han slap væk.", "Vi ta'r ham i morgen."],
  "cop_foot": ["Hov, bliv lige stående der! Vi skal ha' os en snak."],
 }
 V = PiperVoice.load(os.path.join(R, "tools", "voice", "da_DK-talesyntese-medium.onnx"))

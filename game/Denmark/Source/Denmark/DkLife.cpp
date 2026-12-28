@@ -10,6 +10,7 @@
 #include "DkPeople.h"
 #include "DkWorld.h"
 #include "Components/BoxComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "DkPolice.h"
@@ -78,9 +79,9 @@ void ADkRoadCar::Choose()
 }
 double ADkRoadCar::Road(const FVector2D& P) const
 { // the ground, or the deck of a bridge at about the present height
-	double g = Z; ADkWorld::Get(this)->Ground(P, g); FHitResult H; if (Z != 0 && FMath::Abs(Z - g) > .8 || Z != 0) { const FVector q = DkGeo::ToWorld(P.X, P.Y, Z); if (GetWorld()->LineTraceSingleByObjectType(H, q + FVector(0, 0, 130), q - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .8 && H.ImpactPoint.Z / 100 > g + 1.2) return H.ImpactPoint.Z / 100; } return g;
+	double g = Z; ADkWorld::Get(this)->Ground(P, g); FHitResult H; if (Z != 0 && FMath::Abs(Z - g) > .8 || Z != 0) { const FVector q = DkGeo::ToWorld(P.X, P.Y, Z); if (GetWorld()->LineTraceSingleByObjectType(H, q + FVector(0, 0, 130), q - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .8 && (H.ImpactPoint.Z / 100 > g + 1.2 || FMath::Abs(H.ImpactPoint.Z / 100 - g) < .4)) return H.ImpactPoint.Z / 100; /* the paving lies a little over the bare ground */ } return g;
 }
-void ADkRoadCar::Loosen() { if (bLoose) return; if (Engine) Engine->Stop(); if (Siren) { Siren->Stop(); Siren->DestroyComponent(); Siren = nullptr; } bLoose = true; Old = 0; Box->SetSimulatePhysics(true); Box->SetMassOverrideInKg(NAME_None, Mass, true); Box->SetCenterOfMass(FVector(0, 0, -Mid * .35f)); Box->SetPhysicsLinearVelocity(GetActorForwardVector() * V * 100); Box->SetLinearDamping(.05f); Box->SetAngularDamping(.4f); Box->BodyInstance.SetMaxDepenetrationVelocity(400); }
+void ADkRoadCar::Loosen() { if (bLoose) return; if (Engine) Engine->Stop(); if (Siren) { Siren->Stop(); Siren->DestroyComponent(); Siren = nullptr; } bLoose = true; Old = 0; const FDkModel& k = FDkModel::Get(Kind); TArray<USphereComponent*> Feet; /* it stands on its wheels, not on its belly */ for (int32 i = 0; i < 4; i++) { USphereComponent* Ft = NewObject<USphereComponent>(this); Ft->InitSphereRadius(k.R); Ft->SetupAttachment(Box); Ft->SetRelativeLocation(FVector(i < 2 ? k.Front : k.Back, (i % 2 ? 1 : -1) * (k.Track - 4), k.R - Mid)); Ft->SetCollisionEnabled(Box->GetCollisionEnabled()); Ft->SetCollisionObjectType(Box->GetCollisionObjectType()); Ft->SetCollisionResponseToChannels(Box->GetCollisionResponseToChannels()); Ft->RegisterComponent(); Feet.Add(Ft); } Box->SetSimulatePhysics(true); for (USphereComponent* Ft : Feet) Ft->WeldTo(Box); Box->SetMassOverrideInKg(NAME_None, Mass, true); Box->SetCenterOfMass(FVector(0, 0, -Mid * .35f)); Box->SetPhysicsLinearVelocity(GetActorForwardVector() * V * 100); Box->SetLinearDamping(.05f); Box->SetAngularDamping(.4f); Box->BodyInstance.SetMaxDepenetrationVelocity(400); }
 void ADkRoadCar::Hunt(const FVector2D& G) { Goal = G; if (bChase) return; bChase = true; Think = 1.5f; if (Edge >= 0 && !bLoose) Choose(); }
 void ADkRoadCar::FreeRun(bool b)
 {
@@ -95,6 +96,7 @@ void ADkRoadCar::Tick(float Dt)
 	{ // straight for the other one, stopping a car's length away
 		const FVector2D t = Goal - EN; const double d = t.Size(), x = t | Dir; want = FMath::Clamp(float(GoalV | t.GetSafeNormal()) + float(d - 8.5) * .8f, 0.f, 36.f); if (d < 13 && x < d * .5) want = 0; if (Ahead < 200) want = FMath::Min(want, FMath::Sqrt(AheadV * AheadV + 10 * FMath::Max(0.f, Ahead - 1.8f))); FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(this); const FVector a = GetActorLocation(), f = GetActorForwardVector() * (Half + 120 + V * 45); if (GetWorld()->SweepSingleByObjectType(H, a, a + f, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(35), Q) && H.ImpactNormal.Z < .6f) { want = 0; Block += Dt; } else Block = 0;
 	}
+	if (bOut) { want = 0; Wait = 0; }
 	V = want > V ? FMath::Min(want, V + (bChase ? 4.2f : 1.9f) * Dt) : FMath::Max(want, V - 7.f * Dt); Wait = V < .3f && !bHold ? Wait + Dt : 0; if (Wait > 9) { Pass = 3; Wait = 0; } if (Next < 0 && left < 3 && !bFree) bGone = true;
 	if (bChase) { static const bool bT = FParse::Param(FCommandLine::Get(), TEXT("DkPolice")); if (bT && (Old += Dt) > 1) { Old = 0; float sec = -1; N.Toward(bFwd ? E.B : E.A, Edge, Goal, &sec); UE_LOG(LogTemp, Display, TEXT("DK hunt: %.0f,%.0f heading %.2f,%.2f to go %.0f m, %s edge %d at %.0f of %.0f, off lane %.1f m, next %d %s, then %.0f s, v %.0f want %.0f ahead %.0f"), EN.X, EN.Y, Dir.X, Dir.Y, FVector2D::Distance(EN, Goal), *E.Name, Edge, S, E.Len, FVector2D::Distance(EN, Point(S)), Next, Next >= 0 ? *N.Edges[Next].Name : TEXT("-"), sec, V * 3.6f, want * 3.6f, Ahead); } }
 	const FVector2D to = ((bFree ? Goal : Point(S + 4.5f + V * .35f)) - EN).GetSafeNormal(); const double cr = Dir.X * to.Y - Dir.Y * to.X, ang = FMath::Atan2(cr, Dir | to), mx = V / (Kind == 3 ? 8.5 : 4.6) * Dt, st = FMath::Clamp(ang * FMath::Min(1.f, 6 * Dt * FMath::Max(1.f, V * .2f)), -mx, mx); Dir = Dir.GetRotated(FMath::RadiansToDegrees(st)).GetSafeNormal(); EN += Dir * V * Dt; if (!bFree) S += V * Dt * FMath::Max(.3f, float(Dir | d0)); if (S > E.Len && !bFree) { if (Next < 0) { bGone = true; return; } S -= E.Len; Edge = Next; bFwd = bNextF; Choose(); }

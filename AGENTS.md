@@ -22,7 +22,7 @@ python dev/dev.py test       # no Unreal needed, about 2 minutes, also run on ev
 4. Fix, repeat. Say only that something works when you have seen it work, and say what you did not check.
 
 A shot is `name:E,N,height over ground,direction,tilt,hour`, several separated by `;`. E and N are metres in EPSG:25832; direction is degrees clockwise from east (south is 90). `name:car,direction,distance,height,hour` looks at the player's car. Useful with it: `-DkNoHud`, `-DkWeather=clear`, `-DkFrom=E,N` (start there).
-Test switches that drive the game by themselves: `-DkCars -DkCrash=60 -DkWalk -DkLife -DkPolice -DkWorks -DkPark -DkZoo -DkFly -DkPlates -DkSeats -DkBots`. Find what they do in `DkGame.cpp`. Give a new feature a switch of its own.
+Test switches that drive the game by themselves: `-DkCars -DkCrash=60 -DkWalk -DkLife -DkPolice (with -DkCops: on foot) -DkWorks -DkPark -DkZoo -DkFly -DkPlates -DkSeats -DkBots`. Find what they do in `DkGame.cpp`. Give a new feature a switch of its own.
 One game at a time: it takes about 5 GB of memory. Do not close a game the user is playing.
 
 ## Where things are

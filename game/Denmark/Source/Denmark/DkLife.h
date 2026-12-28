@@ -18,7 +18,7 @@ UCLASS() class ADkRoadCar : public AActor
 {
 	GENERATED_BODY()
 public:
-	bool bHold = false; /* waits at closed barriers */
+	bool bHold = false; /* waits at closed barriers */ bool bOut = false; /* a patrol car whose crew is on foot */
 	bool bPolice = false, bChase = false, bFree = false, bYield = false, White = false; /* bFree: leaves the lane and goes straight for Goal; bYield: pulls over for the blue lights */ FVector2D Goal = FVector2D::ZeroVector, GoalV = FVector2D::ZeroVector; bool bWork = false, bThere = false; /* the council's truck: drives to Goal and stays there */ TOptional<FLinearColor> Tint; float Block = 0, Aside = 0; void FreeRun(bool b); void Hunt(const FVector2D& G); float Think = 0; UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> BlueM; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BlueL; UPROPERTY() TObjectPtr<class UDkSiren> Siren;
 	ADkRoadCar(); void Build(int32 K, const FLinearColor& C); /** Where it stands on the ground. */ FTransform Under() const; FLinearColor Colour = FLinearColor::White; float Mid = 60; void Setup(int32 Kind, uint32 Seed, int32 E, bool bF, float At); virtual void Tick(float Dt) override; void Loosen(); bool bLoose = false; float V = 0, Limit = 0, Half = 230, Wide = 90, Old = 0; FVector2D EN, Dir; UPROPERTY() TObjectPtr<class UBoxComponent> Box; bool bGone = false; UPROPERTY() TObjectPtr<class UDkEngineSound> Engine; int32 Kind = 0; int32 Edge = -1; float Ahead = 1e4f, AheadV = 0;
 private:

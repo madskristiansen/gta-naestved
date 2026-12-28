@@ -7,6 +7,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/MorphTarget.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "DkGeo.h"
 #include "DkPawns.h"
 #include "DkWorld.h"
@@ -36,7 +38,7 @@ ADkPerson::ADkPerson()
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh")); Mesh->SetupAttachment(Cap); Mesh->SetRelativeLocationAndRotation(FVector(0, 0, -90), FRotator(0, -90, 0)); Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mesh->bEnableUpdateRateOptimizations = true; 
 	Voice = CreateDefaultSubobject<UAudioComponent>(TEXT("Voice")); Voice->SetupAttachment(Cap); Voice->SetRelativeLocation(FVector(10, 0, 72)); Voice->bAutoActivate = false; Voice->bOverrideAttenuation = true; Voice->AttenuationOverrides.bSpatialize = true; Voice->AttenuationOverrides.bAttenuate = true; Voice->AttenuationOverrides.AttenuationShapeExtents = FVector(260); Voice->AttenuationOverrides.FalloffDistance = 3200;
 }
-FString ADkPerson::Name() const { static const TCHAR* N[] = { TEXT("B\u00f8rge"), TEXT("Kaj"), TEXT("Poul Erik"), TEXT("Svend"), TEXT("Verner"), TEXT("Bent"), TEXT("Jens Ole"), TEXT("Frede") }; return N[Who % 8]; }
+FString ADkPerson::Name() const { if (bCop) return TEXT("Betjenten"); static const TCHAR* N[] = { TEXT("B\u00f8rge"), TEXT("Kaj"), TEXT("Poul Erik"), TEXT("Svend"), TEXT("Verner"), TEXT("Bent"), TEXT("Jens Ole"), TEXT("Frede") }; return N[Who % 8]; }
 void ADkPerson::Anim(const TCHAR* N, float Rate) { Act = N; ActRate = Rate; }
 FVector2D ADkPerson::Point(float s, FVector2D* Dir) const
 { // a point on the pavement: the street line moved sideways by half the width and a bit
@@ -77,8 +79,8 @@ void ADkPerson::Tick(float Dt)
 	ADkWorld* W = ADkWorld::Get(this); if (!W || Edge < 0) return; const double t = GetWorld()->GetTimeSeconds(); FVector L = GetActorLocation(); float want = Yaw;
 	if (Line) { LineT += Dt; if (LineT * Pitch > Line->Len + .25f) { Line = nullptr; Voice->Stop(); } } const float m = Line && Line->Loud.Num() ? Line->Loud[FMath::Clamp(int32(LineT * Pitch * 50), 0, Line->Loud.Num() - 1)] * (LineT * Pitch < Line->Len) : 0; Mouth = FMath::FInterpTo(Mouth, m, Dt, 22); if (!Jaw.IsNone()) Mesh->SetMorphTarget(Jaw, FMath::Clamp(Mouth * 1.1f, 0.f, 1.f));
 	if (t < DodgeT + .55) { L += DodgeV * Dt; Anim(TEXT("run"), 1.2f); want = DodgeV.Rotation().Yaw; }
-	else if (bChat || Line || t < DodgeT + 3) { if (!LookAt.IsZero()) want = (LookAt - L).Rotation().Yaw; if (!Line) Anim(bChat ? TEXT("listen") : TEXT("idle")); }
-	else if (bCrew) { const FVector d = CrewTo - L; const double far = d.Size2D(); if (far > 12) { const FVector s = d.GetSafeNormal2D() * FMath::Min(far, 135. * Dt); L += s; want = d.Rotation().Yaw; Anim(TEXT("walk"), 1.05f); } else { want = (CrewLook - L).Rotation().Yaw; Anim(CrewAct); } }
+	else if (!bCop && (bChat || Line || t < DodgeT + 3)) { if (!LookAt.IsZero()) want = (LookAt - L).Rotation().Yaw; if (!Line) Anim(bChat ? TEXT("listen") : TEXT("idle")); }
+	else if (bCrew) { const FVector d = CrewTo - L; const double far = d.Size2D(); if (far > 12) { FVector s = d.GetSafeNormal2D() * FMath::Min(far, double(CrewV * Dt)); const double full = s.Size2D(); if (bCop) { s = Slide(L, s); Blocked = s.Size2D() < full * .3 ? Blocked + Dt : 0; } L += s; want = (bCop && s.Size2D() > full * .3 ? s : d).Rotation().Yaw; Anim(CrewV > 250 ? TEXT("run") : TEXT("walk"), 1.05f); } else { want = (CrewLook - L).Rotation().Yaw; Anim(CrewAct); } }
 	else if (bPost) { want = PostYaw; Anim(Who % 2 ? TEXT("idle") : TEXT("idle2")); }
 	else if (Pause > 0) { Pause -= Dt; Anim(Who % 2 ? TEXT("idle") : TEXT("idle2")); }
 	else
@@ -87,10 +89,24 @@ void ADkPerson::Tick(float Dt)
 	}
 	double z = 0; if (!bPost && W->Ground(DkGeo::ToEN(L), z))
 	{ // paving lies up to a kerb's height over the bare terrain, so feel for the surface itself
-		if ((SoleT -= Dt) <= 0) { SoleT = .06f; FHitResult H; Sole = GetWorld()->LineTraceSingleByObjectType(H, FVector(L.X, L.Y, z * 100 + 75), FVector(L.X, L.Y, z * 100 - 60), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .6f ? H.ImpactPoint.Z - z * 100 : 0; } L.Z = FMath::FInterpTo(L.Z, z * 100 + 90 + Sole, Dt, 14);
-	} { const FVector2D o(GetActorLocation()); const float v = FVector2D::Distance(o, FVector2D(L)) / FMath::Max(Dt, .001f); if (UDkAnim* A = UDkAnim::On(Mesh)) { if (Act == TEXT("walk") || Act == TEXT("run")) A->Gait(FMath::Min(v, 600.f), Dt); else A->Play(*Act, Dt, ActRate); } } const float turn = FMath::FindDeltaAngleDegrees(Yaw, want); Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(turn * 5 * Dt, -Dt * (t < DodgeT + .55 ? 900 : 200), Dt * (t < DodgeT + .55 ? 900 : 200))); SetActorLocationAndRotation(L, FRotator(0, Yaw, 0));
+		if ((SoleT -= Dt) <= 0) { SoleT = .06f; FHitResult H; Sole = GetWorld()->LineTraceSingleByObjectType(H, FVector(L.X, L.Y, z * 100 + 75), FVector(L.X, L.Y, z * 100 - 60), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .6f ? H.ImpactPoint.Z - z * 100 : 0; } HopT = FMath::Max(0.f, HopT - Dt); L.Z = FMath::FInterpTo(L.Z, z * 100 + 90 + Sole + (HopT > 0 ? 75 : 0), Dt, 14);
+	} { const FVector2D o(GetActorLocation()); const float v = FVector2D::Distance(o, FVector2D(L)) / FMath::Max(Dt, .001f); if (UDkAnim* A = UDkAnim::On(Mesh)) { if (Act == TEXT("walk") || Act == TEXT("run")) A->Gait(FMath::Min(v, 600.f), Dt); else A->Play(*Act, Dt, ActRate); } } const float turn = FMath::FindDeltaAngleDegrees(Yaw, want); Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(turn * 5 * Dt, -Dt * (t < DodgeT + .55 ? 900 : bCop ? 420 : 200), Dt * (t < DodgeT + .55 ? 900 : bCop ? 420 : 200))); SetActorLocationAndRotation(L, FRotator(0, Yaw, 0));
 }
 
+FVector ADkPerson::Slide(const FVector& L, FVector s)
+{ // along walls, tall hedges and cars; what ends below the chest is hopped over
+	FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (PC->GetPawn()) Q.AddIgnoredActor(PC->GetPawn()); FCollisionObjectQueryParams St(ECC_WorldStatic), Dy(ECC_WorldDynamic); Dy.AddObjectTypesToQuery(ECC_Vehicle); Dy.AddObjectTypesToQuery(ECC_PhysicsBody); const float base = HopT > 0 ? 75 : 0; const FVector hi = L + FVector(0, 0, 62 - base), lo = L + FVector(0, 0, -10 - base); FHitResult H; const FVector ahead = s.GetSafeNormal2D() * 45;
+	if (HopT <= 0 && GetWorld()->SweepSingleByObjectType(H, lo, lo + ahead, FQuat::Identity, St, FCollisionShape::MakeSphere(22), Q) && H.ImpactNormal.Z < .6f && !GetWorld()->SweepSingleByObjectType(H, hi, hi + ahead * 2, FQuat::Identity, St, FCollisionShape::MakeSphere(22), Q)) HopT = .55f;
+	for (int32 k = 0; k < 3; k++)
+	{
+		const bool a = GetWorld()->SweepSingleByObjectType(H, hi, hi + s + s.GetSafeNormal2D() * 4, FQuat::Identity, St, FCollisionShape::MakeCapsule(26, 32), Q) || GetWorld()->SweepSingleByObjectType(H, lo, lo + s + s.GetSafeNormal2D() * 4, FQuat::Identity, Dy, FCollisionShape::MakeCapsule(26, 45), Q); if (!a) return s; const FVector n = (H.bStartPenetrating ? H.Normal : H.ImpactNormal).GetSafeNormal2D(); if (n.IsNearlyZero()) return s; if (H.bStartPenetrating) return n * FMath::Max(s.Size2D(), 2.); const double in = s | n; if (in >= 0) return s; s -= n * in * 1.02;
+	}
+	return FVector::ZeroVector;
+}
+void ADkPerson::Uniform(int32 I)
+{
+	bCop = true; UTexture2D* T = LoadObject<UTexture2D>(nullptr, I % 2 ? TEXT("/Game/Police/T_Cop1.T_Cop1") : TEXT("/Game/Police/T_Cop0.T_Cop0")); const TArray<FName> N = Mesh->GetMaterialSlotNames(); for (int32 i = 0; i < N.Num() && T; i++) { const FString q = N[i].ToString().ToLower(); if (q.Contains(TEXT("head")) || q.Contains(TEXT("opac")) || q.Contains(TEXT("hair"))) continue; if (UMaterialInstanceDynamic* M = Mesh->CreateDynamicMaterialInstance(i)) M->SetTextureParameterValue(TEXT("Color"), T); }
+}
 void ADkPerson::Struck(const FVector& V, const FVector& At)
 { // thrown by a car: from here on the body is loose limbs
 	if (bDown) return; bDown = true; Line = nullptr; Voice->Stop(); if (!Jaw.IsNone()) Mesh->SetMorphTarget(Jaw, .5f); Cap->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mesh->SetCollisionProfileName(TEXT("Ragdoll")); Mesh->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore); Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Mesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Mesh->bEnableUpdateRateOptimizations = false; Mesh->SetSimulatePhysics(true); const FVector o = V * .85f + FVector(0, 0, V.Size() * .22f); Mesh->SetAllPhysicsLinearVelocity(o); Mesh->SetAllPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, V.GetSafeNormal()) * -V.Size() * .25f + FMath::VRand() * 120);
