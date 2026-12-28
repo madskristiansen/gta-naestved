@@ -18,6 +18,7 @@ UCLASS() class ADkRoadCar : public AActor
 {
 	GENERATED_BODY()
 public:
+	bool bHold = false; /* waits at closed barriers */
 	ADkRoadCar(); void Build(int32 K, const FLinearColor& C); /** Where it stands on the ground. */ FTransform Under() const; FLinearColor Colour = FLinearColor::White; float Mid = 60; void Setup(int32 Kind, uint32 Seed, int32 E, bool bF, float At); virtual void Tick(float Dt) override; void Loosen(); bool bLoose = false; float V = 0, Limit = 0, Half = 230, Wide = 90, Old = 0; FVector2D EN, Dir; UPROPERTY() TObjectPtr<class UBoxComponent> Box; bool bGone = false; UPROPERTY() TObjectPtr<class UDkEngineSound> Engine; int32 Kind = 0; int32 Edge = -1; float Ahead = 1e4f, AheadV = 0;
 private:
 	UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Part; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Wheel; bool bFwd = true, bNextF = true; int32 Next = -1; float S = 0, Z = 0, Roll = 0, Mass = 1350, Wait = 0, Pass = 0; FRandomStream R; void Choose(); FVector2D Point(float s, FVector2D* D = nullptr) const; FVector2D On(int32 E, bool F, float s, FVector2D* D) const; double Road(const FVector2D& P) const;
@@ -36,7 +37,7 @@ UCLASS() class ADkMast : public AActor
 {
 	GENERATED_BODY()
 public:
-	ADkMast() { PrimaryActorTick.bCanEverTick = true; } virtual void BeginPlay() override; virtual void Tick(float Dt) override; bool Use(class ADkCharacter* C); FString Prompt(const class ADkCharacter* C) const; bool Climb(class ADkCharacter* C, float Up, bool bFast, bool bLetGo, float Dt); bool On() const { return bOn; } FString Height() const; FVector Base = FVector::ZeroVector; float Tall = 0; FString Name;
+	ADkMast() { PrimaryActorTick.bCanEverTick = true; } virtual void BeginPlay() override; virtual void Tick(float Dt) override; bool Use(class ADkCharacter* C); FString Prompt(const class ADkCharacter* C) const; bool Climb(class ADkCharacter* C, float Up, bool bFast, bool bLetGo, float Dt); bool On() const { return bOn; } void Test(class ADkPlayerController* PC, class ADkCharacter* C, float Dt); FString Height() const; FVector Base = FVector::ZeroVector; float Tall = 0; FString Name;
 private:
-	UPROPERTY() TMap<uint32, TObjectPtr<class UInstancedStaticMeshComponent>> Bits; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Lamps; UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Glow; TArray<float> Decks; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Far; bool bOn = false; float H = 0; void B(FColor C, const FVector& A, const FVector& Z, float Thick); void Solid(const FVector& Mid, const FVector& Half); float Reach = 125; int32 DeckAt(float h) const;
+	UPROPERTY() TMap<uint32, TObjectPtr<class UInstancedStaticMeshComponent>> Bits; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Lamps; UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Glow; TArray<float> Decks; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Far; bool bOn = false; float H = 0; void B(FColor C, const FVector& A, const FVector& Z, float Thick); void Solid(const FVector& Mid, const FVector& Half); float Reach = 125; int32 DeckAt(float h) const; struct FLadder { FVector Foot; float Yaw, Top; FString Name; }; TArray<FLadder> More; mutable int32 Cur = -1; /* -1 the mast */ int32 Which(const class ADkCharacter* C) const; FVector Spot(float Out, float Z) const;
 };

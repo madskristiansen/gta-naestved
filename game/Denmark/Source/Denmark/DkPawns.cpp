@@ -18,6 +18,7 @@ static const FVector CLA_WHEEL[4] = { { 135, -75.5, 30.1 }, { 135, 75.5, 30.1 },
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Paths.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -29,21 +30,31 @@ static const FVector CLA_WHEEL[4] = { { 135, -75.5, 30.1 }, { 135, 75.5, 30.1 },
 
 #define DK_C(n) TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_" n ".DK_" n)
 #define DK_L(n) TEXT("/Game/Vehicles/CLA/Import/cla/StaticMeshes/CLA_" n ".CLA_" n)
+#define DK_P(n) TEXT("/Game/Vehicles/Pack/Import/cars/StaticMeshes/DKC_" n ".DKC_" n)
 #define DK_S(n) TEXT("/Game/Vehicles/SportsCar/SM_SportsCar" n ".SM_SportsCar" n)
 const FDkModel& FDkModel::Get(int32 K)
 {
 	static const FDkModel M[Num] = { //                                           half  half  height belt cab x, l   axles       track  r    mesh r w     kg    Nm  idle  max   up    down  final drag
-		{ TEXT("Lille bybil"),  DK_C("Hatch"),  nullptr,        DK_C("TWheel"),   202,  87,  150,  93, -45, 215,  124, -124,   75,  31,   31,   1,   1150, 160, 800,  6200, 5200, 2000, 4.1f, .32f, 0, 50,  1.15f, FVector(30, -34, 116), false },
-		{ TEXT("Stationcar"),   DK_C("Estate"), nullptr,        DK_C("TWheel"),   231,  90,  148,  93, -70, 270,  136, -136,   78,  32,   31,   1,   1450, 300, 800,  4800, 3900, 1450, 3.7f, .30f, 0, 52,  1,     FVector(35, -35, 116), false },
+		{ TEXT("Lille bybil"), DK_P("Hatchback"), nullptr, DK_P("HatchbackWheel"), 209.7f, 84.4f, 143.3f, 100.6f, -41.4f, 283.5f, 123.3f, -131.5f, 73.7f, 31.8f, 31.8f, 1, 1150, 160, 800, 6200, 5200, 2000, 4.1f, .32f, 0, 50, 1.15f, FVector(5.3f, -32.1f, 119.3f), false },
+		{ TEXT("Stationcar"), DK_P("Kombi"), nullptr, DK_P("KombiWheel"), 232.3f, 95.3f, 146.3f, 99.5f, -58.5f, 311.7f, 141.6f, -137.6f, 74.2f, 32.3f, 32.3f, 1, 1450, 300, 800, 4800, 3900, 1450, 3.7f, .30f, 0, 52, 1, FVector(2.4f, -36.2f, 122.3f), false },
 		{ TEXT("Varevogn"),     DK_C("Van"),    nullptr,        DK_C("TWheel"),   268,  97,  224, 118, -50, 390,  172, -162,   85,  34,   31,   1,   2100, 340, 800,  4600, 3800, 1450, 4.2f, .36f, 1, 72,  .85f,  FVector(120, -40, 165), false },
-		{ TEXT("Bybus"),        DK_C("Bus"),    nullptr,        DK_C("TWheel"),   596, 127,  302, 105,   0, 1170, 320, -290,  115,  48,   31,   2.2f, 11500, 1250, 600, 2800, 2200, 1050, 5.6f, .60f, 1, 95,  .62f,  FVector(520, -70, 205), false },
+		{ TEXT("Bybus"), DK_P("Bybus"), nullptr, DK_P("BybusWheel"), 580.3f, 126.6f, 287.2f, 105, 12.7f, 1098, 310, -227.7f, 98.7f, 51.5f, 51.5f, 1, 11500, 1250, 600, 2800, 2200, 1050, 5.6f, .60f, 1, 95, .62f, FVector(496.7f, -70, 205), true },
 		{ TEXT("Mercedes CLA"), DK_L("Body"),   DK_L("Glass"),  DK_L("Wheel"),    232,  89,  142,  87, -55, 250,  135, -135, 75.5f, 30.1f, 30.1f, 1, 1530, 350, 800,  4800, 3900, 1450, 3.6f, .30f, 0, 52,  1,     FVector(98, -34, 116), true },
 		{ TEXT("Sportsvogn"),   DK_S(""),       DK_S("_Glass"), DK_S("_Wheel"),   236, 100,  121,  80, -35, 190,  135, -129,   90,  34,    0,   1,   1420, 700, 900,  7600, 6900, 3000, 4.0f, .30f, 2, 42,  1.35f, FVector(20, -38, 100), false },
-		{ TEXT("Pickup"),       DK_C("Pickup"), nullptr,        DK_C("TWheel"),   263,  95,  180, 110,  30, 230,  162, -160,   80,  39,   31,   1.25f, 2050, 450, 750, 4400, 3700, 1400, 4.1f, .40f, 2, 66, .9f,   FVector(65, -38, 145), false } };
+		{ TEXT("Pickup"), DK_P("Ladbil"), nullptr, DK_P("LadbilWheel"), 274.5f, 101.6f, 179.9f, 124.3f, 37.6f, 193.5f, 181.9f, -156.7f, 77.3f, 39.8f, 39.8f, 1, 2050, 450, 750, 4400, 3700, 1400, 4.1f, .40f, 2, 66, .9f, FVector(39.3f, -38.6f, 155.9f), false },
+		{ TEXT("Mikrobil"), DK_P("Kompakt"), nullptr, DK_P("KompaktWheel"), 172.6f, 77.2f, 139.4f, 83.6f, 3.5f, 302.1f, 103, -117.8f, 60.7f, 25.7f, 25.7f, 1, 920, 105, 850, 6200, 5300, 2100, 4.4f, .33f, 0, 48, 1.25f, FVector(69.5f, -29.3f, 115.4f), false },
+		{ TEXT("Sedan"), DK_P("Sedan"), nullptr, DK_P("SedanWheel"), 231, 95, 142.3f, 99.3f, -22.3f, 238, 140, -137.2f, 74, 32.3f, 32.3f, 1, 1480, 250, 800, 6000, 5000, 1900, 3.8f, .30f, 1, 50, 1.05f, FVector(1.7f, -36.1f, 118.3f), false },
+		{ TEXT("Coup\u00e9"), DK_P("Coupe"), nullptr, DK_P("CoupeWheel"), 224.7f, 91.9f, 135.4f, 90.2f, -48.8f, 236, 126.2f, -129.6f, 70.3f, 31.8f, 31.8f, 1, 1320, 220, 850, 6800, 5900, 2300, 4.1f, .31f, 1, 47, 1.15f, FVector(-25.8f, -34.9f, 111.4f), false },
+		{ TEXT("Minibus"), DK_P("Minibus"), nullptr, DK_P("MinibusWheel"), 244.3f, 91, 186.9f, 119.7f, -34, 373.1f, 157.6f, -143.5f, 75.1f, 33.7f, 33.7f, 1, 1950, 360, 780, 4600, 3800, 1450, 4.0f, .34f, 0, 62, .9f, FVector(67.6f, -34.6f, 162.9f), false },
+		{ TEXT("SUV"), DK_P("SUV"), nullptr, DK_P("SUVWheel"), 244.4f, 101.6f, 183.7f, 124.3f, -61.6f, 331.6f, 151.8f, -137.6f, 77.3f, 39.8f, 39.8f, 1, 2300, 560, 700, 5600, 4600, 1700, 3.6f, .37f, 2, 66, .85f, FVector(9.2f, -38.6f, 159.7f), false },
+		{ TEXT("Terr\u00e6nbil"), DK_P("Jeep"), nullptr, DK_P("JeepWheel"), 208.8f, 95.9f, 166.4f, 120.6f, -59.5f, 202.7f, 129.5f, -116.5f, 77.9f, 37.9f, 37.9f, 1, 1750, 380, 750, 5200, 4300, 1600, 4.1f, .45f, 2, 64, .92f, FVector(-53.1f, -36.4f, 142.4f), false },
+		{ TEXT("Skoda Octavia"), DK_P("Octavia"), nullptr, DK_P("OctaviaWheel"), 234.5f, 92.8f, 146.2f, 101.1f, -39.1f, 284.7f, 143.2f, -123.7f, 75.8f, 33.2f, 33.2f, 1, 1445, 370, 800, 6500, 5300, 1800, 3.6f, .28f, 0, 50, 1.05f, FVector(8.2f, -35.3f, 122.2f), false },
+		{ TEXT("VW Passat"), DK_P("Passat"), nullptr, DK_P("PassatWheel"), 238.5f, 95.3f, 148.2f, 101.3f, -30.8f, 288.5f, 149.9f, -128, 77.3f, 35, 35, 1, 1510, 340, 800, 4800, 3900, 1450, 3.6f, .27f, 0, 51, 1, FVector(18.4f, -36.2f, 124.2f), false },
+		{ TEXT("Superbil"), DK_P("Sport"), nullptr, DK_P("SportWheel"), 207.4f, 86, 110.2f, 66.1f, 66.8f, 214.2f, 116.9f, -143, 72.7f, 33.6f, 33.6f, 1, 1350, 620, 900, 8200, 7400, 3200, 4.1f, .31f, 2, 40, 1.4f, FVector(78.9f, -32.7f, 86.2f), false } };
 	return M[FMath::Clamp(K, 0, Num - 1)];
 }
-UMaterialInterface* ADkCar::Paint(UObject* O, const FLinearColor& C)
-{ UMaterialInterface* P = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Life/M_CarPaint.M_CarPaint")); if (!P) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(P, O); D->SetVectorParameterValue(TEXT("Color"), C); D->SetScalarParameterValue(TEXT("Metal"), FMath::Min3(C.R, C.G, C.B) > .6f ? 0.f : .55f); return D; }
+UMaterialInterface* ADkCar::Paint(UObject* O, const FLinearColor& C, UMaterialInterface* Own)
+{ UMaterialInterface* P = Own && Own->GetMaterial() && Own->GetMaterial()->GetName() == TEXT("M_CarTex") ? Own : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Life/M_CarPaint.M_CarPaint")); /* textured models keep their own grille and trim */ if (!P) return nullptr; UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(P, O); D->SetVectorParameterValue(TEXT("Color"), C); D->SetScalarParameterValue(TEXT("Metal"), FMath::Min3(C.R, C.G, C.B) > .6f ? 0.f : .55f); return D; }
 UDkWheelFront::UDkWheelFront() { WheelRadius = 30.1f; WheelWidth = 22.5f; AxleType = EAxleType::Front; bAffectedBySteering = true; MaxSteerAngle = 38; bAffectedByEngine = true; bAffectedByHandbrake = false; bABSEnabled = true; bTractionControlEnabled = true; FrictionForceMultiplier = 2.2f; CorneringStiffness = 1000; MaxBrakeTorque = 3200; SuspensionMaxRaise = 9; SuspensionMaxDrop = 11; SpringRate = 320; SuspensionDampingRatio = .6f; RollbarScaling = .25f; }
 UDkWheelRear::UDkWheelRear() { WheelRadius = 30.1f; WheelWidth = 22.5f; AxleType = EAxleType::Rear; bAffectedBySteering = false; MaxSteerAngle = 0; bAffectedByEngine = false; bAffectedByHandbrake = true; bABSEnabled = true; FrictionForceMultiplier = 2.3f; CorneringStiffness = 1000; MaxBrakeTorque = 1700; MaxHandBrakeTorque = 3500; SuspensionMaxRaise = 9; SuspensionMaxDrop = 11; SpringRate = 300; SuspensionDampingRatio = .6f; RollbarScaling = .2f; }
 
@@ -82,7 +93,7 @@ FString ADkCar::WheelInfo() const { FString S; for (const UChaosVehicleWheel* W 
 void ADkCar::PlaceWheels()
 { // the visible wheels follow the simulated ones: suspension travel, steering and roll
 	auto* M = Move(); for (int32 i = 0; i < 4; i++) { FVector P = Rest[i]; float Steer = 0, Roll = 0; if (M->Wheels.IsValidIndex(i) && M->Wheels[i]) { const UChaosVehicleWheel* W = M->Wheels[i]; const float Off = W->GetSuspensionOffset(); P.Z += Off; Steer = W->GetSteerAngle(); Roll = W->GetRotationAngle(); if (FMath::Abs(Off) > WheelOff + 3) { WheelOff = FMath::Abs(Off); UE_LOG(LogTemp, Display, TEXT("DK wheel %d travel %.1f cm at %.0f km/h"), i, Off, Kmh()); } }
-		Wheels[i]->SetRelativeLocationAndRotation(P, FQuat(FRotator(0, Steer, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, (i % 2 != 0) == (Model >= 4 && Model < 6) ? 180 : 0, 0))); }
+		Wheels[i]->SetRelativeLocationAndRotation(P, FQuat(FRotator(0, Steer, 0)) * FQuat(FRotator(Roll, 0, 0)) * FQuat(FRotator(0, (i % 2 != 0) == (Model != 2) ? 180 : 0, 0))); }
 }
 void ADkCar::Outline(int32 K)
 { // two boxes: the body up to the windows, and the cabin
@@ -96,7 +107,7 @@ void ADkCar::Outline(int32 K)
 void ADkCar::Dress(int32 K, const FLinearColor& C)
 {
 	Model = K; Colour = C; const FDkModel& m = Spec(); USkeletalMeshComponent* M = GetMesh(); auto* V = Move(); auto Load = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; };
-	Body->EmptyOverrideMaterials(); Body->SetStaticMesh(Load(m.Body)); Glass->EmptyOverrideMaterials(); Glass->SetStaticMesh(Load(m.Glass)); if (K != FDkModel::Own) { const int32 s = Body->GetMaterialIndex(TEXT("Paint")); if (s >= 0) Body->SetMaterial(s, Paint(this, C)); }
+	Body->EmptyOverrideMaterials(); Body->SetStaticMesh(Load(m.Body)); Glass->EmptyOverrideMaterials(); Glass->SetStaticMesh(Load(m.Glass)); if (K != FDkModel::Own) { const int32 s = Body->GetMaterialIndex(TEXT("Paint")); if (s >= 0) Body->SetMaterial(s, Paint(this, C, Body->GetMaterial(s))); }
 	UStaticMesh* W = Load(m.Wheel); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, s = m.R / mr; const FName Bn[4] = { TEXT("Phys_Wheel_FL"), TEXT("Phys_Wheel_FR"), TEXT("Phys_Wheel_BL"), TEXT("Phys_Wheel_BR") };
 	V->UnregisterComponent(); Outline(K); M->RecreatePhysicsState();
 	for (int32 i = 0; i < 4; i++) { Rest[i] = FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R + (i < 2 ? 4.f : 6.3f)); V->WheelSetups[i].AdditionalOffset = Rest[i] - BoneAt(M->GetSkeletalMeshAsset(), Bn[i]); Wheels[i]->SetStaticMesh(W); Wheels[i]->SetRelativeScale3D(FVector(s, m.WheelW, s)); }
@@ -137,11 +148,12 @@ ADkCharacter::ADkCharacter()
 }
 void ADkCharacter::Tick(float Dt)
 {
-	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = .55f; if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D(), Dt);
+	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = .55f; if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D(), Dt, bBack); A->Twist = -Hip * .75f;
 }
 void ADkCharacter::Go(const FVector& Want, float Dt)
-{
-	Dt = FMath::Min(Dt, .05f); 	const float len = FMath::Min(1.f, float(Want.Size2D())); const float v = GetVelocity().Size2D(); if (bFirst) { TurnV = 0; if (len > .05f) AddMovementInput(Want.GetSafeNormal2D(), len); return; } const float yaw = GetActorRotation().Yaw, e = len > .05f ? FMath::FindDeltaAngleDegrees(yaw, float(Want.Rotation().Yaw)) : 0, top = FMath::GetMappedRangeValueClamped(FVector2f(0, 500), FVector2f(230, 170), v);
-	TurnV = FMath::FInterpTo(TurnV, FMath::Clamp(e * 4.5f, -top, top), Dt, 9); if (len <= .05f && FMath::Abs(TurnV) < 1) { TurnV = 0; return; } const float n = yaw + TurnV * Dt; SetActorRotation(FRotator(0, n, 0)); if (len > .05f) AddMovementInput(FRotator(0, n, 0).Vector(), len * FMath::GetMappedRangeValueClamped(FVector2f(50, 130), FVector2f(1, .12f), FMath::Abs(e)));
+{ // the body faces where one looks; the hips turn towards the way one goes, and beyond the side one walks backwards
+	Dt = FMath::Min(Dt, .05f); const float len = FMath::Min(1.f, float(Want.Size2D())), v = GetVelocity().Size2D(); const bool go = len > .05f; const float look = GetControlRotation().Yaw, yaw = GetActorRotation().Yaw, a = go ? FMath::FindDeltaAngleDegrees(look, float(Want.Rotation().Yaw)) : 0; if (go) bBack = FMath::Abs(a) > (bBack ? 85 : 100); const float hip = !go ? 0 : bBack ? FMath::UnwindDegrees(a + 180) : a; Hip = FMath::FInterpTo(Hip, go ? FMath::Clamp(hip, -70.f, 70.f) : 0, Dt, 9);
+	if (go) AddMovementInput(Want.GetSafeNormal2D(), len * (bBack ? .6f : FMath::GetMappedRangeValueClamped(FVector2f(45, 90), FVector2f(1, .8f), FMath::Abs(a)))); if (bFirst) { TurnV = 0; return; }
+	const float e = go ? FMath::FindDeltaAngleDegrees(yaw, look + Hip) : 0, top = FMath::GetMappedRangeValueClamped(FVector2f(0, 500), FVector2f(260, 220), v); TurnV = FMath::FInterpTo(TurnV, FMath::Clamp(e * 6, -top, top), Dt, 11); if (!go && FMath::Abs(TurnV) < 1) { TurnV = 0; return; } SetActorRotation(FRotator(0, yaw + TurnV * Dt, 0));
 }
 void ADkCharacter::ToggleView() { bFirst = !bFirst; Arm->TargetArmLength = bFirst ? 0 : 320; Arm->SocketOffset = bFirst ? FVector(12, 0, 72) : FVector(0, 45, 60); GetMesh()->SetOwnerNoSee(bFirst); bUseControllerRotationYaw = bFirst; Arm->bEnableCameraLag = !bFirst; }

@@ -324,6 +324,7 @@ def tile(key):
         near = [G["blds"][z]["p"] for z in G["bg"].query(p.buffer(.6), "intersects") if z != k]; b["party"] = [int(i) for i, q in enumerate(o) if any(n.contains(q) for n in near)]
         if b["inset"]: b["inset"] = [[ring(q.exterior), *[ring(h) for h in q.interiors]] for q in map(shapely.geometry.polygon.orient, b["inset"])]
         if b["tower"]: t = b["tower"]; b["tower"] = [round(t[0] - x0, 2), round(t[1] - y0, 2), round(t[2], 2), round(t[3], 4), t[4]]
+        if abs(b["id"]) in BLD.OWN: n_, ox, oy, an = BLD.OWN[abs(b["id"])]; b["use"] = n_; b["own"] = [round(ox - x0, 2), round(oy - y0, 2), an]
         B.append(b)
     Ln = []
     for k in G["lt"].query(bx, "intersects"):

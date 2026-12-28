@@ -28,7 +28,7 @@ public:
 	FDkNav Nav; FVector2D SpawnEN = FVector2D(675406.4, 6123925.6); FString SpawnStreet; double Lat = 55.23, Lon = 11.76;
 	FVector View = FVector::ZeroVector, Vel = FVector::ZeroVector; TArray<TWeakObjectPtr<AActor>> Keep; // actors that always need solid ground under them
 	/** Lets a car break into houses: call each frame with the car's motion. Returns the mass knocked loose. */
-	float Ram(const struct FDkRam& R, float HalfLen, int32& Bodies); UStaticMesh* BoxMesh(const FVector& SizeCm, EDkMat M, FColor C); UMaterialInterface* Mat(EDkMat M); int32 HousesOpen() const { return Houses.Num(); } TSharedPtr<FDkTile> Data(const FIntPoint& K) const { const FDkLive* L = Tiles.Find(K); return L ? L->Data : nullptr; }
+	float Ram(const struct FDkRam& R, float HalfLen, int32& Bodies); UStaticMesh* BoxMesh(const FVector& SizeCm, EDkMat M, FColor C); UMaterialInterface* Mat(EDkMat M); /** Whether a house here may be opened without closing a nearer one. */ bool Room(const FVector& P) const; static constexpr int32 MaxOpen = 16; int32 HousesOpen() const { return Houses.Num(); } TSharedPtr<FDkTile> Data(const FIntPoint& K) const { const FDkLive* L = Tiles.Find(K); return L ? L->Data : nullptr; }
 	double LastBuildMs = 0, MaxFinishMs = 0;
 private:
 	UPROPERTY() TMap<FIntPoint, FDkLive> Tiles; UPROPERTY() TMap<uint8, TObjectPtr<class UMaterialInterface>> Mats; UPROPERTY() TMap<FName, TObjectPtr<UStaticMesh>> PropMesh;

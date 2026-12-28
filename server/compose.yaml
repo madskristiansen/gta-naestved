@@ -1,0 +1,14 @@
+# DENMARK_CODE is the access code players type in. Put it in a file named .env beside this one: DENMARK_CODE=...
+services:
+  denmark:
+    build: .
+    restart: unless-stopped
+    environment: { DENMARK_CODE: "${DENMARK_CODE:?write an access code in .env}" }
+    ports: ["7787:7787/udp"]
+    volumes: ["world:/data"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 32
+volumes: { world: {} }

@@ -60,19 +60,30 @@ float DkGrass(uint8 c, FLinearColor& Col)
 {
 	Col = ClassColor(c).ReinterpretAsLinear(); switch (c) { case 1: case 14: return 1; case 34: case 38: return 1.2f; case 0: return 1.5f; case 9: case 10: case 12: return 2.2f; } return 0;
 }
-static float LayerZ(uint32 L) { static const float Z[] = { .02f, .02f, .06f, .12f, .02f, .05f, .22f, .55f, .04f }; return Z[FMath::Min(L, 8u)]; }
+static float LayerZ(uint32 L) { static const float Z[] = { .02f, .02f, .05f, .09f, .02f, .05f, .22f, .55f, .04f }; return Z[FMath::Min(L, 8u)]; }
 static float RenderDrop(const FDkTile& T, int32 i, int32 j, int32 St, float D)
 {
 	for (int32 b = -St / 2; b <= St / 2; b++) for (int32 a = -St / 2; a <= St / 2; a++) { const int32 x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < T.N && y < T.N && (T.C[y * T.N + x] & 128)) return D; }
 	return 0;
 }
+/** How far each ground point has to sink so that no grass comes through the paving over it: a few centimetres at most. Well inside wide roads the ground keeps clear by more. */
+static TArray<float> Sink(const FDkTile& T)
+{
+	const int32 N = T.N; TArray<float> D; D.SetNumZeroed(N * N); float most = 0; for (const FDkSurface& F : T.Surfaces) for (int32 t = 0; t + 2 < F.I.Num(); t += 3)
+	{
+		const V2 a = F.V[F.I[t]], b = F.V[F.I[t + 1]], c = F.V[F.I[t + 2]]; const float za = T.Height(a.X, a.Y), zb = T.Height(b.X, b.Y), zc = T.Height(c.X, c.Y), dz = LayerZ(F.Layer); const int32 k = FMath::Clamp(FMath::CeilToInt(FMath::Max3((b - a).Size(), (c - b).Size(), (a - c).Size()) / .5f), 1, 12);
+		for (int32 i = 0; i <= k; i++) for (int32 j = 0; j <= k - i; j++) { const float u = float(i) / k, v = float(j) / k; const V2 p = a + (b - a) * u + (c - a) * v; const float e = T.Height(p.X, p.Y) - (za + (zb - za) * u + (zc - za) * v + dz) + .012f; if (e <= 0) continue; const float gx = FMath::Clamp(p.X / 2, 0.f, N - 1.001f), gy = FMath::Clamp(p.Y / 2, 0.f, N - 1.001f); const int32 x = int32(gx), y = int32(gy); const bool lo = gx - x >= gy - y; for (int32 q : { y * N + x, (y + 1) * N + x + 1, lo ? y * N + x + 1 : (y + 1) * N + x }) D[q] = FMath::Max(D[q], FMath::Min(e, .25f)); }
+	}
+	for (int32 y = 1; y + 1 < N; y++) for (int32 x = 1; x + 1 < N; x++) { bool all = true; for (int32 j = -1; j <= 1 && all; j++) for (int32 i = -1; i <= 1; i++) all &= (T.C[(y + j) * N + x + i] & 128) != 0; if (all) D[y * N + x] = .25f; } return D;
+}
 static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O)
 {
+	const TArray<float> Sk = St == 1 ? Sink(T) : TArray<float>();
 	const int32 M = (T.N - 1) / St + 1; const int32 Base = O.P.Num();
 	for (int32 j = 0; j < M; j++) for (int32 i = 0; i < M; i++)
 	{
 		const int32 gi = i * St, gj = j * St; const float x = gi * 2.f, y = gj * 2.f; const bool Edge = !i || !j || i == M - 1 || j == M - 1;
-		const float z = T.H[gj * T.N + gi] - (Edge && St > 1 ? 0 : RenderDrop(T, gi, gj, St, Drop));
+		const float z = T.H[gj * T.N + gi] - (St == 1 ? Sk[gj * T.N + gi] : Edge ? 0 : RenderDrop(T, gi, gj, St, Drop));
 		O.Vert(V3(x, y, z), T.Normal(x, y), V2(x, -y), ClassColor(T.C[gj * T.N + gi] & 63));
 	}
 	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; O.Tri(a, b, d); O.Tri(a, d, c); }
@@ -97,12 +108,12 @@ static void Surfaces(const FDkTile& T, int32 Lod, FDkBuilt& O)
 		for (const V2& v : F.V) D.Vert(V3(v.X, v.Y, T.Height(v.X, v.Y) + dz), T.Normal(v.X, v.Y), V2(v.X, -v.Y), c);
 		for (int32 i = 0; i + 2 < F.I.Num(); i += 3) D.Tri(b + F.I[i], b + F.I[i + 1], b + F.I[i + 2]);
 		if (Lod == 2) continue;
-		FDkSection& K = F.Layer == 3 || F.Layer == 2 || F.Layer == 7 ? O.M.FindOrAdd(EDkMat::Concrete) : D; const FColor kc = &K == &D ? c : S(150, 147, 142);
+		const bool kerb = F.Layer == 3 || F.Layer == 2 || F.Layer == 7; FDkSection& K = O.Kerbs.FindOrAdd(kerb ? EDkMat::Concrete : LayerMat(F.Layer)); const FColor kc = !kerb ? c : S(150, 147, 142);
 		for (const FVector4f& e : F.Edges)
 		{
 			const V2 p(e.X, e.Y), q(e.Z, e.W); const V2 d = (q - p).GetSafeNormal(); const V3 n(d.Y, -d.X, 0); // surface lies on the left
-			const V3 a(p.X, p.Y, T.Height(p.X, p.Y) + dz), g(q.X, q.Y, T.Height(q.X, q.Y) + dz), dn(0, 0, -(dz + .35f)); K.Quad(a, g, g + dn, a + dn, n, kc);
-			if (&K != &D) { const V3 in(-n.X * .12f, -n.Y * .12f, .004f); K.Quad(a + V3(0, 0, .004f), g + V3(0, 0, .004f), g + in, a + in, V3(0, 0, 1), kc); } // granite kerb top
+			const V3 a(p.X, p.Y, T.Height(p.X, p.Y) + dz), g(q.X, q.Y, T.Height(q.X, q.Y) + dz), dn(0, 0, -(dz + .35f)); K.Quad(a, g, g + dn, a + dn, n, kc); if (Lod == 0 && F.Layer != 6 && F.Layer != 7) { const float r = .12f + dz * 3.2f; const V3 ao(p.X + n.X * r, p.Y + n.Y * r, T.Height(p.X + n.X * r, p.Y + n.Y * r) - .01f), go(q.X + n.X * r, q.Y + n.Y * r, T.Height(q.X + n.X * r, q.Y + n.Y * r) - .01f); O.Slopes.Quad(a, g, go, ao, (n * dz + V3(0, 0, r)).GetSafeNormal(), kc); } else if (Lod == 0) O.Slopes.Quad(a, g, g + dn, a + dn, n, kc);
+			if (kerb) { const V3 in(-n.X * .12f, -n.Y * .12f, .004f); K.Quad(a + V3(0, 0, .004f), g + V3(0, 0, .004f), g + in, a + in, V3(0, 0, 1), kc); } // granite kerb top
 		}
 	}
 	if (Lod == 2) return;
@@ -177,8 +188,37 @@ static void Wall(FDkBuilt& O, EDkMat M, FColor C, const V2& p, const V2& q, floa
 	}
 }
 
+/** Holsted Kirke (Sahls Tegnestue, 2001): plan from OSM, tower height from the tourist board, the rest judged by eye from photographs. u along the plan, v across, metres; the church is the square at the high end. */
+static void Holsted(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
+{
+	const auto& A = b->GetArrayField(TEXT("own")); const float ox = A[0]->AsNumber(), oy = A[1]->AsNumber(), an = FMath::DegreesToRadians(A[2]->AsNumber()), c = FMath::Cos(an), s = FMath::Sin(an), zf = Num(b, TEXT("z")) + .28f, lo = Num(b, TEXT("zmin")) - .6f - zf; auto P = [&](float u, float v, float z) { return V3(ox + u * c - v * s, oy + u * s + v * c, zf + z); }; auto N = [&](float u, float v, float z = 0) { return V3(u * c - v * s, u * s + v * c, z).GetSafeNormal(); };
+	const FColor Br = S(166, 104, 78), Zn = S(124, 130, 134), Gl = S(38, 48, 56), Fr = S(62, 68, 72), Wh = S(222, 220, 212); FDkSection& W = O.M.FindOrAdd(EDkMat::Brick); FDkSection& Z = O.M.FindOrAdd(EDkMat::Cladding); FDkSection& G = O.M.FindOrAdd(EDkMat::Glass); FDkSection& T = O.M.FindOrAdd(EDkMat::Trim); FDkSection& L = O.Walls; const bool near = Lod == 0;
+	auto F = [&](FDkSection& X, const V3& a, const V3& e, const V3& f, const V3& g, const V3& n, FColor k, bool hard) { X.Quad(a, e, f, g, n, k); if (hard && near) L.Quad(a, e, f, g, n, k); };
+	/* a pane or panel on a wall from a to e (outward n), set off by o */ auto On = [&](FDkSection& X, float u0, float v0, float u1, float v1, float z0, float z1, const V3& n, float o, FColor k) { X.Quad(P(u0, v0, z0) + n * o, P(u1, v1, z0) + n * o, P(u1, v1, z1) + n * o, P(u0, v0, z1) + n * o, n, k); };
+	// --- the low parish house round its courtyard: windows, white posts, wide grey roof
+	const float U0 = -25.4f, U1 = 14.3f, V0 = -16.2f, V1 = 15.6f, u0 = -9.2f, u1 = 1.5f, v0 = -3.4f, v1 = 2.7f, ev = 2.9f, rd = 5.4f; struct E { float a, b, c, d; }; const E Out[] = { { U0, V0, U1, V0 }, { 21, 10.1f, 21, V1 }, { 21, V1, U0, V1 }, { U0, V1, U0, V0 }, { U1, V0, U1, -10.1f } }, In[] = { { u0, v0, u0, v1 }, { u0, v1, u1, v1 }, { u1, v1, u1, v0 }, { u1, v0, u0, v0 } };
+	auto Low = [&](const E& e) { const V2 d = V2(e.c - e.a, e.d - e.b).GetSafeNormal(); const V3 n = N(d.Y, -d.X); const float len = V2(e.c - e.a, e.d - e.b).Size(); F(W, P(e.a, e.b, lo), P(e.c, e.d, lo), P(e.c, e.d, ev), P(e.a, e.b, ev), n, Br, true); if (Lod > 1) return; for (float q = 1.6f; q < len - 1.4f; q += 3.1f) { const float x0 = e.a + d.X * (q - .8f), y0 = e.b + d.Y * (q - .8f), x1 = e.a + d.X * (q + .8f), y1 = e.b + d.Y * (q + .8f); On(T, x0, y0, x1, y1, .55f, 2.35f, n, .02f, Fr); On(G, x0 + d.X * .07f, y0 + d.Y * .07f, x1 - d.X * .07f, y1 - d.Y * .07f, .62f, 2.28f, n, .035f, Gl); } };
+	for (const E& e : Out) Low(e); for (const E& e : In) Low(e); { const float o = 1.5f, i = .5f, mu0 = (U0 + u0) / 2, mu1 = 7.9f, mv0 = (V0 + v0) / 2, mv1 = (V1 + v1) / 2; const V3 a[4] = { P(U0 - o, V0 - o, ev - .15f), P(U1 + .6f, V0 - o, ev - .15f), P(U1 + .6f, V1 + o, ev - .15f), P(U0 - o, V1 + o, ev - .15f) }, r[4] = { P(mu0, mv0, rd), P(mu1, mv0, rd), P(mu1, mv1, rd), P(mu0, mv1, rd) }, k[4] = { P(u0 + i, v0 + i, ev), P(u1 - i, v0 + i, ev), P(u1 - i, v1 - i, ev), P(u0 + i, v1 - i, ev) }; const V3 up[4] = { N(0, -.35f, 1), N(.35f, 0, 1), N(0, .35f, 1), N(-.35f, 0, 1) };
+		auto Tr = [&](const V3& p, const V3& q, const V3& t) { Z.Face(p, q, t, Zn); if (near) L.Face(p, q, t, Zn); }; for (int32 q = 0; q < 4; q++) { const int32 w = (q + 1) % 4; Tr(a[q], a[w], r[w]); Tr(a[q], r[w], r[q]); Tr(r[q], r[w], k[w]); Tr(r[q], k[w], k[q]); T.Quad(a[q], a[w], a[w] + V3(0, 0, -.22f), a[q] + V3(0, 0, -.22f), up[q].GetSafeNormal2D(), Fr); T.Quad(a[q] + V3(0, 0, -.22f), a[w] + V3(0, 0, -.22f), r[w] + V3(0, 0, -2.7f), r[q] + V3(0, 0, -2.7f), V3(0, 0, -1), Wh); }
+		F(Z, P(U1, 9.f, ev + .1f), P(22, 9.f, ev + .1f), P(22, V1 + o, ev - .1f), P(U1, V1 + o, ev - .1f), V3(0, 0, 1), Zn, true); if (Lod < 2) for (float u = U0 - 1.1f; u < U1; u += 3.6f) for (float v : { V0 - 1.2f, V1 + 1.2f }) T.Box(P(u, v, (ev + lo) / 2 - .1f), V3(.09f, .09f, (ev - lo) / 2 - .1f), an, Wh); }
+	// --- the church room: brick in steps, a band of glass, and the curved roof floating over it
+	const float C0 = 8.2f, C1 = 28.4f, CV = 10.1f; auto Bot = [&](float u) { const float t = FMath::Clamp((u - 6.2f) / 24.6f, 0.f, 1.f); return 6.0f + 6.1f * FMath::Pow(t, 1.45f); }; const int32 St = 6; const float sw = (C1 - C0) / St;
+	for (int32 i = 0; i < St; i++) for (int32 q = -1; q <= 1; q += 2) { const float a = C0 + i * sw, e = a + sw, z = Bot(a) - .45f, y = q * CV; const V3 n = N(0, q); F(W, P(a, y, lo), P(e, y, lo), P(e, y, z), P(a, y, z), n, Br, true); T.Quad(P(a, y, z) + n * .05f, P(e, y, z) + n * .05f, P(e, y, z) - n * .3f, P(a, y, z) - n * .3f, V3(0, 0, 1), Fr); F(G, P(a, y, z) - n * .08f, P(e, y, z) - n * .08f, P(e, y, Bot(e)) - n * .08f, P(a, y, Bot(a)) - n * .08f, n, Gl, true); if (Lod < 2) for (float x : { a + .06f, (a + e) / 2 }) T.Quad(P(x - .05f, y, z) - n * .05f, P(x + .05f, y, z) - n * .05f, P(x + .05f, y, Bot(x)) - n * .05f, P(x - .05f, y, Bot(x)) - n * .05f, n, Fr); }
+	const V3 ea = N(1, 0), we = N(-1, 0), so = N(0, -1), no = N(0, 1); const float ez = Bot(C1) - 1.75f; F(W, P(C1, -CV, lo), P(C1, CV, lo), P(C1, CV, ez), P(C1, -CV, ez), ea, Br, true); F(G, P(C1 - .08f, -CV, ez), P(C1 - .08f, CV, ez), P(C1 - .08f, CV, Bot(C1)), P(C1 - .08f, -CV, Bot(C1)), ea, Gl, true); On(T, C1, -CV, C1, CV, ez - .02f, ez + .1f, ea, .04f, Fr); if (Lod < 2) for (int32 i = 0; i <= 8; i++) { const float y = -CV + i * CV / 4; On(T, C1, FMath::Max(y - .06f, -CV), C1, FMath::Min(y + .06f, CV), ez, Bot(C1), ea, 0, Fr); }
+	const float wz = Bot(C0) - .9f; F(W, P(C0, CV, lo), P(C0, -CV, lo), P(C0, -CV, wz), P(C0, CV, wz), we, Br, true); F(G, P(C0 + .08f, CV, wz), P(C0 + .08f, -CV, wz), P(C0 + .08f, -CV, Bot(C0)), P(C0 + .08f, CV, Bot(C0)), we, Gl, true);
+	{ // the big window beside the tower, three panes wide and five high; the tall one to the north; the door; small square holes
+		auto Pane = [&](float a, float e, float x, float z0, float z1, bool east, const V3& n, int32 nx, int32 nz) { auto R = [&](FDkSection& X, float p, float q, float g, float h, float o, FColor k) { if (east) On(X, x, p, x, q, g, h, n, o, k); else On(X, p, x, q, x, g, h, n, o, k); }; R(T, a - .1f, e + .1f, z0 - .1f, z1 + .1f, .015f, Fr); R(G, a, e, z0, z1, .03f, Gl); if (Lod < 2) { for (int32 i = 1; i < nx; i++) { const float m = a + (e - a) * i / nx; R(T, m - .04f, m + .04f, z0, z1, .045f, Fr); } for (int32 i = 1; i < nz; i++) { const float m = z0 + (z1 - z0) * i / nz; R(T, a, e, m - .04f, m + .04f, .045f, Fr); } } };
+		Pane(-7.1f, -3.3f, C1, .7f, 7.3f, true, ea, 3, 5); Pane(17.4f, 18.8f, CV, .1f, 7.2f, false, no, 1, 6); Pane(22.8f, 25.2f, CV, 0, 2.5f, false, no, 2, 1); for (const V2& q : { V2(13.2f, 3.9f), V2(20.6f, 7.2f), V2(20.9f, 2.6f) }) Pane(q.X - .32f, q.X + .32f, -CV, q.Y - .35f, q.Y + .35f, false, so, 1, 1); for (const V2& q : { V2(11.2f, 3.2f), V2(14.4f, 5.2f) }) Pane(q.X - .32f, q.X + .32f, CV, q.Y - .35f, q.Y + .35f, false, no, 1, 1); }
+	const int32 Sg = Lod == 2 ? 4 : 14; const float R0 = 6.2f, R1 = 30.8f, RV = CV + 1.f; for (int32 i = 0; i < Sg; i++) { const float a = R0 + (R1 - R0) * i / Sg, e = R0 + (R1 - R0) * (i + 1) / Sg; auto Th = [&](float u) { return .75f - .45f * FMath::Clamp((u - 26) / 4.8f, 0.f, 1.f); }; const float sl = (Bot(e) - Bot(a)) / (e - a); F(Z, P(a, -RV, Bot(a) + Th(a)), P(e, -RV, Bot(e) + Th(e)), P(e, RV, Bot(e) + Th(e)), P(a, RV, Bot(a) + Th(a)), N(-sl, 0, 1), Zn, true); T.Quad(P(a, -RV, Bot(a)), P(e, -RV, Bot(e)), P(e, RV, Bot(e)), P(a, RV, Bot(a)), -N(-sl, 0, 1), Wh); for (int32 q = -1; q <= 1; q += 2) Z.Quad(P(a, q * RV, Bot(a)), P(e, q * RV, Bot(e)), P(e, q * RV, Bot(e) + Th(e)), P(a, q * RV, Bot(a) + Th(a)), N(0, q), Zn); if (!i) Z.Quad(P(a, -RV, Bot(a)), P(a, RV, Bot(a)), P(a, RV, Bot(a) + Th(a)), P(a, -RV, Bot(a) + Th(a)), we, Zn); if (i == Sg - 1) Z.Quad(P(e, -RV, Bot(e)), P(e, RV, Bot(e)), P(e, RV, Bot(e) + Th(e)), P(e, -RV, Bot(e) + Th(e)), ea, Zn); }
+	// --- the bell tower, 18 m, wider at the foot to the north and west; a flat top inside a parapet
+	const float a0 = 25.5f, a1 = 29.3f, b0 = -13, b1 = -9.2f, H = 18, Dk = 16.95f, fz = 8.5f, fu = .7f, fv = 1.9f; F(W, P(a0 - fu, b0, lo), P(a1, b0, lo), P(a1, b0, fz), P(a0, b0, fz), so, Br, true); F(W, P(a0, b0, fz), P(a1, b0, fz), P(a1, b0, H), P(a0, b0, H), so, Br, true); F(W, P(a1, b0, lo), P(a1, b1 + fv, lo), P(a1, b1, fz), P(a1, b0, fz), ea, Br, true); F(W, P(a1, b0, fz), P(a1, b1, fz), P(a1, b1, H), P(a1, b0, H), ea, Br, true); F(W, P(a1, b1 + fv, lo), P(a0 - fu, b1 + fv, lo), P(a0, b1, fz), P(a1, b1, fz), N(0, 1, .2f), Br, true); F(W, P(a1, b1, fz), P(a0, b1, fz), P(a0, b1, H), P(a1, b1, H), no, Br, true); F(W, P(a0 - fu, b1 + fv, lo), P(a0 - fu, b0, lo), P(a0, b0, fz), P(a0, b1, fz), N(-1, 0, .08f), Br, true); F(W, P(a0, b1, fz), P(a0, b0, fz), P(a0, b0, H), P(a0, b1, H), we, Br, true);
+	{ const float w = .3f, x0 = a0 + w, x1 = a1 - w, y0 = b0 + w, y1 = b1 - w; F(O.M.FindOrAdd(EDkMat::Felt), P(x0, y0, Dk), P(x1, y0, Dk), P(x1, y1, Dk), P(x0, y1, Dk), V3(0, 0, 1), S(84, 84, 86), true); F(W, P(x0, y0, Dk), P(x1, y0, Dk), P(x1, y0, H), P(x0, y0, H), no, Br, true); F(W, P(x0, y1, Dk), P(x1, y1, Dk), P(x1, y1, H), P(x0, y1, H), so, Br, true); F(W, P(x0, y0, Dk), P(x0, y1, Dk), P(x0, y1, H), P(x0, y0, H), ea, Br, true); F(W, P(x1, y0, Dk), P(x1, y1, Dk), P(x1, y1, H), P(x1, y0, H), we, Br, true); const V3 up(0, 0, 1); for (const E& e : { E{ a0, b0, a1, y0 }, E{ a0, y1, a1, b1 }, E{ a0, y0, x0, y1 }, E{ x1, y0, a1, y1 } }) F(Z, P(e.a, e.b, H), P(e.c, e.b, H), P(e.c, e.d, H), P(e.a, e.d, H), up, Fr, true); }
+	const float mu = (a0 + a1) / 2, mv = (b0 + b1) / 2; const struct { float u, v, du, dv; V3 n; } Fc[] = { { mu + .5f, b0, 1, 0, so }, { a1, mv, 0, 1, ea }, { mu, b1, 1, 0, no }, { a0, mv, 0, 1, we } }; for (const auto& f : Fc) { auto R = [&](FDkSection& X, float p, float q, float g, float h, float o, FColor k) { On(X, f.u + f.du * p, f.v + f.dv * p, f.u + f.du * q, f.v + f.dv * q, g, h, f.n, o, k); }; R(T, -.5f, .5f, 13, 16.5f, .015f, S(40, 42, 44)); if (Lod < 2) for (float z = 13.1f; z < 16.3f; z += .42f) R(T, -.44f, .44f, z, z + .3f, .05f, S(116, 118, 116)); if (Lod < 2) T.Box(P(f.u, f.v, 16.58f) + f.n * .25f, V3(f.du ? .65f : .3f, f.du ? .3f : .65f, .05f), an, Fr); }
+	On(T, 27.9f, b0, 28.9f, b0, 0, 2.5f, so, .02f, S(52, 58, 64)); // the tower's own door
+}
 static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 {
+	if (Str(b, TEXT("use")) == TEXT("holsted")) { Holsted(b, Lod, O); return; }
 	const FString Use = Str(b, TEXT("use")); const auto& Ring = b->GetArrayField(TEXT("ring")); if (Ring.Num() < 3) return; if (Lod == 2 && Use == TEXT("shed")) return;
 	FRandomStream R((int32)Num(b, TEXT("seed"))); EDkMat WM, RM; FColor WC, RC; WallStyle(Str(b, TEXT("wall")), R, WM, WC, Use == TEXT("town")); RoofStyle(Str(b, TEXT("rmat")), R, RM, RC);
 	const float zb = Num(b, TEXT("zmin")) - .6f, zf = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f), ev = zf + Num(b, TEXT("eave"), 3); const int32 fl = FMath::Clamp((int32)Num(b, TEXT("fl"), 1), 1, 20);
@@ -236,6 +276,13 @@ static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 // ------------------------------------------------------------------ lines and props
 static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 {
+	TArray<TPair<V3, V3>> Dk; for (const auto& v : T.Lin) if (const auto& l = v->AsObject(); Str(l, TEXT("k")) == TEXT("railbridge")) { const auto& p = l->GetArrayField(TEXT("p")); for (int32 i = 0; i + 1 < p.Num(); i++) Dk.Add({ Pt(p[i]), Pt(p[i + 1]) }); }
+	auto Bed = [&](const V3& e) { for (const auto& k : Dk) { const V2 a(k.Key.X, k.Key.Y), d(k.Value.X - a.X, k.Value.Y - a.Y), q = V2(e.X, e.Y) - a; const float s = (q | d) / FMath::Max(.01f, d | d); if (s > -.02f && s < 1.02f && (q - d * s).Size() < 1.2f) return FMath::Lerp(k.Key.Z, k.Value.Z, FMath::Clamp(s, 0.f, 1.f)) + .06f; } return T.Height(e.X, e.Y); }; // the track lies on the bridge, not on the road under it
+	TArray<V2> Lx; if (Lod == 0) for (const auto& v : T.Lin) if (const auto& l = v->AsObject(); Str(l, TEXT("k")) == TEXT("rail"))
+	{ // level crossings: where the track runs over a road
+		const auto& p = l->GetArrayField(TEXT("p")); for (int32 i = 0; i + 1 < p.Num(); i++) { const V3 a = Pt(p[i]), b = Pt(p[i + 1]); const int32 n = FMath::CeilToInt(V2(b.X - a.X, b.Y - a.Y).Size()); for (int32 q = 0; q < n; q++) { const V3 e = FMath::Lerp(a, b, float(q) / n); if (Bed(e) > T.Height(e.X, e.Y) + .5f) continue; const V2 m(e.X, e.Y); bool in = false; for (const FDkSurface& F : T.Surfaces) if (F.Layer < 2 && !in) for (int32 k = 0; k + 2 < F.I.Num() && !in; k += 3) { const V2 &A = F.V[F.I[k]], &B = F.V[F.I[k + 1]], &C = F.V[F.I[k + 2]]; const float x = (B - A) ^ (m - A), y = (C - B) ^ (m - B), z = (A - C) ^ (m - C); in = x >= 0 && y >= 0 && z >= 0 || x <= 0 && y <= 0 && z <= 0; } if (in) Lx.Add(m); } }
+	}
+	auto Lie = [&](const V3& e) { float d = 1e6f; for (const V2& x : Lx) d = FMath::Min(d, (x - V2(e.X, e.Y)).Size()); return Bed(e) + FMath::Lerp(.04f, .3f, FMath::Clamp((d - 1.5f) / 9, 0.f, 1.f)); };
 	for (const auto& lv : T.Lin)
 	{
 		const auto& l = lv->AsObject(); const FString K = Str(l, TEXT("k")); const auto& p = l->GetArrayField(TEXT("p")); float h = Num(l, TEXT("h"), 1.2);
@@ -253,9 +300,9 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 			}
 			if (K == TEXT("rail"))
 			{
-				FDkSection& M = O.M.FindOrAdd(EDkMat::Metal); FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const int32 k = FMath::Max(1, FMath::CeilToInt(L0 / 6));
-				for (int32 q = 0; q < k; q++) { V3 e = FMath::Lerp(a, b, (float)q / k), f = FMath::Lerp(a, b, (float)(q + 1) / k); e.Z = T.Height(e.X, e.Y) + .3f; f.Z = T.Height(f.X, f.Y) + .3f; for (int32 s = -1; s <= 1; s += 2) { const V3 o = n * (s * .7175f), g = n * .035f; M.Quad(e + o - g, f + o - g, f + o + g, e + o + g, z, S(150, 146, 140)); for (int32 j = -1; j <= 1; j += 2) M.Quad(e + o + g * j, f + o + g * j, f + o + g * j - z * .14f, e + o + g * j - z * .14f, n * j, S(96, 66, 48)); } }
-				for (float q = 0; q < L0; q += .6f) { V3 e = FMath::Lerp(a, b, q / L0); e.Z = T.Height(e.X, e.Y) + .19f; C.Box(e, V3(.13f, 1.25f, .05f), A, S(136, 132, 124)); } continue;
+				FDkSection& M = O.M.FindOrAdd(EDkMat::Metal); FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const int32 k = FMath::Max(1, FMath::CeilToInt(L0 / (Lx.Num() ? 2 : 6)));
+				for (int32 q = 0; q < k; q++) { V3 e = FMath::Lerp(a, b, (float)q / k), f = FMath::Lerp(a, b, (float)(q + 1) / k); e.Z = Lie(e); f.Z = Lie(f); for (int32 s = -1; s <= 1; s += 2) { const V3 o = n * (s * .7175f), g = n * .035f; M.Quad(e + o - g, f + o - g, f + o + g, e + o + g, z, S(150, 146, 140)); for (int32 j = -1; j <= 1; j += 2) M.Quad(e + o + g * j, f + o + g * j, f + o + g * j - z * .14f, e + o + g * j - z * .14f, n * j, S(96, 66, 48)); } }
+				for (float q = 0; q < L0; q += .6f) { V3 e = FMath::Lerp(a, b, q / L0); e.Z = Lie(e) - .11f; if (e.Z < Bed(e) + .1f) continue; C.Box(e, V3(.13f, 1.25f, .05f), A, S(136, 132, 124)); } continue;
 			}
 			const int32 k = FMath::Max(1, FMath::CeilToInt(L0 / 3)); const bool hedge = K == TEXT("hedge"); const float w = hedge ? .36f : K == TEXT("fence") ? .03f : .14f; FDkSection& M = O.M.FindOrAdd(hedge ? EDkMat::Hedge : K == TEXT("fence") ? EDkMat::Wood : K == TEXT("guard_rail") ? EDkMat::Metal : EDkMat::Brick);
 			const uint32 hs = GetTypeHash(p[0]->AsArray()[0]->AsNumber()); const FColor c = hedge ? S(62, 82, 38, .8f + (hs % 40) / 100.f) : K == TEXT("fence") ? (hs % 3 ? S(110, 88, 66) : S(60, 56, 52)) : K == TEXT("guard_rail") ? S(150, 152, 152) : S(140, 80, 60);
@@ -302,7 +349,7 @@ int32 DkHitBuilding(const FDkTile& T, const V2& a, const V2& b, float& T01)
 {
 	int32 best = -1; T01 = 1; const V2 d = b - a; for (int32 i = 0; i < T.Bld.Num(); i++)
 	{
-		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open) continue; const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
+		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open || o->HasField(TEXT("own"))) continue; /* shapes of their own do not break */ const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
 		for (int32 k = 0; k < r.Num(); k++) { const V3 p = Pt(r[k]), q = Pt(r[(k + 1) % r.Num()]); const V2 e(q.X - p.X, q.Y - p.Y), w(p.X - a.X, p.Y - a.Y); const float x = d.X * e.Y - d.Y * e.X; if (FMath::Abs(x) < 1e-6f) continue; const float t = (w.X * e.Y - w.Y * e.X) / x, s = (w.X * d.Y - w.Y * d.X) / x; if (t >= 0 && t < T01 && s >= 0 && s <= 1) { T01 = t; best = i; } }
 	}
 	return best;
@@ -347,6 +394,7 @@ void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Sk
 	if (Part == 2) { for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); for (auto It = O.M.CreateIterator(); It; ++It) { if (!It->Value.I.Num()) It.RemoveCurrent(); else O.Tris += It->Value.I.Num() / 3; } return; }
 	Terrain(T, Lod == 0 ? 1 : Lod == 1 ? 2 : 5, Lod == 0 ? .25f : Lod == 1 ? .4f : .9f, O.M.FindOrAdd(EDkMat::Terrain)); Surfaces(T, Lod, O);
 	if (Lod == 0) for (const auto& M : { EDkMat::Terrain, EDkMat::Asphalt, EDkMat::AsphaltLight, EDkMat::Cycle, EDkMat::Sidewalk, EDkMat::Gravel, EDkMat::Paving, EDkMat::Ballast, EDkMat::Driveway, EDkMat::Concrete }) if (const FDkSection* Q = O.M.Find(M)) O.Collision.Append(*Q);
+	if (Lod == 0) O.Collision.Append(O.Slopes); for (auto& k : O.Kerbs) O.M.FindOrAdd(k.Key).Append(k.Value); O.Kerbs.Empty();
 	if (T.WI.Num()) { FDkSection& W = O.M.FindOrAdd(EDkMat::Water); for (int32 i = 0; i < T.WV.Num(); i++) W.Vert(V3(T.WV[i].X, T.WV[i].Y, T.WZ[i]), V3(0, 0, 1), V2(T.WV[i].X, -T.WV[i].Y), S(30, 42, 40)); for (int32 i = 0; i + 2 < T.WI.Num(); i += 3) W.Tri(T.WI[i], T.WI[i + 1], T.WI[i + 2]); }
 	if (Part != 1) for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); Lines(T, Lod, O); Props(T, Lod, O);
 	for (auto It = O.M.CreateIterator(); It; ++It) { if (!It->Value.I.Num()) It.RemoveCurrent(); else O.Tris += It->Value.I.Num() / 3; }

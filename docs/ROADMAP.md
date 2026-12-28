@@ -72,3 +72,12 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Daughter's lines are spoken: the Danish Piper voice re-pitched with WORLD, about 250 Hz. Nobody has judged it by ear.
 - Updates: checked at start, every 20 minutes and on U; the version is shown in the corner. Patches (`release/delta.py`): program 368 MB -> 12 MB, content 470 MB -> 3-10 MB. A complete patch update was run: all files identical byte for byte, and a damaged old file led to the full download of that part.
 - Patches start working from version 0.3 onwards; 0.2 -> 0.3 is still a full download.
+
+### Shared world, trains, new cars (2026-12-28)
+- World server (`server/`): one Python file, checked with `test_server.py` (16 players, 40 % packet loss, restart, crash, flood). With the real game: a broken house, the player's place and the car came back after leaving and joining; a second (scripted) player was seen with name and car model. Not yet run on a real server or over the internet. Traffic and passers-by are not shared.
+- Trains: 182 on a Monday, from the national timetable, on mapped tracks. Seen at Næstved station and running past a crossing with closed barriers (position logged, 125 km/h). Not checked: a train hitting a car, road traffic waiting at a barrier, all days of the timetable. Nobody can get on yet. The long platform roof at Næstved is still drawn as a closed building.
+- 16 car models. Pictures of all taken; the nine new ones have not been measured for speed or braking.
+- Kerbs: ground beside paving was up to 25 cm too low. 24 slow crossings at 8-90 degrees: none stopped by a kerb, 9 stopped by hedges or walls at narrow drives.
+- Holsted Kirke has its own shape and cannot be broken; tower ladder climbed to 17 m and back by a test.
+- Sidestepping (A/D) and walking or running backwards (S).
+- The clock now runs on the summer day too. K switches to the real date and time.

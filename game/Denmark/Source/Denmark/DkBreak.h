@@ -16,7 +16,7 @@ public:
 	/** Breaks what lies in the way. Returns the mass (kg) of wall knocked loose; Bodies counts new loose pieces. */
 	float Smash(const FDkRam& R, bool bWalls, int32& Bodies);
 	virtual void Tick(float Dt) override; TArray<FDkFurniture> Queue;
-	FIntPoint Tile; int32 Index = -1; float Area = 0;
+	FBox Bounds() const; FVector Middle() const { return Bounds().GetCenter(); } FIntPoint Tile; int32 Index = -1; float Area = 0;
 private:
 	struct FItem { TArray<TWeakObjectPtr<class UStaticMeshComponent>> Parts; FVector C; float R = 0; };
 	UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Vis; UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> Cols; TMap<FIntPoint, int32> CellAt;

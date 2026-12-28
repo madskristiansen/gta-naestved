@@ -12,13 +12,13 @@ UCLASS() class UDkWheelRear : public UChaosVehicleWheel { GENERATED_BODY() publi
 struct FDkModel
 {
 	const TCHAR *Name, *Body, *Glass, *Wheel; float HalfL, HalfW, High, Belt, CabX, CabL, Front, Back, Track, R, WheelR, WheelW; float Mass, Nm, Idle, MaxRpm, Up, Down, Final, Drag; int32 Drive; /* 0 front, 1 rear, 2 all */ float ComZ, Sound; FVector Eye; bool bSee; /* you can see who sits in it */
-	static constexpr int32 Num = 7, Own = 4; static const FDkModel& Get(int32 K);
+	static constexpr int32 Num = 16, Own = 4; static const FDkModel& Get(int32 K);
 };
 UCLASS() class ADkCar : public AWheeledVehiclePawn
 {
 	GENERATED_BODY()
 public:
-	ADkCar(const FObjectInitializer& O); /** Turns it into another model: looks, outline, wheels, weight and engine. */ void Dress(int32 K, const FLinearColor& Colour); int32 Model = FDkModel::Own; FLinearColor Colour = FLinearColor(.42f, .43f, .45f); const FDkModel& Spec() const { return FDkModel::Get(Model); } static void Outline(int32 K); static UMaterialInterface* Paint(UObject* O, const FLinearColor& C); static FVector WheelAt(int32 I); static void Prepare(); FString WheelInfo() const; virtual void Tick(float Dt) override; virtual void BeginPlay() override;
+	ADkCar(const FObjectInitializer& O); /** Turns it into another model: looks, outline, wheels, weight and engine. */ void Dress(int32 K, const FLinearColor& Colour); int32 Model = FDkModel::Own; FLinearColor Colour = FLinearColor(.42f, .43f, .45f); const FDkModel& Spec() const { return FDkModel::Get(Model); } static void Outline(int32 K); static UMaterialInterface* Paint(UObject* O, const FLinearColor& C, UMaterialInterface* Own = nullptr); static FVector WheelAt(int32 I); static void Prepare(); FString WheelInfo() const; virtual void Tick(float Dt) override; virtual void BeginPlay() override;
 	void Drive(float Throttle, float Brake, float Steer, bool bHand); void NextCamera(); void ToggleLights(); void Upright(); void Look(float Yaw, float Pitch); double Kmh() const; float Rpm() const; int32 Gear() const; float Fuel = 48.f, OdoM = 0.f; UPROPERTY() TObjectPtr<class UDkEngineSound> Engine; float RunT = 0, Pedal = 0, Braking = 0;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Body; UPROPERTY() TObjectPtr<class UStaticMeshComponent> Glass; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Wheels; UPROPERTY() TObjectPtr<class USpringArmComponent> Arm; UPROPERTY() TObjectPtr<class UCameraComponent> Chase; UPROPERTY() TObjectPtr<class UCameraComponent> Cockpit; UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Heads;
 	class UChaosWheeledVehicleMovementComponent* Move() const; bool bFrozen = true; float Knocked = 0; float WheelOff = 0; // furthest any wheel has been from its place, cm
@@ -30,5 +30,5 @@ UCLASS() class ADkCharacter : public ACharacter
 {
 	GENERATED_BODY()
 public:
-	ADkCharacter(); virtual void Tick(float Dt) override; UPROPERTY() TObjectPtr<class UAnimSequence> Now; void ToggleView(); /** Walks towards a direction (length 0-1): the body turns first and the path curves, as with a real person. */ void Go(const FVector& Want, float Dt); float TurnV = 0, AirT = 0; UPROPERTY() TObjectPtr<class USpringArmComponent> Arm; UPROPERTY() TObjectPtr<class UCameraComponent> Cam; bool bFirst = false;
+	ADkCharacter(); virtual void Tick(float Dt) override; UPROPERTY() TObjectPtr<class UAnimSequence> Now; void ToggleView(); /** Walks towards a direction (length 0-1): the body turns first and the path curves, as with a real person. */ void Go(const FVector& Want, float Dt); bool bBack = false; float Hip = 0; float TurnV = 0, AirT = 0; UPROPERTY() TObjectPtr<class USpringArmComponent> Arm; UPROPERTY() TObjectPtr<class UCameraComponent> Cam; bool bFirst = false;
 };

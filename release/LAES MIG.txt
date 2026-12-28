@@ -9,7 +9,11 @@ N  skift bilmodel (når bilen holder stille)       R  sæt bilen på vejen igen,
 Fly: W/S gas, pile op/ned næse, A/D krængning, pile venstre/højre ror, F flaps, mellemrum bremse, R tilbage til plads
 
 Sendemasten ved Bilka kan bestiges: gå hen til stigen, tryk E, og brug W/S. Mellemrum giver slip.
+Kirketårnet på Holsted Kirke har også en stige.
+Togene kører efter den rigtige køreplan. Stå på en station for at se de næste afgange. Pas på bommene.
+Fælles verden på en server: tryk O, og skriv adresse og adgangskode. Vejledning til serveren ligger på GitHub i mappen server.
 Spillet viser blod ved påkørsler.
 
 Musik i radioen: Kevin MacLeod (incompetech.com), CC BY 4.0. Personer: Microsoft Rocketbox (MIT).
+Biler: comrade1280, DU1701, own.guest og RADMATTER12 (sketchfab.com), CC BY 4.0 og CC BY-SA 4.0, ændret. Køreplan: Rejseplanen.
 Kort: (c) OpenStreetMap-bidragydere (ODbL). Terræn: Klimadatastyrelsen, Danmarks Højdemodel. Vejr: Open-Meteo.com. Alle kilder og licenser: LICENSES.md

@@ -104,7 +104,12 @@ for e in load_osm(r):
 OWN = {325152683: "Paddehatten"}; marks = []; roads = [[T.transform(p["lon"], p["lat"]) for p in e["geometry"]] for e in load_osm(r) if e["type"] == "way" and (e.get("tags") or {}).get("name") == "Østre Ringvej" and e.get("geometry")]
 for e in load_osm(r):
     if e["type"] == "way" and e["id"] in OWN: P_ = np.array([T.transform(p["lon"], p["lat"]) for p in e["geometry"]])[:-1]; c = (P_.min(0) + P_.max(0)) / 2; q = np.array([p for w in roads for p in w]); d = q[np.argmin(np.hypot(*(q - c).T))] - c; marks.append([OWN[e["id"]], round(c[0], 2), round(c[1], 2), round(float(gr.sample(hg, c[:1], c[1:])[0]), 2), round(float(np.degrees(np.arctan2(-d[1], d[0]))), 1)]); print("size", np.ptp(P_, 0).round(1))
-print("masts", masts, "marks", marks)
+from dkgeo.buildings import OWN as SHAPES
+ladders = []   # name, foot, height over sea, Unreal yaw of the climber, height. Holsted church: assumed, on the south face of the tower
+if r.e0 <= SHAPES[5994375][1] < r.e1 and r.n0 <= SHAPES[5994375][2] < r.n1:
+    _, x_, y_, a_ = SHAPES[5994375]; c_, s_ = np.cos(np.radians(a_)), np.sin(np.radians(a_)); w_ = lambda u, v: (x_ + u * c_ - v * s_, y_ + u * s_ + v * c_); e = next(q for q in load_osm(r) if q["type"] == "relation" and q["id"] == 5994375); g = np.array([T.transform(p["lon"], p["lat"]) for m in e["members"] if m.get("role") == "outer" for p in m["geometry"]])
+    ladders.append(["Holsted Kirkes klokket\u00e5rn", *[round(float(v), 2) for v in w_(26.4, -13.0)], round(float(np.percentile(gr.sample(hg, g[:, 0], g[:, 1]), 70)) + .28, 2), round(-(a_ + 90), 1), 16.95])
+print("masts", masts, "marks", marks, "ladders", ladders)
 # roller coasters: ground plan from OSM; heights are not mapped, so a lift and falling hills are assumed
 from shapely.ops import linemerge
 rides = []
@@ -118,6 +123,6 @@ print("rides", [(len(a["p"]), round(max(p[2] - p[3] for p in a["p"]), 1)) for a 
 REACH = dict(city=3200, town=2600, village=1100, suburb=0, hamlet=450)   # how far a place's name is taken to reach, metres (a judgement, OSM has no figure)
 towns = [[e["tags"]["name"], *[round(v, 1) for v in T.transform(e["lon"], e["lat"])], REACH[e["tags"]["place"]]] for e in load_osm(r) if e["type"] == "node" and (e.get("tags") or {}).get("place") in REACH and REACH[e["tags"]["place"]] and e["tags"].get("name")]
 print("towns", len(towns), [t[0] for t in towns if t[3] > 1000])
-out = dict(rides=rides, towns=towns, marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
+out = dict(ladders=ladders, rides=rides, towns=towns, marks=marks, masts=masts, shops=shops, bounds=[r.e0, r.n0, r.e1, r.n1], runways=air, hangars=hs, planes=planes, piers=pr, boats=boats, places=places)
 (WORLD / "regions" / r.name / "sites.json.gz").write_bytes(gzip.compress(json.dumps(out, ensure_ascii=False).encode(), 6))
 print("runways", air, "\nhangars", len(hs), "planes", planes, "\npiers", len(pr), "boats", len(boats), Counter(b[3] for b in boats), "per harbour", {(mar_[1] if j >= 0 else "none"): c for j, c in cnt.items() for mar_ in [[m for m in mar if m[0] == "marina"][j]]}, "\nplaces", places, "\nlevels", sorted({b[4] for b in boats})[:3], sorted({b[4] for b in boats})[-3:])

@@ -8,14 +8,14 @@ struct FDkTrack { class UAnimSequence* A = nullptr; float T = 0, W = 0; int32 Bo
 /** Mixes the running movements into one pose. */
 struct FDkAnimProxy : public FAnimInstanceProxy
 {
-	FDkAnimProxy() {} FDkAnimProxy(UAnimInstance* I) : FAnimInstanceProxy(I) {} virtual void PreUpdate(UAnimInstance* I, float Dt) override; virtual bool Evaluate(FPoseContext& O) override; TArray<FDkTrack> Tr; float Belly = 0, Sit = 0, Ratio = 1; TArray<FVector> Own;
+	FDkAnimProxy() {} FDkAnimProxy(UAnimInstance* I) : FAnimInstanceProxy(I) {} virtual void PreUpdate(UAnimInstance* I, float Dt) override; virtual bool Evaluate(FPoseContext& O) override; TArray<FDkTrack> Tr; float Belly = 0, Sit = 0, Ratio = 1, Twist = 0; TArray<FVector> Own;
 };
 /** Movements of a person: standing, walking and running flow into each other, and the feet keep pace with the ground. */
 UCLASS(Transient) class UDkAnim : public UAnimInstance
 {
 	GENERATED_BODY()
 public:
-	/** For walking about: speed in cm/s. */ void Gait(float Speed, float Dt); /** Any other movement, looped, faded in. */ void Play(const TCHAR* N, float Dt, float Rate = 1); static UDkAnim* On(class USkeletalMeshComponent* M); TArray<FDkTrack> Tr; float Slide = 0, Sit = 0, Ratio = 1; TArray<FVector> Own; /** Keeps this body's own bone lengths, for somebody much smaller than the people the movements were made with. */ void OwnBones(const class USkeletalMeshComponent* M); float Belly = 0; /* 0 slim, 1 well fed */
+	/** For walking about: speed in cm/s. */ void Gait(float Speed, float Dt, bool bBack = false); /** Degrees the chest is turned against the hips. */ float Twist = 0; /** Any other movement, looped, faded in. */ void Play(const TCHAR* N, float Dt, float Rate = 1); static UDkAnim* On(class USkeletalMeshComponent* M); TArray<FDkTrack> Tr; float Slide = 0, Sit = 0, Ratio = 1; TArray<FVector> Own; /** Keeps this body's own bone lengths, for somebody much smaller than the people the movements were made with. */ void OwnBones(const class USkeletalMeshComponent* M); float Belly = 0; /* 0 slim, 1 well fed */
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FDkAnimProxy(this); }
 private:

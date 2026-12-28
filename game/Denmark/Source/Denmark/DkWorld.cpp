@@ -164,9 +164,10 @@ void ADkWorld::Swap()
 		FSwap& s = Swaps[i]; FDkLive* L = Tiles.Find(s.K); if (!L || L->Lod != 0 || !s.Shell.IsValid()) { if (L) L->bStale = true; Broken.FindOrAdd(s.K).Remove(s.Index); Opening.Empty(); Swaps.RemoveAt(i); continue; } if (s.Walls.IsValid() && !(s.Walls->GetBodySetup() && s.Walls->GetBodySetup()->TriMeshGeometries.Num() && s.Walls->BodyInstance.IsValidBodyInstance())) continue;
 		for (TObjectPtr<USceneComponent>* O : { &L->Shell, &L->Walls }) if (*O) { L->Comps.Remove(*O); (*O)->DestroyComponent(); } s.Shell->SetVisibility(true); L->Shell = s.Shell.Get(); L->Walls = s.Walls.Get(); const FVector Loc = DkGeo::ToWorld(s.K.X * 500.0, s.K.Y * 500.0, 0);
 		const double t = FPlatformTime::Seconds(); ADkHouse* H = GetWorld()->SpawnActor<ADkHouse>(); H->Tile = s.K; H->Index = s.Index; H->Init(s.H, Loc, s.Near); Houses.Add(H); UE_LOG(LogTemp, Display, TEXT("DK house %d opened after %.0f ms (%.0f ms on the game thread), %d furniture, floor %.2f m, ground %.2f m"), s.Index, (FPlatformTime::Seconds() - s.T) * 1000, (FPlatformTime::Seconds() - t) * 1000, s.H->Items.Num(), s.H->Floor, ([&] { double z = 0; Ground(DkGeo::ToEN(s.Near), z); return z; })()); Opening.Empty(); Swaps.RemoveAt(i);
-		if (Houses.Num() > 12) { ADkHouse* O = Houses[0]; Houses.RemoveAt(0); Broken.FindOrAdd(O->Tile).Remove(O->Index); if (FDkLive* T = Tiles.Find(O->Tile)) T->bStale = true; O->Destroy(); }
+		if (Houses.Num() > MaxOpen) { int32 f = 0; for (int32 h = 1; h < Houses.Num(); h++) if (FVector::DistSquared2D(Houses[h]->Middle(), View) > FVector::DistSquared2D(Houses[f]->Middle(), View)) f = h; ADkHouse* O = Houses[f]; Houses.RemoveAt(f); if (ADkNet* N = ADkNet::Get(this)) N->Healed(O->Bounds()); Broken.FindOrAdd(O->Tile).Remove(O->Index); if (FDkLive* T = Tiles.Find(O->Tile)) T->bStale = true; O->Destroy(); }
 	}
 }
+bool ADkWorld::Room(const FVector& P) const { if (Houses.Num() + Swaps.Num() < MaxOpen) return true; double f = 0; for (const ADkHouse* H : Houses) if (H) f = FMath::Max(f, FVector::Dist2D(H->Middle(), View)); return FVector::Dist2D(P, View) + 5000 < f; }
 float ADkWorld::Ram(const FDkRam& R0, float HalfLen, int32& Bodies)
 {
 	Bodies = 0; FDkRam R = R0; const double v = R.Vel.Size2D() / 100; if (v < 1) return 0; double gz; if (Ground(DkGeo::ToEN(R.Pos), gz) && R.Ground / 100 > gz + 12) return 0; /* flying over the roofs */ R.Ahead = HalfLen + float(R.Vel.Size2D()) * .05f + 25; const FVector2D a = DkGeo::ToEN(R.Pos), d(R.Dir.X, -R.Dir.Y), b = a + d * (HalfLen / 100 + 6 + v * 1.8);
@@ -190,7 +191,7 @@ void ADkWorld::Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSha
 	if (Lod == 0)
 	{
 		UProceduralMeshComponent* P = NewObject<UProceduralMeshComponent>(this); P->bUseAsyncCooking = true; P->bUseComplexAsSimpleCollision = true; P->SetVisibility(false); P->SetCollisionProfileName(TEXT("BlockAll")); Add(P);
-		TArray<FVector> V; V.Reserve(B->Collision.P.Num()); for (const FVector3f& p : B->Collision.P) V.Add(FVector(p)); P->CreateMeshSection(0, V, B->Collision.I, {}, {}, {}, {}, true); L->Ground = P; if (UProceduralMeshComponent* Q = NewWalls(this, B->Walls)) { Add(Q); FillWalls(Q, B->Walls); L->Walls = Q; }
+		TArray<FVector> V; V.Reserve(B->Collision.P.Num()); for (const FVector3f& p : B->Collision.P) V.Add(FVector(p)); P->CreateMeshSection(0, V, B->Collision.I, {}, {}, {}, {}, true); L->Ground = P; P->ComponentTags.Add(TEXT("ground")); if (UProceduralMeshComponent* Q = NewWalls(this, B->Walls)) { Add(Q); FillWalls(Q, B->Walls); L->Walls = Q; }
 	}
 	MaxFinishMs = FMath::Max(MaxFinishMs, (FPlatformTime::Seconds() - t) * 1000);
 }

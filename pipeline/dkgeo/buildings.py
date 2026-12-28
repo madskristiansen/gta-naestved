@@ -61,6 +61,8 @@ def roof_rects(p):
     return out[:6] or None
 
 
+# buildings with a shape of their own in the game (DkMesh.cpp): OSM id -> name there, origin (EPSG:25832) and direction of the plan
+OWN = {5994375: ("holsted", 676625.1, 6126300.2, 16.8)}
 HOUSE = {"detached", "house", "residential", "semidetached_house", "bungalow", "farm", "allotment_house"}
 SMALL = {"shed", "garage", "garages", "carport", "roof", "service", "greenhouse", "hut"}
 HALL = {"industrial", "warehouse", "retail", "supermarket", "commercial", "barn", "farm_auxiliary", "hangar", "sports_centre", "stable", "cowshed"}

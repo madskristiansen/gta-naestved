@@ -1,0 +1,22 @@
+# Without Docker: copy denmark_server.py to /opt/denmark, the access code (one line) to /etc/denmark/code, this file to /etc/systemd/system.
+[Unit]
+Description=Denmark world server
+After=network-online.target
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+StateDirectory=denmark
+LoadCredential=code:/etc/denmark/code
+Environment=DENMARK_CODE_FILE=%d/code
+ExecStart=/usr/bin/python3 -u /opt/denmark/denmark_server.py --port 7787 --data /var/lib/denmark
+KillSignal=SIGINT
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=256M
+[Install]
+WantedBy=multi-user.target

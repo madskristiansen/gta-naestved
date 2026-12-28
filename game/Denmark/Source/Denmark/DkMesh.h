@@ -27,7 +27,7 @@ struct FDkInstance { FVector3f P; float Yaw = 0, S = 1; };
 /** Everything built off-thread for one tile at one detail level (0 = full, 1 = medium, 2 = far). */
 struct FDkBuilt
 {
-	FDkMeshes M; FDkSection Collision, Walls; /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
+	FDkMeshes M, Kerbs; FDkSection Collision, Walls, Slopes; /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
 	class UStaticMesh* Mesh = nullptr; TArray<EDkMat> Slots; int32 Tris = 0;
 };
 /** Lawn or meadow at this terrain class: height factor, 0 = no grass. Col gets the matching ground colour. */

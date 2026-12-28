@@ -74,6 +74,7 @@ bool ADkHouse::Hit(const FDkRam& R, const FVector& P, float Extra) const
 	const FVector q = P - R.Pos; const double f = q | R.Dir, s = FMath::Abs(FVector::CrossProduct(R.Dir, q).Z), z = P.Z - R.Ground; if (z < -150 || f < -260 || f > R.Ahead + Extra) return false; const uint32 h = GetTypeHash(FIntVector(FMath::FloorToInt(P.X / 11), FMath::FloorToInt(P.Y / 11), FMath::FloorToInt(P.Z / 7.5))); const float n = (h % 1000) / 1000.f; // ragged, but the same every time
 	if (s > R.Half + 6 + n * 26) return false; return z < R.Top + n * 26 + 50 * FMath::Max(0., 1 - s / R.Half); // the bricks above the opening come down in an arch
 }
+FBox ADkHouse::Bounds() const { return Vis ? Vis->Bounds.GetBox() : FBox(GetActorLocation(), GetActorLocation()); }
 float ADkHouse::Smash(const FDkRam& R, bool bWalls, int32& Bodies)
 {
 	Bodies = 0; const double sp = R.Vel.Size(); auto Fling = [&](const FVector& P) { const double side = FVector::CrossProduct(R.Dir, P - R.Pos).Z; return R.Vel * Rnd.FRandRange(.35f, 1.05f) + FVector(-R.Dir.Y, R.Dir.X, 0) * (side * Rnd.FRandRange(.5f, 1.8f)) + FVector(0, 0, Rnd.FRandRange(0, .28f) * sp) + Rnd.VRand() * sp * .1f; };
