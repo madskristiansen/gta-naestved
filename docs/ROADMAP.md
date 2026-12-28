@@ -142,3 +142,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Shown on all 16 models, front and back, also on other players' cars and those of the computer players. Traffic has none, except for the foreign one that is part of two of the models.
 - A picture of one's own plate kept on the computer (`plate.png`) is only seen by oneself, on the CLA, and is never sent.
 - Plates are not checked for bad words, and nothing stops somebody from writing a real one.
+
+### Installer (2026-12-28)
+- `installer/`: one file of 0.3 MB, C# for the .NET Framework that is part of Windows. Fetches the parts of the newest release, checks them, carries on after a broken connection, installs for the user only, makes shortcuts, removes everything but what it did not put there.
+- The Visual C++ runtime now lies next to the game. Before, a fresh Windows could not start it. The engine's launcher is replaced by our own (`installer/launcher.cpp`), which does not ask for a runtime to be installed. Checked that the game loads the files next to it; not checked on a machine without the runtime.
+- People in cars sit under the roof; before, heads stuck out through the windscreen of the CLA, and the bus driver sat in the middle of the bus.

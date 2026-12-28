@@ -179,6 +179,6 @@ void ADkCharacter::Stand(const FVector& At)
 void ADkCharacter::Ride(APawn* P)
 {
 	if (bHeld) return; if (P == this || !P) { if (Chair.IsValid() || GetAttachParentActor()) Stand(GetActorLocation()); return; } USceneComponent* To = nullptr; FTransform X; bool see = false;
-	if (ADkCar* C = Cast<ADkCar>(P)) { To = C->GetMesh(); X = FTransform(FVector(86, -35, 45)); see = C->Spec().bSee && C->Chase->IsActive(); } else if (ADkCraft* B = Cast<ADkCraft>(P)) { To = B->Body; see = B->SeatOf(0, X) && B->Chase->IsActive(); } if (!To) return; if (Chair.Get() != To) Sit(To, X, false); if (IsHidden() == see) SetActorHiddenInGame(!see);
+	if (ADkCar* C = Cast<ADkCar>(P)) { To = C->GetMesh(); X = FTransform(C->Spec().Seat(-1)); see = C->Spec().bSee && C->Chase->IsActive(); } else if (ADkCraft* B = Cast<ADkCraft>(P)) { To = B->Body; see = B->SeatOf(0, X) && B->Chase->IsActive(); } if (!To) return; if (Chair.Get() != To || !X.GetLocation().Equals(SeatAt, 1)) { SeatAt = X.GetLocation(); Sit(To, X, false); } /* also when another model takes the car's place */ if (IsHidden() == see) SetActorHiddenInGame(!see);
 }
 void ADkCharacter::ToggleView() { bFirst = !bFirst; Arm->TargetArmLength = bFirst ? 0 : 320; Arm->SocketOffset = bFirst ? FVector(12, 0, 72) : FVector(0, 45, 60); GetMesh()->SetOwnerNoSee(bFirst); bUseControllerRotationYaw = bFirst; Arm->bEnableCameraLag = !bFirst; }

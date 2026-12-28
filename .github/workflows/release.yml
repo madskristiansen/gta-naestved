@@ -21,7 +21,7 @@ jobs:
             if ls "chunks/$n".* >/dev/null 2>&1; then cat "chunks/$n".* > "out/$n"; echo "$s  out/$n" | sha256sum -c -; fi
           done
           mkdir game; for z in out/*.zip full/*.zip; do [ -e "$z" ] && unzip -q -o "$z" -d game; done
-          cp version.json game/; cp version.json out/; (cd game && zip -q -1 -r ../out/Denmark-full.zip .)
+          cp version.json game/; cp version.json out/; if [ -f Denmark-installer.exe ]; then cp Denmark-installer.exe out/; fi; (cd game && zip -q -1 -r ../out/Denmark-full.zip .)
           gh release delete "v$B" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
           gh release create "v$B" --repo "$REPO" --target main --title "Denmark $V" --notes-file notes.md --draft out/*
           gh release edit "v$B" --repo "$REPO" --draft=false --latest

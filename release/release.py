@@ -16,8 +16,10 @@ exe = tmp / "Denmark.exe"; b = (W / "Denmark/Binaries/Win64/Denmark.exe").read_b
 for k in ("utf-8", "utf-16-le"):
     for sep in ("\\", "/"): b = b.replace(f"Users{sep}{me}{sep}".encode(k), f"Users{sep}{'x' * len(me)}{sep}".encode(k))
 exe.write_bytes(b)
+sys.path.insert(0, str(R / "installer")); import build as installer; I = installer.build()
+E = Path.home() / "Epic Games/UE_5.9/Engine/Binaries/ThirdParty/AppLocalDependencies/Win64/x64/Microsoft.VC.CRT"; crt = [(f"Denmark/Binaries/Win64/{p.name}", p) for p in sorted(E.glob("*.dll"))]; assert len(crt) > 5   # the runtime the game needs and a fresh Windows lacks
 parts = {
-    "game.zip": [("Denmark.exe", W / "Denmark.exe"), ("Update.ps1", R / "release/Update.ps1"), ("LAES MIG.txt", R / "release/LAES MIG.txt"), ("LICENSES.md", R / "docs/SOURCES.md"), ("NOTICES.txt", W / "NOTICES.txt")] + under(W / "Denmark/Binaries", "Denmark/Binaries", (".pdb",)),
+    "game.zip": [("Denmark.exe", I / "Denmark.exe"), ("Update.ps1", R / "release/Update.ps1"), ("LAES MIG.txt", R / "release/LAES MIG.txt"), ("LICENSES.md", R / "docs/SOURCES.md"), ("NOTICES.txt", W / "NOTICES.txt")] + under(W / "Denmark/Binaries", "Denmark/Binaries", (".pdb",)) + crt,
     "engine.zip": under(W / "Engine", "Engine", (".pdb",)), "content.zip": under(W / "Denmark/Content", "Denmark/Content"),
     "map.zip": [("data/world/manifest.json", tmp / "manifest.json")] + [x for x in under(R / "data/world", "data/world", (".part",)) if not x[0].endswith("/manifest.json")]}
 parts["game.zip"] = [(a, exe if a == "Denmark/Binaries/Win64/Denmark.exe" else p) for a, p in parts["game.zip"]]
@@ -56,7 +58,7 @@ for n, L in parts.items():   # remember this one
     if n == "game.zip": (KEEP / f"{trees[n]}.exe").write_bytes(exe.read_bytes())
     for q in sorted(KEEP.glob(f"{n}-*.npz"), key=lambda q: -q.stat().st_mtime)[3:]: q.unlink(); (KEEP / f"{q.stem.split('-')[-1]}.exe").unlink(missing_ok=True)
 shutil.rmtree(tmp); txt = json.dumps(dict(build=build, version=f"0.{build}", notes=notes, server=(R / "release/server.txt").read_text("utf-8").strip(), parts=out, patches=patches), ensure_ascii=False, indent=1)
-(U / "version.json").write_text(txt, "utf-8", newline="\n"); (U / "notes.md").write_text(notes + "\n\nNy spiller: hent **Denmark-full.zip**, pak den ud i en mappe, og start Denmark.exe. De andre filer bruger spillet selv til opdateringer.\n", "utf-8")
+shutil.copy(I / "Denmark-installer.exe", U); (U / "version.json").write_text(txt, "utf-8", newline="\n"); (U / "notes.md").write_text(notes + "\n\nNy spiller: hent og start **Denmark-installer.exe**. Windows advarer måske, fordi den ikke er signeret: vælg Flere oplysninger og Kør alligevel. Uden installer: hent Denmark-full.zip, pak den ud i en mappe, og start Denmark.exe. De andre filer bruger spillet selv til opdateringer.\n", "utf-8")
 if not any((U / "chunks").iterdir()): sys.exit("nothing changed")
 if dry: print("dry run:", U); sys.exit()
 shutil.copytree(R / ".github", U / ".github"); g = lambda *a: subprocess.run(["git", "-C", str(U), *a], check=True)

@@ -291,6 +291,10 @@ void ADkPlayerController::SwapCar(int32 K)
 void ADkPlayerController::CarTest(float Dt)
 { // -DkCars: every model: picture from behind and the side, 7 s of full throttle, brake; then one from the traffic
 	static float T = 0, Top = 0, Bd = 0; static int32 I = -1; static FVector A; if (!bStarted || !MyCar) return; T += Dt; ADkCar* C = MyCar; static const FTransform Home = C->GetActorTransform(); if (I < 0) { if (T < 9) return; Possess(C); I = 0; FParse::Value(FCommandLine::Get(), TEXT("DkCarAt="), I); T = 0; return; } static const bool bEmpty = FParse::Param(FCommandLine::Get(), TEXT("DkEmpty")); if (bEmpty && Traffic) for (int32 i = Traffic->Cars.Num(); i--;) { if (IsValid(Traffic->Cars[i]) && Traffic->Cars[i]->Edge < 0) continue; /* parked */ if (IsValid(Traffic->Cars[i])) Traffic->Cars[i]->Destroy(); Traffic->Cars.RemoveAt(i); }
+	static const bool bSt = FParse::Param(FCommandLine::Get(), TEXT("DkSeats")); if (bSt)
+	{ // who sits in the two vehicles one can look into, from the front, the side and above
+		static const int32 Ms[] = { FDkModel::Own, 3 }; if (I >= 2) { FPlatformMisc::RequestExit(false); return; } if (T - Dt <= 0) { SwapCar(Ms[I]); ToRoad(); C->Look(150, 4); C->Arm->TargetArmLength = I ? 1050 : 380; if (I) C->Look(8, 14); } C->Drive(0, 0, 0, true); C->Look(.001f, 0); for (int32 k = 0; k < 3; k++) { if (T >= 2.5f + k * 2 && T - Dt < 2.5f + k * 2) Shot(FString::Printf(TEXT("seat%d_%d"), I, k)); if (T >= 2.8f + k * 2 && T - Dt < 2.8f + k * 2) C->Look(k ? 0 : -60, k ? -32 : 0); } if (T > 7.2f) { C->Look(-90, 28); I++; T = 0; } return;
+	}
 	static const bool bPl = FParse::Param(FCommandLine::Get(), TEXT("DkPlates")); // only the number plates, from both ends
 	if (I < FDkModel::Num)
 	{
@@ -522,7 +526,7 @@ void ADkHud::Map(float X, float Y, float W, float H, const FVector2D& C, float M
 }
 
 void ADkHud::DrawHUD()
-{
+{ static const bool bNone = FParse::Param(FCommandLine::Get(), TEXT("DkNoHud")); if (bNone) return; // for pictures
 	Super::DrawHUD(); auto* PC = Cast<ADkPlayerController>(PlayerOwner); ADkWorld* W = ADkWorld::Get(this); if (!PC || !W || !Canvas) return; const float SX = Canvas->SizeX, SY = Canvas->SizeY, u = SY / 1080; const FLinearColor Wh(.95f, .95f, .93f), Gr(.68f, .72f, .75f);
 	if (!PC->bStarted) { FCanvasTileItem B(FVector2D(0, 0), FVector2D(SX, SY), FLinearColor(.01f, .012f, .015f)); Canvas->DrawItem(B); static TWeakObjectPtr<UTexture2D> Pic; static bool bPic = false; if (!bPic) { bPic = true; Pic = FImageUtils::ImportFileAsTexture2D(DkGeo::DataDir() / TEXT("splash.jpg")); if (Pic.IsValid()) Pic->AddToRoot(); }
 		if (UTexture2D* T = Pic.Get(); T && T->GetResource()) { const float w = T->GetSizeX(), h = T->GetSizeY(), k = FMath::Max(SX / w, SY / h); FCanvasTileItem I(FVector2D((SX - w * k) / 2, (SY - h * k) / 2), T->GetResource(), FVector2D(w * k, h * k), FLinearColor::White); Canvas->DrawItem(I); }

@@ -17,7 +17,7 @@ UCLASS() class ADkMate : public AActor
 {
 	GENERATED_BODY()
 public:
-	ADkMate(); virtual void Tick(float Dt) override; bool bSeat = false; /** 0 nobody, 1 the girl, 2 and up a grown-up. */ void Become(int32 K); int32 Kind = -1; /** Everyday clothes or the turquoise outfit. */ void Dress(bool bFancy); bool bFancy = false; float Behind() const { return Left; } TWeakObjectPtr<class ADkGuest> Of;
+	ADkMate(); virtual void Tick(float Dt) override; bool bSeat = false; FVector SeatAt = FVector::ZeroVector; /** 0 nobody, 1 the girl, 2 and up a grown-up. */ void Become(int32 K); int32 Kind = -1; /** Everyday clothes or the turquoise outfit. */ void Dress(bool bFancy); bool bFancy = false; float Behind() const { return Left; } TWeakObjectPtr<class ADkGuest> Of;
 protected:
 	UPROPERTY() TObjectPtr<class USkeletalMeshComponent> Mesh; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Things; TArray<FVector> Trail; float Left = 0, V = 0, Yaw = 0, Size = 1; UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Cloth; FVector Feet = FVector::ZeroVector; void Come(const FVector& Feet, float InYaw); /** Behind somebody whose soles are at P. */ void Follow(const FVector& P, const FVector& Fwd, bool bAir, float Dt);
 };

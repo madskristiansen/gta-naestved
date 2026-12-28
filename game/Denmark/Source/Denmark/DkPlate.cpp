@@ -23,7 +23,7 @@ FString FDkPlate::Random(uint32 Seed)
 }
 FString FDkPlate::Spaced(const FString& S) { bool o = S.Len() == 7; for (int32 i = 0; o && i < 7; i++) o = FChar::IsDigit(S[i]) == (i > 1); return o ? S.Left(2) + TEXT(" ") + S.Mid(2, 2) + TEXT(" ") + S.Mid(4) : S; }
 static FString Now; static bool bWrote = false;
-static void Load() { if (!Now.IsEmpty()) return; FString S; GConfig->GetString(TEXT("Denmark"), TEXT("Plate"), S, GGameUserSettingsIni); GConfig->GetBool(TEXT("Denmark"), TEXT("PlateWritten"), bWrote, GGameUserSettingsIni); FParse::Value(FCommandLine::Get(), TEXT("DkPlate="), S); S = FDkPlate::Clean(S); if (S.IsEmpty()) FDkPlate::Set(FString()); else Now = S; }
+static void Load() { if (!Now.IsEmpty()) return; FString S; GConfig->GetString(TEXT("Denmark"), TEXT("Plate"), S, GGameUserSettingsIni); GConfig->GetBool(TEXT("Denmark"), TEXT("PlateWritten"), bWrote, GGameUserSettingsIni); bWrote |= FParse::Value(FCommandLine::Get(), TEXT("DkPlate="), S); S = FDkPlate::Clean(S); if (S.IsEmpty()) FDkPlate::Set(FString()); else Now = S; }
 FString FDkPlate::Mine() { Load(); return Now; }
 bool FDkPlate::Written() { Load(); return bWrote; }
 void FDkPlate::Set(const FString& S)
