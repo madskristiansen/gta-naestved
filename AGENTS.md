@@ -18,10 +18,10 @@ python dev/dev.py test       # no Unreal needed, about 2 minutes, also run on ev
 ## The loop
 1. Change the code.
 2. `python dev/dev.py build`
-3. `python dev/dev.py shot "tower:676990,6124440,24,227,-6,17.5" 90` and **look at the picture** in `build/shots`. Or `run` with a test switch.
+3. `python dev/dev.py shot "tower:676990,6124440,24,133,-6,17.5" 90` and **look at the picture** in `build/shots`. Or `run` with a test switch.
 4. Fix, repeat. Say only that something works when you have seen it work, and say what you did not check.
 
-A shot is `name:E,N,height over ground,direction,tilt,hour`, several separated by `;`. E and N are metres in EPSG:25832; direction is degrees counter-clockwise from east. `name:car,direction,distance,height,hour` looks at the player's car. Useful with it: `-DkNoHud`, `-DkWeather=clear`, `-DkFrom=E,N` (start there).
+A shot is `name:E,N,height over ground,direction,tilt,hour`, several separated by `;`. E and N are metres in EPSG:25832; direction is degrees clockwise from east (south is 90). `name:car,direction,distance,height,hour` looks at the player's car. Useful with it: `-DkNoHud`, `-DkWeather=clear`, `-DkFrom=E,N` (start there).
 Test switches that drive the game by themselves: `-DkCars -DkCrash=60 -DkWalk -DkLife -DkPolice -DkWorks -DkPark -DkZoo -DkFly -DkPlates -DkSeats -DkBots`. Find what they do in `DkGame.cpp`. Give a new feature a switch of its own.
 One game at a time: it takes about 5 GB of memory. Do not close a game the user is playing.
 
