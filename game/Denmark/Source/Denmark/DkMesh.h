@@ -37,7 +37,7 @@ void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& Out, const TSet<int32>* 
 struct FDkFurniture { FName Kind; FVector3f P; float Yaw = 0; };
 struct FDkHouse
 {
-	FDkMeshes M; EDkMat Wall = EDkMat::Brick; FColor WallCol; float Floor = 0, Eave = 0; bool bInside = false; TArray<FVector2f> Ring; TArray<FDkFurniture> Items;
+	FDkMeshes M; EDkMat Wall = EDkMat::Brick; FColor WallCol; float Floor = 0, Eave = 0, Low = 0; /* ground at the lowest corner */ bool bInside = false; TArray<FVector2f> Ring; TArray<FDkFurniture> Items;
 	static constexpr float Leaf = .30f; // distance between outer and inner face, m
 };
 bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& Out);
@@ -45,4 +45,6 @@ bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& Out);
 int32 DkHitBuilding(const FDkTile& T, const FVector2f& a, const FVector2f& b, float& T01);
 /** Procedural plants and street furniture, shared by all tiles. */
 void DkBuildProp(FName Kind, FDkMeshes& Out);
+/** Thickness and height in cm and weight felt by a car, for street furniture that can be knocked over; zero for all else. */
+FVector DkPostSize(FName Kind);
 void DkFillMesh(class UStaticMesh* Mesh, const TArray<const FDkMeshes*>& Lods, TArray<EDkMat>& Slots);

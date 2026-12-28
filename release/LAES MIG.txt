@@ -12,6 +12,7 @@ Sendemasten ved Bilka kan bestiges: gå hen til stigen, tryk E, og brug W/S. Mel
 Kirketårnet på Holsted Kirke har også en stige.
 Togene kører efter den rigtige køreplan. Stå på en station for at se de næste afgange. Pas på bommene.
 Politiet kører patrulje. De måler farten, hvis de kan se dig, og folk ringer efter dem, hvis du påkører nogen. Hold ind og stop, så får du en bøde efter de rigtige takster, eller stik af, til de har mistet dig i 40 sekunder.
+Tager du selv en politibil, tænder B for blå blink og sirene. Lygtepæle og skilte vælter, når du rammer dem, og så kommer kommunen og rejser dem igen.
 Fælles verden på en server: tryk O, og skriv adresse og adgangskode. Vejledning til serveren ligger på GitHub i mappen server.
 Spillet viser blod ved påkørsler.
 

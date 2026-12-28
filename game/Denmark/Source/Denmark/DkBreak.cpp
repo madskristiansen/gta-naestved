@@ -20,6 +20,7 @@ void ADkHouse::Init(TSharedPtr<FDkHouse> H, const FVector& Origin, const FVector
 	TArray<FDkFurniture> F = D->Items; auto W = [&](const FDkFurniture& f) { return Origin + FVector(f.P.X * 100, -f.P.Y * 100, f.P.Z * 100); }; F.Sort([&](const FDkFurniture& a, const FDkFurniture& b) { return FVector::DistSquared2D(W(a), Near) < FVector::DistSquared2D(W(b), Near); }); for (int32 i = 0; i < FMath::Min(F.Num(), 28); i++) if (FVector::Dist2D(W(F[i]), Near) < 1900) Queue.Add(F[i]);
 	int32 n = 0; TArray<FVector> At; for (const FDkFurniture& f : F) { FVector p = W(f); p.Z = FMath::Min(D->Eave - .35f, D->Floor + 2.2f) * 100; bool far = true; for (const FVector& q : At) far &= FVector::Dist2D(p, q) > 420; if (!far || n >= 5 || FVector::Dist2D(p, Near) > 1500) continue; n++; At.Add(p); // ceiling lamps, one to each part of the room
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this); L->SetupAttachment(RootComponent); L->SetWorldLocation(p); L->IntensityUnits = ELightUnits::Candelas; L->SetIntensity(LampCd); L->SetAttenuationRadius(750); L->SetSourceRadius(12); L->bUseTemperature = true; L->Temperature = 3600; L->SetCastShadows(n <= 1); L->RegisterComponent(); }
+	if (D->Floor - D->Low > 1.3f) { int32 k = 0; auto Bulb = [&](const FVector& P) { if (k++ >= 4) return; UPointLightComponent* U = NewObject<UPointLightComponent>(this); U->SetupAttachment(RootComponent); U->SetWorldLocation(FVector(P.X, P.Y, (D->Floor - .5f) * 100)); U->IntensityUnits = ELightUnits::Candelas; U->SetIntensity(9); U->SetAttenuationRadius(1300); U->bUseTemperature = true; U->Temperature = 3300; U->SetCastShadows(false); U->RegisterComponent(); }; Bulb(Near); for (const FVector& p : At) Bulb(p); } // the cellar under a house on a slope
 }
 void ADkHouse::Tick(float Dt) { Super::Tick(Dt); const double t = FPlatformTime::Seconds(); while (Queue.Num() && FPlatformTime::Seconds() - t < .003) { Furnish(Queue[0]); Queue.RemoveAt(0); } }
 static void Push(UProceduralMeshComponent* C, int32 Id, const FDkSection& S, bool bCol)
@@ -50,7 +51,7 @@ UStaticMeshComponent* ADkHouse::Piece(const FVector& Cm, EDkMat M, FColor C, con
 }
 void ADkHouse::Loose(UStaticMeshComponent* P, const FVector& V, float Spin)
 {
-	P->SetCollisionProfileName(TEXT("PhysicsActor")); P->SetSimulatePhysics(true); P->BodyInstance.SetMaxDepenetrationVelocity(250); P->SetPhysicsLinearVelocity(V); P->SetPhysicsAngularVelocityInDegrees(Rnd.VRand() * Spin); GLoose.Add(P);
+	P->SetCollisionProfileName(TEXT("PhysicsActor")); P->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); /* rubble must not press anybody through the ground */ P->SetSimulatePhysics(true); P->BodyInstance.SetMaxDepenetrationVelocity(250); P->SetPhysicsLinearVelocity(V); P->SetPhysicsAngularVelocityInDegrees(Rnd.VRand() * Spin); GLoose.Add(P);
 	while (GLoose.Num() > MaxLoose) { if (GLoose[0].IsValid()) GLoose[0]->DestroyComponent(); GLoose.RemoveAt(0); }
 }
 void ADkHouse::Furnish(const FDkFurniture& F)

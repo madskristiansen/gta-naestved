@@ -78,6 +78,7 @@ void ADkPerson::Tick(float Dt)
 	if (Line) { LineT += Dt; if (LineT * Pitch > Line->Len + .25f) { Line = nullptr; Voice->Stop(); } } const float m = Line && Line->Loud.Num() ? Line->Loud[FMath::Clamp(int32(LineT * Pitch * 50), 0, Line->Loud.Num() - 1)] * (LineT * Pitch < Line->Len) : 0; Mouth = FMath::FInterpTo(Mouth, m, Dt, 22); if (!Jaw.IsNone()) Mesh->SetMorphTarget(Jaw, FMath::Clamp(Mouth * 1.1f, 0.f, 1.f));
 	if (t < DodgeT + .55) { L += DodgeV * Dt; Anim(TEXT("run"), 1.2f); want = DodgeV.Rotation().Yaw; }
 	else if (bChat || Line || t < DodgeT + 3) { if (!LookAt.IsZero()) want = (LookAt - L).Rotation().Yaw; if (!Line) Anim(bChat ? TEXT("listen") : TEXT("idle")); }
+	else if (bCrew) { const FVector d = CrewTo - L; const double far = d.Size2D(); if (far > 12) { const FVector s = d.GetSafeNormal2D() * FMath::Min(far, 135. * Dt); L += s; want = d.Rotation().Yaw; Anim(TEXT("walk"), 1.05f); } else { want = (CrewLook - L).Rotation().Yaw; Anim(CrewAct); } }
 	else if (bPost) { want = PostYaw; Anim(Who % 2 ? TEXT("idle") : TEXT("idle2")); }
 	else if (Pause > 0) { Pause -= Dt; Anim(Who % 2 ? TEXT("idle") : TEXT("idle2")); }
 	else
@@ -93,6 +94,10 @@ void ADkPerson::Tick(float Dt)
 void ADkPerson::Struck(const FVector& V, const FVector& At)
 { // thrown by a car: from here on the body is loose limbs
 	if (bDown) return; bDown = true; Line = nullptr; Voice->Stop(); if (!Jaw.IsNone()) Mesh->SetMorphTarget(Jaw, .5f); Cap->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mesh->SetCollisionProfileName(TEXT("Ragdoll")); Mesh->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore); Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); Mesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Mesh->bEnableUpdateRateOptimizations = false; Mesh->SetSimulatePhysics(true); const FVector o = V * .85f + FVector(0, 0, V.Size() * .22f); Mesh->SetAllPhysicsLinearVelocity(o); Mesh->SetAllPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, V.GetSafeNormal()) * -V.Size() * .25f + FMath::VRand() * 120);
+}
+void ADkPerson::Wear(USceneComponent* C)
+{ // hangs on the upper body and follows it
+	FName b; for (const TCHAR* N : { TEXT("Spine1"), TEXT("Spine2"), TEXT("Spine") }) { for (int32 i = 0; i < Mesh->GetNumBones() && b.IsNone(); i++) if (Mesh->GetBoneName(i).ToString().EndsWith(N)) b = Mesh->GetBoneName(i); if (!b.IsNone()) break; } C->AttachToComponent(Mesh, FAttachmentTransformRules::KeepWorldTransform, b); UE_LOG(LogTemp, Display, TEXT("DK works: vest on bone %s"), *b.ToString());
 }
 TArray<FVector> ADkPeople::Places() const { TArray<FVector> R; for (const ADkPerson* A : All) if (A && !A->bDown && !A->bPost) R.Add(A->GetActorLocation()); return R; }
 ADkPeople::ADkPeople() { PrimaryActorTick.bCanEverTick = true; }

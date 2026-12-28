@@ -88,3 +88,11 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - One patrol among the traffic; up to three when wanted. Sees up to 140 m with a free line of sight. Punishes speeding (measured after deducting 3 km/h or 3 %), hitting people or cars, wrecking houses, borrowing cars. Unseen offences are reported by somebody after 5-11 s.
 - Checked with `-DkPolice` (fine, arrest, station, getting away, a real measurement: 51 after deduction at 54-55 km/h) and `-DkChases`: 9 of 9 patrols reached a parked car, in 14-41 s. A tenth was cut off by the time limit.
 - Not checked: long chases of a fast moving car, chases off the road, on foot, in the dark, sound by ear. Officers do not leave the car. Fines are only counted, there is no money yet. In a shared world every player has their own police.
+
+### Street furniture, road crew, memory (2026-12-28)
+- Lamp posts, signs, signals, bollards, benches and the like give way to a car (85 to 83 km/h for a lamp post) and still stop people on foot. Trees, pylons and masts stay solid.
+- The council sends an orange truck with amber light, cones and two people in orange vests; they raise what lies near the player and the rest is mended unseen. Checked with `-DkWorks`: three posts, all raised again. If the truck is hit, another one comes.
+- A patrol car that is taken stays a patrol car; B switches blue lights and siren. Checked with `-DkFix`.
+- Falling through the ground, two causes: rubble and the floor above pressed people through the surface where a house on a slope has a room under its floor (reproduced with `-DkHoleTest`, now 0 cm in 6 of 6), and the ground was missing for a moment when a tile was built again (63 cm before, 0 now). Whoever still ends up under the ground is put back.
+- Memory leak: tile meshes made on worker threads were never freed, about 1.1 GB of main memory and as much on the graphics card per tour of eight places (`-DkTour -DkMem`). Now the number of meshes is the same after each round.
+- Not shared in multiplayer: fallen posts, the road crew, blue lights of a taken patrol car.

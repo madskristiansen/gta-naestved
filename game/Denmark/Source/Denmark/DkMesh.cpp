@@ -316,9 +316,13 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 		}
 	}
 }
+FVector DkPostSize(FName K)
+{ // what gives way to a car: thickness (cm), height (cm), what it takes from the car (kg)
+	static const TMap<FName, FVector> M = { { TEXT("lamp"), FVector(14, 600, 25) }, { TEXT("traffic_signals"), FVector(14, 330, 25) }, { TEXT("flagpole"), FVector(11, 900, 12) }, { TEXT("bollard"), FVector(14, 95, 9) }, { TEXT("give_way"), FVector(6, 290, 5) }, { TEXT("stop"), FVector(6, 290, 5) }, { TEXT("bus_stop"), FVector(7, 280, 8) }, { TEXT("post_box"), FVector(42, 140, 15) }, { TEXT("waste_basket"), FVector(46, 85, 6) }, { TEXT("bench"), FVector(60, 90, 18) } }; const FVector* V = M.Find(K); return V ? *V : FVector::ZeroVector;
+}
 static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 {
-	auto Put = [&](const FString& K, float x, float y, float yaw, float s, float r = 0) { const float z = T.Height(x, y); O.Inst.FindOrAdd(FName(*K)).Add({ V3(x * 100, -y * 100, z * 100), -FMath::RadiansToDegrees(yaw), s }); if (Lod == 0 && r > 0) O.Collision.Box(V3(x, y, z + 1.5f), V3(r, r, 1.6f), yaw, FColor::White); };
+	auto Put = [&](const FString& K, float x, float y, float yaw, float s, float r = 0) { const float z = T.Height(x, y); O.Inst.FindOrAdd(FName(*K)).Add({ V3(x * 100, -y * 100, z * 100), -FMath::RadiansToDegrees(yaw), s }); if (Lod == 0 && r > 0 && DkPostSize(FName(*K)).IsZero()) /* those that give way are kept apart, see ADkWorld::Stakes */ O.Collision.Box(V3(x, y, z + 1.5f), V3(r, r, 1.6f), yaw, FColor::White); };
 	for (const auto& pv : T.Prp)
 	{
 		const auto& p = pv->AsObject(); const FString K = Str(p, TEXT("k")); const float x = Num(p, TEXT("x")), y = Num(p, TEXT("y")), a = Num(p, TEXT("a")), s = Num(p, TEXT("s"), 1), hg = Num(p, TEXT("hgt")); const uint32 h = GetTypeHash(FIntPoint(x * 10, y * 10));
@@ -360,11 +364,11 @@ bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& H)
 	const FString Use = Str(b, TEXT("use")); FRandomStream R((int32)Num(b, TEXT("seed"))); WallStyle(Str(b, TEXT("wall")), R, H.Wall, H.WallCol, Use == TEXT("town")); const float zf = Num(b, TEXT("z")) + .28f; H.Eave = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f) + Num(b, TEXT("eave"), 3);
 	const float area = per * (H.Eave - zf); const float sub = area < 900 ? .24f : area < 2500 ? .34f : .5f; FDkBuilt O; O.M.Reserve(64); for (EDkMat m : { H.Wall, EDkMat::Glass, EDkMat::Trim }) O.M.FindOrAdd(m).Sub = sub; Building(b, 0, O);
 	// inner leaf: a copy of every outer wall piece, moved inwards and turned round
-	H.Floor = -1e9f; V2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f); for (const V2& p : H.Ring) { H.Floor = FMath::Max(H.Floor, T.Height(p.X, p.Y)); lo = V2::Min(lo, p); hi = V2::Max(hi, p); } H.Floor += .05f;
+	H.Floor = -1e9f; V2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f); for (const V2& p : H.Ring) { H.Floor = FMath::Max(H.Floor, T.Height(p.X, p.Y)); lo = V2::Min(lo, p); hi = V2::Max(hi, p); } H.Floor += .05f; H.Low = H.Floor; for (const V2& p : H.Ring) H.Low = FMath::Min(H.Low, T.Height(p.X, p.Y)); const bool cellar = H.Floor - H.Low > .5f; // on a slope there is a room under the floor
 	const FDkSection& W = O.M[H.Wall]; FDkSection In; const FColor ic = Use == TEXT("shed") || Use == TEXT("barn") ? H.WallCol : S(226, 220, 206); const float L = FDkHouse::Leaf * 100; struct FEdge { V2 p, d, n; float l; }; TArray<FEdge> E; for (int32 i = 0; i < H.Ring.Num(); i++) { const V2 p = H.Ring[i], q = H.Ring[(i + 1) % H.Ring.Num()]; const float l = (q - p).Size(); if (l > .05f) { const V2 d = (q - p) / l; E.Add({ p, d, V2(d.Y, -d.X), l }); } }
 	for (int32 k = 0; k + 2 < W.I.Num(); k += 3)
 	{
-		const V3 c = (W.P[W.I[k]] + W.P[W.I[k + 1]] + W.P[W.I[k + 2]]) / 300; const V2 m(c.X, -c.Y); const V3 n(W.N[W.I[k]].X, -W.N[W.I[k]].Y, W.N[W.I[k]].Z); if (c.Z < H.Floor - .05f || c.Z > H.Eave) continue;
+		const V3 c = (W.P[W.I[k]] + W.P[W.I[k + 1]] + W.P[W.I[k + 2]]) / 300; const V2 m(c.X, -c.Y); const V3 n(W.N[W.I[k]].X, -W.N[W.I[k]].Y, W.N[W.I[k]].Z); if (c.Z < (cellar ? H.Low - .5f : H.Floor - .05f) || c.Z > H.Eave) continue;
 		const FEdge* F = E.FindByPredicate([&](const FEdge& e) { const V2 v = m - e.p; const float s = V2::DotProduct(v, e.d); return FMath::Abs(V2::DotProduct(v, e.n)) < .02f && s > 0 && s < e.l && n.X * e.n.X + n.Y * e.n.Y > .98f; }); if (!F) continue; const int32 a = In.P.Num();
 		for (int32 j : { 0, 2, 1 }) { const int32 v = W.I[k + j]; In.P.Add(W.P[v] - W.N[v] * L); In.N.Add(-W.N[v]); In.T.Add(W.T[v]); In.UV.Add(W.UV[v]); In.UV1.Add(V2(0, 0)); In.C.Add(ic); } In.I.Append({ a, a + 1, a + 2 });
 	}
@@ -373,7 +377,7 @@ bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& H)
 	const TArray<TSharedPtr<FJsonValue>>* m; if (!b->TryGetArrayField(TEXT("cap"), m)) b->TryGetArrayField(TEXT("skirt"), m) ; if (b->HasField(TEXT("cap")))
 	{
 		const auto& v = (*m)[0]->AsArray(); const auto& ix = (*m)[1]->AsArray(); const int32 fl = FMath::Clamp((int32)Num(b, TEXT("fl"), 1), 1, 20); const float fh = fl > 1 ? (H.Eave - zf - .2f) / fl : H.Eave - zf; FDkSection& Fl = O.M.FindOrAdd(EDkMat::Wood); FDkSection& Ce = O.M.FindOrAdd(H.Wall != EDkMat::Plaster ? EDkMat::Plaster : EDkMat::Concrete);
-		for (int32 k = 0; k + 2 < ix.Num(); k += 3) { V3 q[3]; for (int32 j = 0; j < 3; j++) { q[j] = Pt(v[(int32)ix[k + j]->AsNumber()]); q[j].Z = H.Floor; } Fl.Face(q[0], q[1], q[2], S(156, 122, 84)); const int32 i = Ce.P.Num(); for (int32 j = 0; j < 3; j++) Ce.Vert(V3(q[j].X, q[j].Y, FMath::Min(zf + fh, H.Eave) - .03f), V3(0, 0, -1), V2(q[j].X, q[j].Y), S(232, 230, 224)); Ce.Tri(i, i + 1, i + 2); }
+		for (int32 k = 0; k + 2 < ix.Num(); k += 3) { V3 q[3]; for (int32 j = 0; j < 3; j++) { q[j] = Pt(v[(int32)ix[k + j]->AsNumber()]); q[j].Z = H.Floor; } Fl.Face(q[0], q[1], q[2], S(156, 122, 84)); const int32 i = Ce.P.Num(); for (int32 j = 0; j < 3; j++) Ce.Vert(V3(q[j].X, q[j].Y, FMath::Min(zf + fh, H.Eave) - .03f), V3(0, 0, -1), V2(q[j].X, q[j].Y), S(232, 230, 224)); Ce.Tri(i, i + 1, i + 2); if (cellar) { const int32 u = Ce.P.Num(); for (int32 j = 0; j < 3; j++) Ce.Vert(V3(q[j].X, q[j].Y, H.Floor - .16f), V3(0, 0, -1), V2(q[j].X, q[j].Y), S(168, 164, 156)); Ce.Tri(u, u + 1, u + 2); } }
 		H.bInside = true;
 	}
 	// furniture along the inside of the walls and in the middle of the rooms

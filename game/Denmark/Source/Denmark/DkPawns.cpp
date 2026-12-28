@@ -1,4 +1,6 @@
 #include "DkPawns.h"
+#include "DkPolice.h"
+#include "Components/PointLightComponent.h"
 #include "DkBreak.h"
 #include "DkPeople.h"
 #include "Animation/AnimSequence.h"
@@ -106,6 +108,7 @@ void ADkCar::Outline(int32 K)
 }
 void ADkCar::Dress(int32 K, const FLinearColor& C)
 {
+	if (Siren) { Siren->Stop(); Siren->DestroyComponent(); Siren = nullptr; } for (UActorComponent* e : Extra) if (IsValid(e)) e->DestroyComponent(); Extra.Empty(); BlueM.Empty(); BlueL.Empty(); bPolice = bBlue = false;
 	Model = K; Colour = C; const FDkModel& m = Spec(); USkeletalMeshComponent* M = GetMesh(); auto* V = Move(); auto Load = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; };
 	Body->EmptyOverrideMaterials(); Body->SetStaticMesh(Load(m.Body)); Glass->EmptyOverrideMaterials(); Glass->SetStaticMesh(Load(m.Glass)); if (K != FDkModel::Own) { const int32 s = Body->GetMaterialIndex(TEXT("Paint")); if (s >= 0) Body->SetMaterial(s, Paint(this, C, Body->GetMaterial(s))); }
 	UStaticMesh* W = Load(m.Wheel); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, s = m.R / mr; const FName Bn[4] = { TEXT("Phys_Wheel_FL"), TEXT("Phys_Wheel_FR"), TEXT("Phys_Wheel_BL"), TEXT("Phys_Wheel_BR") };
@@ -120,6 +123,7 @@ void ADkCar::Dress(int32 K, const FLinearColor& C)
 void ADkCar::Crash()
 {
 	ADkWorld* W = ADkWorld::Get(this); USkeletalMeshComponent* M = GetMesh(); if (!W) return; FDkRam R; R.Vel = M->GetPhysicsLinearVelocity(); R.Dir = R.Vel.GetSafeNormal2D(); if (R.Dir.IsNearlyZero()) return; R.Pos = GetActorLocation() + GetActorForwardVector() * -2; R.Ground = GetActorLocation().Z; R.Half = Spec().HalfW + 6; R.Top = Spec().High - 20; int32 n = 0; const double c = FMath::Abs(R.Dir | GetActorForwardVector()); const float hl = (Spec().HalfL + 5) * c + (Spec().HalfW + 3) * (1 - c);
+	if (const float Po = W->Topple(R, hl); Po > 0) { const double v = R.Vel.Size(), m = Spec().Mass, w = v * m / (m + Po); M->SetPhysicsLinearVelocity(R.Vel * FMath::Max(.6, FMath::Sqrt(FMath::Max(0., w * w - 2 * 9. * Po * 1e4 / m)) / v)); R.Vel = M->GetPhysicsLinearVelocity(); } // a post gives way: a jolt, not a stop
 	const float Kg = W->Ram(R, hl, n); if (Kg > 0) { // the loosened wall has to be set in motion by the car: conservation of momentum, plus the energy it takes to crack it
 		const double v0 = R.Vel.Size(), m = Spec().Mass, v1 = v0 * m / (m + .55 * Kg), e = FMath::Max(0., v1 * v1 - 2 * 14. * Kg * 1e4 / m); const double v = FMath::Sqrt(e); M->SetPhysicsLinearVelocity(R.Vel * (v / v0)); Knocked += Kg; if (Kg > 40) if (ADkPeople* A = ADkPeople::Get(this)) A->Crash(GetActorLocation()); UE_LOG(LogTemp, Display, TEXT("DK crash: %.0f kg of wall, %d loose pieces, %.0f -> %.0f km/h"), Kg, n, v0 * .036, v * .036); }
 }

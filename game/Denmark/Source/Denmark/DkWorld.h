@@ -5,13 +5,15 @@
 #include "DkNav.h"
 #include "DkWorld.generated.h"
 
+/** A lamp post, sign or the like that can be knocked over. */
+struct FDkPost { FName K; FVector P; float Yaw = 0, S = 1; int32 I = 0; TWeakObjectPtr<class UHierarchicalInstancedStaticMeshComponent> H; bool bDown = false; FIntVector Key() const { return FIntVector(FMath::RoundToInt(P.X / 10), FMath::RoundToInt(P.Y / 10), GetTypeHash(K.ToString()) % 9973); } FTransform X() const { return FTransform(FRotator(0, Yaw, 0), P, FVector(S)); } };
 USTRUCT() struct FDkLive
 {
 	GENERATED_BODY()
 	int32 Lod = -1, Want = -1; bool bBusy = false, bMissing = false;
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Comps;
 	UPROPERTY() TObjectPtr<UStaticMesh> Mesh; UPROPERTY() TObjectPtr<UStaticMesh> Pending; UPROPERTY() TObjectPtr<UStaticMesh> Pending2;
-	TSharedPtr<FDkTile> Data; int32 Tris = 0; bool bStale = false; UPROPERTY() TObjectPtr<USceneComponent> Shell; UPROPERTY() TObjectPtr<USceneComponent> Ground; UPROPERTY() TObjectPtr<USceneComponent> Walls;
+	TArray<FDkPost> Posts; UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Stake; TSharedPtr<FDkTile> Data; int32 Tris = 0; bool bStale = false; UPROPERTY() TObjectPtr<USceneComponent> Shell; UPROPERTY() TObjectPtr<USceneComponent> Ground; UPROPERTY() TObjectPtr<USceneComponent> Walls;
 };
 
 /** Streams geographic tiles around the viewer, and owns sun, sky and the road network. */
@@ -29,6 +31,7 @@ public:
 	FVector View = FVector::ZeroVector, Vel = FVector::ZeroVector; TArray<TWeakObjectPtr<AActor>> Keep; // actors that always need solid ground under them
 	/** Lets a car break into houses: call each frame with the car's motion. Returns the mass knocked loose. */
 	float Ram(const struct FDkRam& R, float HalfLen, int32& Bodies); UStaticMesh* BoxMesh(const FVector& SizeCm, EDkMat M, FColor C); UMaterialInterface* Mat(EDkMat M); /** Whether a house here may be opened without closing a nearer one. */ bool Room(const FVector& P) const; static constexpr int32 MaxOpen = 16; int32 HousesOpen() const { return Houses.Num(); } TSharedPtr<FDkTile> Data(const FIntPoint& K) const { const FDkLive* L = Tiles.Find(K); return L ? L->Data : nullptr; }
+	/** Knocks over the posts and signs the car touches; returns the weight it felt. */ float Topple(const struct FDkRam& R, float HalfLen); /** Puts one up again. */ void Raise(const FIntPoint& Tile, const FIntVector& Key); /** The nearest standing one at least Min cm away, and the way along the street. */ /** Tests: have the tile here built again. */ void Again(const FVector2D& EN) { if (FDkLive* L = Tiles.Find(FIntPoint(FMath::FloorToInt(EN.X / 500), FMath::FloorToInt(EN.Y / 500)))) L->bStale = true; } bool FindPost(FName K, const FVector& Near, double Min, FVector& P, FVector& Along) const; UStaticMesh* Prop(FName N);
 	double LastBuildMs = 0, MaxFinishMs = 0;
 private:
 	UPROPERTY() TMap<FIntPoint, FDkLive> Tiles; UPROPERTY() TMap<uint8, TObjectPtr<class UMaterialInterface>> Mats; UPROPERTY() TMap<FName, TObjectPtr<UStaticMesh>> PropMesh;
@@ -37,5 +40,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<class ADkHouse>> Houses; TMap<FIntPoint, TSet<int32>> Broken; TSet<uint64> Opening; void Open(const FIntPoint& K, int32 Index, const FVector& Near);
 	struct FSwap { FIntPoint K; int32 Index; FVector Near; TSharedPtr<FDkHouse> H; TWeakObjectPtr<UStaticMeshComponent> Shell; TWeakObjectPtr<class UProceduralMeshComponent> Walls; double T; }; TArray<FSwap> Swaps; void Swap(); UStaticMeshComponent* AddShell(FDkLive& L, UStaticMesh* M, const FDkBuilt& B, const FVector& Loc, bool bShow);
 	int32 Running = 0; TSharedPtr<bool> Alive; double Scan = 0;
-	void Start(const FIntPoint& K, int32 Lod); void Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSharedPtr<FDkBuilt> B, TSharedPtr<FDkBuilt> B2); void Drop(FDkLive& L); UStaticMesh* Prop(FName N); static int32 LodAt(double D, int32 Cur);
+	void Start(const FIntPoint& K, int32 Lod); void Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSharedPtr<FDkBuilt> B, TSharedPtr<FDkBuilt> B2); struct FOldGround { TWeakObjectPtr<UProceduralMeshComponent> Old, New; double T; }; TArray<FOldGround> Fading; void Drop(FDkLive& L); void Stakes(FDkLive& L, const FIntPoint& K); void Show(FDkPost& P, bool bUp); TMap<FIntPoint, TSet<FIntVector>> Fallen; static int32 LodAt(double D, int32 Cur);
 };
