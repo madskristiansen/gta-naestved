@@ -1,14 +1,14 @@
 {
- "build": 6,
- "version": "0.6",
- "notes": "Næstved Politi: patruljevogne med blå blink og sirene. De måler farten og giver bøder efter de rigtige takster.\nFolk ringer til politiet, hvis du påkører nogen. Hold ind og stop, eller stik af.\nDen rigtige politistation ved Parkvej har fået skilt og patruljevogne.",
+ "build": 7,
+ "version": "0.7",
+ "notes": "Lygtepæle og skilte vælter, når du rammer dem, og kommunen kommer i orange veste og rejser dem igen.\nTager du en politibil, forbliver den en politibil. B tænder blå blink og sirene.\nRettet: Man kunne falde gennem jorden i smadrede huse, og spillet brugte mere og mere hukommelse.",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "c68719c3050f83610ef2d2f70d27af8525101a88fcc4d6e4fcadae3fba70b9a1",
-   "sha256": "abbb70e5f609dbedd1de2f0a0186808d49491254db8cca960c8f051843977461",
-   "size": 149848386,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/game.zip"
+   "tree": "efdd35abcc66054d182eeed829a919aa6f3ad16c032fe274717e484fa3512cdd",
+   "sha256": "e9fa5a2c1022865604f547b32eea9932b69c6ec6393a6a066a2b3c02d0db96e8",
+   "size": 149889285,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/game.zip"
   },
   {
    "name": "engine.zip",
@@ -19,32 +19,52 @@
   },
   {
    "name": "content.zip",
-   "tree": "4fcfa6df868e35340b3bbed2341e98b353f0ee754b5602542b8663228d35e6db",
-   "sha256": "6d89506ce577ccb423a2a148330a449c650fed0506e9b2f8c8a546a305acd945",
-   "size": 502030772,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/content.zip"
+   "tree": "9de71b3c58a3331ca05267ae425bdfbc981b5bb4149b2edc82be87d1756af75f",
+   "sha256": "3227d6629af7ab2c40083909164b6e79ee9c46ab4b65b075000008f4efb552fa",
+   "size": 502147037,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/content.zip"
   },
   {
    "name": "map.zip",
-   "tree": "a15200ba51a5a078dbdd47a2908f4805845764fb2125454119c7be5bc2e8f0f6",
-   "sha256": "aa1b321a2e52e770697bfe2808408c2972b8b513c8aa25dd2a41c3eaa0645c20",
-   "size": 162462894,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/map.zip"
+   "tree": "dd74ac2a4033b9e71c0a33ac9b8a253d293123f72e077c68af390df04981edc4",
+   "sha256": "792439757f68b43d66d0209dd1273794be8c186de2f011587831811e13db48f3",
+   "size": 163036322,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/map.zip"
   }
  ],
  "patches": [
   {
    "name": "game.zip",
-   "from": "083a44851f8fa3f0152eb5158820b32cb0a72f350c658656120786e5dbec1665",
-   "file": "game-from-083a44851f.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/game-from-083a44851f.dkp",
-   "size": 17008863,
-   "sha256": "430c6cb90247b2888c3b35117eba7124b9bbfaa0db1fe24e405ccee0480cf33f",
+   "from": "c68719c3050f83610ef2d2f70d27af8525101a88fcc4d6e4fcadae3fba70b9a1",
+   "file": "game-from-c68719c305.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/game-from-c68719c305.dkp",
+   "size": 16719068,
+   "sha256": "3bfedc61f165363d271840623ae87cb760e71c8c23dd68416eec458bf40ee3e3",
    "files": [
     {
      "p": "LAES MIG.txt",
-     "size": 1916,
-     "sha256": "4b13806b7e052bd315fe84d9df50bd2eeee767abf3ad3111a28c12eda9c54e9d"
+     "size": 2073,
+     "sha256": "0bc6f6475bc1196c120237d684375e7d245d8ded28cd522f06aa95db18708379"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 369094144,
+     "sha256": "d99f69d82fa9432d816f22778546e60cee601d80a237a79f14e5be551fe23da1"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "083a44851f8fa3f0152eb5158820b32cb0a72f350c658656120786e5dbec1665",
+   "file": "game-from-083a44851f.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/game-from-083a44851f.dkp",
+   "size": 17543963,
+   "sha256": "5e7677be9add9eb51cff0b8a4e4d792ba1eaf4f31071abf62934e52afe36320a",
+   "files": [
+    {
+     "p": "LAES MIG.txt",
+     "size": 2073,
+     "sha256": "0bc6f6475bc1196c120237d684375e7d245d8ded28cd522f06aa95db18708379"
     },
     {
      "p": "LICENSES.md",
@@ -53,8 +73,8 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369014272,
-     "sha256": "1a963c02f67af61b370169ad3641b91fe5e4fdbc9d702161c352b05830373c97"
+     "size": 369094144,
+     "sha256": "d99f69d82fa9432d816f22778546e60cee601d80a237a79f14e5be551fe23da1"
     }
    ]
   },
@@ -62,14 +82,14 @@
    "name": "game.zip",
    "from": "87bffa006c211a2ac4d57cdd6be09e414c6def6ccf953adc5798bc3c1f5e6936",
    "file": "game-from-87bffa006c.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/game-from-87bffa006c.dkp",
-   "size": 17627159,
-   "sha256": "1684a8cdfa73f3f82d24587da41b305d97aff1f584c37c98f96760805332c09d",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/game-from-87bffa006c.dkp",
+   "size": 17009913,
+   "sha256": "4c499a148f7fd9b7a23d8c58f2e7021ed0277b9a18770d1e70ddbbd2bc7464f9",
    "files": [
     {
      "p": "LAES MIG.txt",
-     "size": 1916,
-     "sha256": "4b13806b7e052bd315fe84d9df50bd2eeee767abf3ad3111a28c12eda9c54e9d"
+     "size": 2073,
+     "sha256": "0bc6f6475bc1196c120237d684375e7d245d8ded28cd522f06aa95db18708379"
     },
     {
      "p": "LICENSES.md",
@@ -78,8 +98,33 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369014272,
-     "sha256": "1a963c02f67af61b370169ad3641b91fe5e4fdbc9d702161c352b05830373c97"
+     "size": 369094144,
+     "sha256": "d99f69d82fa9432d816f22778546e60cee601d80a237a79f14e5be551fe23da1"
+    }
+   ]
+  },
+  {
+   "name": "content.zip",
+   "from": "4fcfa6df868e35340b3bbed2341e98b353f0ee754b5602542b8663228d35e6db",
+   "file": "content-from-4fcfa6df86.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/content-from-4fcfa6df86.dkp",
+   "size": 633420,
+   "sha256": "bacefd303503aa60f1695fe3f44cb41e9b3401c6eed9a964811a6bbe081fa524",
+   "files": [
+    {
+     "p": "Denmark/Content/Paks/Denmark-Windows.pak",
+     "size": 11719044,
+     "sha256": "d79593845313af01763d9835c131a924d2d902a27471afa3434ee93e02aa648b"
+    },
+    {
+     "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
+     "size": 486811856,
+     "sha256": "60957e64a4904daee85ef8ab19354295cf31e7376aa135ca82e44f2abc0ff2ca"
+    },
+    {
+     "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
+     "size": 364386,
+     "sha256": "a3bfde88afe810200a3552939288193d4c7e6ce7e1bf692c99774fe0f5db8743"
     }
    ]
   },
@@ -87,24 +132,24 @@
    "name": "content.zip",
    "from": "eb67eac8a6e32ffb2138a9f2f554170890575e690890109a8cb60bc44d62d85a",
    "file": "content-from-eb67eac8a6.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/content-from-eb67eac8a6.dkp",
-   "size": 581902,
-   "sha256": "d99e65de803c04ab6d12e72a6a4426eea30ce6f651a516dd6e44fd757856715d",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/content-from-eb67eac8a6.dkp",
+   "size": 756566,
+   "sha256": "84d276602f8ba1441bc408af227ee25d607e38b6db2ef679c6dc2da99653b6b1",
    "files": [
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.pak",
-     "size": 11716996,
-     "sha256": "4c7004a0f3fafaa6e6c2882341f5d9ff8733acffea7e57ff6956de7c886bf2a7"
+     "size": 11719044,
+     "sha256": "d79593845313af01763d9835c131a924d2d902a27471afa3434ee93e02aa648b"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
-     "size": 486696944,
-     "sha256": "f6bc23b006aaf5602bdda29c2102395df7eb6484b813eb8ef83a20de70d3b77a"
+     "size": 486811856,
+     "sha256": "60957e64a4904daee85ef8ab19354295cf31e7376aa135ca82e44f2abc0ff2ca"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
-     "size": 363069,
-     "sha256": "f9b264b7a0faec5294202e92088bc2035e358a80f9a483ca8607aae856e4f53c"
+     "size": 364386,
+     "sha256": "a3bfde88afe810200a3552939288193d4c7e6ce7e1bf692c99774fe0f5db8743"
     }
    ]
   },
@@ -112,49 +157,69 @@
    "name": "content.zip",
    "from": "d740211be1e225ed9c34a6e609879f791c5eaaf285829b48ee617190b6d23870",
    "file": "content-from-d740211be1.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/content-from-d740211be1.dkp",
-   "size": 9491097,
-   "sha256": "e7bf88da9cd6850e9d92d3a43bbb5190b42a4f9348bc7853460d6922e56ffead",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/content-from-d740211be1.dkp",
+   "size": 9601591,
+   "sha256": "f18d7cfde6b60986d70be673f9d7555b5f0348c76e9e82e72e427e3eec4af8d3",
    "files": [
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.pak",
-     "size": 11716996,
-     "sha256": "4c7004a0f3fafaa6e6c2882341f5d9ff8733acffea7e57ff6956de7c886bf2a7"
+     "size": 11719044,
+     "sha256": "d79593845313af01763d9835c131a924d2d902a27471afa3434ee93e02aa648b"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
-     "size": 486696944,
-     "sha256": "f6bc23b006aaf5602bdda29c2102395df7eb6484b813eb8ef83a20de70d3b77a"
+     "size": 486811856,
+     "sha256": "60957e64a4904daee85ef8ab19354295cf31e7376aa135ca82e44f2abc0ff2ca"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
-     "size": 363069,
-     "sha256": "f9b264b7a0faec5294202e92088bc2035e358a80f9a483ca8607aae856e4f53c"
+     "size": 364386,
+     "sha256": "a3bfde88afe810200a3552939288193d4c7e6ce7e1bf692c99774fe0f5db8743"
     }
    ]
   },
   {
-   "name": "content.zip",
-   "from": "915eaaed9e462ed0d02acbb90f7e9f381dd2c8d6d7a1290d70f95965b084c57d",
-   "file": "content-from-915eaaed9e.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/content-from-915eaaed9e.dkp",
-   "size": 11649472,
-   "sha256": "788bf82add770605db5c3b95a691a66d939a8aa5190e9ada3c279a86cf774335",
+   "name": "map.zip",
+   "from": "a15200ba51a5a078dbdd47a2908f4805845764fb2125454119c7be5bc2e8f0f6",
+   "file": "map-from-a15200ba51.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/map-from-a15200ba51.dkp",
+   "size": 577384,
+   "sha256": "36346173bb039c63859dc2ac7277113dfb64db6da1b9f6d1b67312cfd204ae65",
    "files": [
     {
-     "p": "Denmark/Content/Paks/Denmark-Windows.pak",
-     "size": 11716996,
-     "sha256": "4c7004a0f3fafaa6e6c2882341f5d9ff8733acffea7e57ff6956de7c886bf2a7"
+     "p": "data/world/npc/crew_done_16dabf46.wav",
+     "size": 92204,
+     "sha256": "0996557f9c937a84096581ade4e9ea6a5b7f0ae0c51293325c5114e844c051a6"
     },
     {
-     "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
-     "size": 486696944,
-     "sha256": "f6bc23b006aaf5602bdda29c2102395df7eb6484b813eb8ef83a20de70d3b77a"
+     "p": "data/world/npc/crew_done_523765f1.wav",
+     "size": 105516,
+     "sha256": "3391ff013db308103964c5b11492badc8b92decde405a5f9fb8d03bf161c89a1"
     },
     {
-     "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
-     "size": 363069,
-     "sha256": "f9b264b7a0faec5294202e92088bc2035e358a80f9a483ca8607aae856e4f53c"
+     "p": "data/world/npc/crew_done_8f473a29.wav",
+     "size": 108076,
+     "sha256": "f0e62a1ee0cc0ad24d86a2bf9ad2a3ace38e3b2de483ae364d02638ba0dc6498"
+    },
+    {
+     "p": "data/world/npc/crew_look_366275fe.wav",
+     "size": 93740,
+     "sha256": "709488a984d0a3fae4ac1bc6d74fe081e0e2c5f24b77eb7d6fba649441ab170b"
+    },
+    {
+     "p": "data/world/npc/crew_look_8ba777b2.wav",
+     "size": 106028,
+     "sha256": "557197d340dbb2759a55adad8ecdd29ae9f1c8c9e69d7c7c22518909208c5a82"
+    },
+    {
+     "p": "data/world/npc/crew_look_f991c87d.wav",
+     "size": 129068,
+     "sha256": "4370cf1c6dc8143c3d1e181248c353d975eac1f5c97d047c4d79fed9a24f794e"
+    },
+    {
+     "p": "data/world/npc/talk.json",
+     "size": 8959,
+     "sha256": "42e63d83c19768a888670628624829f36e54e2709c97bbc8cc59e8361d1cdf82"
     }
    ]
   },
@@ -162,9 +227,9 @@
    "name": "map.zip",
    "from": "4ce5ab958af59442896b517069a6921e15417eafe0e58fc05bfb683995d42e47",
    "file": "map-from-4ce5ab958a.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/map-from-4ce5ab958a.dkp",
-   "size": 723842,
-   "sha256": "c134a779b0a1d93e006a58e0e80d366bf8338fc4e90284a9a95af10d0e3c295b",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/map-from-4ce5ab958a.dkp",
+   "size": 1296945,
+   "sha256": "e6e43ca9c7d5ef693566c1d897150852a4532ab1085aba9d16d9a12409a48806",
    "files": [
     {
      "p": "data/world/npc/cop_arrest_52b86d36.wav",
@@ -197,9 +262,39 @@
      "sha256": "b81b2f734decf5daf4815cb40d42064f708589d9c6cb2db074425596e161ff18"
     },
     {
+     "p": "data/world/npc/crew_done_16dabf46.wav",
+     "size": 92204,
+     "sha256": "0996557f9c937a84096581ade4e9ea6a5b7f0ae0c51293325c5114e844c051a6"
+    },
+    {
+     "p": "data/world/npc/crew_done_523765f1.wav",
+     "size": 105516,
+     "sha256": "3391ff013db308103964c5b11492badc8b92decde405a5f9fb8d03bf161c89a1"
+    },
+    {
+     "p": "data/world/npc/crew_done_8f473a29.wav",
+     "size": 108076,
+     "sha256": "f0e62a1ee0cc0ad24d86a2bf9ad2a3ace38e3b2de483ae364d02638ba0dc6498"
+    },
+    {
+     "p": "data/world/npc/crew_look_366275fe.wav",
+     "size": 93740,
+     "sha256": "709488a984d0a3fae4ac1bc6d74fe081e0e2c5f24b77eb7d6fba649441ab170b"
+    },
+    {
+     "p": "data/world/npc/crew_look_8ba777b2.wav",
+     "size": 106028,
+     "sha256": "557197d340dbb2759a55adad8ecdd29ae9f1c8c9e69d7c7c22518909208c5a82"
+    },
+    {
+     "p": "data/world/npc/crew_look_f991c87d.wav",
+     "size": 129068,
+     "sha256": "4370cf1c6dc8143c3d1e181248c353d975eac1f5c97d047c4d79fed9a24f794e"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 8284,
-     "sha256": "3e88d6a760885a9b9a7c5c904525e5243dc93b33416785c507ae92ec50864a81"
+     "size": 8959,
+     "sha256": "42e63d83c19768a888670628624829f36e54e2709c97bbc8cc59e8361d1cdf82"
     },
     {
      "p": "data/world/regions/sydsj/sites.json.gz",
@@ -212,9 +307,9 @@
    "name": "map.zip",
    "from": "4ca062ba597ef37d2c7328b5b34e9ffd333fe7e3a6913d2465e89ba417097100",
    "file": "map-from-4ca062ba59.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v6/map-from-4ca062ba59.dkp",
-   "size": 1007019,
-   "sha256": "47a90a066ef3b659ddbe1b191c80efbe4d5f1fc5fa9189296b1a75628ac6c588",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v7/map-from-4ca062ba59.dkp",
+   "size": 1580131,
+   "sha256": "928bf379105f9b5d665f25f29e7b5f2910ab4a3dc87d0315684c45be732b225c",
    "files": [
     {
      "p": "data/world/npc/cop_arrest_52b86d36.wav",
@@ -247,9 +342,39 @@
      "sha256": "b81b2f734decf5daf4815cb40d42064f708589d9c6cb2db074425596e161ff18"
     },
     {
+     "p": "data/world/npc/crew_done_16dabf46.wav",
+     "size": 92204,
+     "sha256": "0996557f9c937a84096581ade4e9ea6a5b7f0ae0c51293325c5114e844c051a6"
+    },
+    {
+     "p": "data/world/npc/crew_done_523765f1.wav",
+     "size": 105516,
+     "sha256": "3391ff013db308103964c5b11492badc8b92decde405a5f9fb8d03bf161c89a1"
+    },
+    {
+     "p": "data/world/npc/crew_done_8f473a29.wav",
+     "size": 108076,
+     "sha256": "f0e62a1ee0cc0ad24d86a2bf9ad2a3ace38e3b2de483ae364d02638ba0dc6498"
+    },
+    {
+     "p": "data/world/npc/crew_look_366275fe.wav",
+     "size": 93740,
+     "sha256": "709488a984d0a3fae4ac1bc6d74fe081e0e2c5f24b77eb7d6fba649441ab170b"
+    },
+    {
+     "p": "data/world/npc/crew_look_8ba777b2.wav",
+     "size": 106028,
+     "sha256": "557197d340dbb2759a55adad8ecdd29ae9f1c8c9e69d7c7c22518909208c5a82"
+    },
+    {
+     "p": "data/world/npc/crew_look_f991c87d.wav",
+     "size": 129068,
+     "sha256": "4370cf1c6dc8143c3d1e181248c353d975eac1f5c97d047c4d79fed9a24f794e"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 8284,
-     "sha256": "3e88d6a760885a9b9a7c5c904525e5243dc93b33416785c507ae92ec50864a81"
+     "size": 8959,
+     "sha256": "42e63d83c19768a888670628624829f36e54e2709c97bbc8cc59e8361d1cdf82"
     },
     {
      "p": "data/world/regions/sydsj/sites.json.gz",
