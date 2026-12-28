@@ -1,4 +1,5 @@
 #include "DkLife.h"
+#include "DkNet.h"
 #include "DkGirl.h"
 #include "DkGeo.h"
 #include "DkTrain.h"
@@ -116,6 +117,7 @@ void ADkTraffic::Tick(float Dt)
 {
 	Super::Tick(Dt); ADkWorld* W = ADkWorld::Get(this); const APlayerController* PC = GetWorld()->GetFirstPlayerController(); const APawn* Me = PC ? PC->GetPawn() : nullptr; if (!W || !Me) return; const FVector L = Me->GetActorLocation(); const FVector2D C = DkGeo::ToEN(L), F(Me->GetActorForwardVector().X, -Me->GetActorForwardVector().Y), Vm(Me->GetVelocity().X / 100, -Me->GetVelocity().Y / 100); const ADkCar* Car = Cast<ADkCar>(Me);
 	struct FThing { FVector2D P, V; float R; const AActor* A; }; TArray<FThing> Th; for (TActorIterator<ADkCar> I(GetWorld()); I; ++I) Th.Add({ DkGeo::ToEN(I->GetActorLocation()), FVector2D(I->GetVelocity().X, -I->GetVelocity().Y) / 100, I->Spec().HalfL / 100, *I }); if (!Car && L.Z < 250000) Th.Add({ C, Vm, .5f, Me }); for (TActorIterator<ADkGirl> I(GetWorld()); I; ++I) if (!I->IsHidden() && !I->bSeat) Th.Add({ DkGeo::ToEN(I->GetActorLocation()), FVector2D::ZeroVector, .5f, *I }); if (ADkPeople* P = ADkPeople::Get(this)) for (const FVector& q : P->Places()) Th.Add({ DkGeo::ToEN(q), FVector2D::ZeroVector, .4f, nullptr }); for (ADkRoadCar* A : Cars) if (IsValid(A)) Th.Add({ A->EN, A->bLoose ? FVector2D(A->GetVelocity().X, -A->GetVelocity().Y) / 100 : A->Dir * A->V, A->Half / 100, A });
+	for (TActorIterator<ADkGuest> I(GetWorld()); I; ++I) if (I->bAny && !I->IsHidden()) { const FDkState& q = I->S; Th.Add({ DkGeo::ToEN(FVector(q.Car[0], q.Car[1], 0)), FVector2D(q.CarV[0], -q.CarV[1]) / 100, FDkModel::Get(q.Model).HalfL / 100, *I }); if (!q.Kind) Th.Add({ DkGeo::ToEN(FVector(q.P[0], q.P[1], 0)), FVector2D::ZeroVector, .5f, *I }); } // other players
 	if (const ADkTrains* Tr = ADkTrains::Get(this)) for (const auto& q : Tr->Shut) for (float o : { -1.6f, 1.6f }) Th.Add({ q.P + FVector2D(-q.D.Y, q.D.X) * o, FVector2D::ZeroVector, q.Half, nullptr }); // closed barriers
 	for (int32 i = Cars.Num(); i--;)
 	{

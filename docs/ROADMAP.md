@@ -123,3 +123,10 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - `server/check_sync.py` compares the packets in the game's source with those of the server and refuses a changed packet with an unchanged version number. `release.py` will not publish when it fails. Order of an update: release the game first, then the server.
 - Checked with `-DkLook`: three stand-in players with different figures, a server restart in the middle (back after 5 s), a newer server, and an older server that is replaced. Not checked: two real computers, and the update itself while joined.
 - Known limits: the figures are the same as among the passers-by, all of them men; clothes cannot be coloured; companions of others are not seen in cars, planes and rides.
+
+### Players run by the computer, and where everybody is (2026-12-28)
+- Five players marked "(bot)" drive between real addresses along the real roads, park, take a walk and drive on. They are there while at most one other real player is, and can be switched off under O.
+- They follow the clock, not the network: the way and the place are worked out from the time and the map, so everybody with the same map version and a correct clock sees them in the same places, and the server does nothing. Each game holds them back a little for whoever is in front of them, so they can differ by some seconds.
+- Maps: a dot for every other player, and an arrow at the edge towards those who are outside it. Traffic now brakes for other players and their cars.
+- Checked with `-DkBots`: driving, parking, walking and maps by picture and log; with one stand-in player they stay, with three they leave. Not checked: two real computers side by side.
+- Known limits: they do not talk, break nothing, do not notice being hit, and may turn round on the spot when a new trip starts the other way.
