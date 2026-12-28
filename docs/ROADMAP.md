@@ -96,3 +96,13 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Falling through the ground, two causes: rubble and the floor above pressed people through the surface where a house on a slope has a room under its floor (reproduced with `-DkHoleTest`, now 0 cm in 6 of 6), and the ground was missing for a moment when a tile was built again (63 cm before, 0 now). Whoever still ends up under the ground is put back.
 - Memory leak: tile meshes made on worker threads were never freed, about 1.1 GB of main memory and as much on the graphics card per tour of eight places (`-DkTour -DkMem`). Now the number of meshes is the same after each round.
 - Not shared in multiplayer: fallen posts, the road crew, blue lights of a taken patrol car.
+
+### BonBon-Land, garden centre, seats (2026-12-28)
+- `pipeline/park.py` turns the mapped track plans into rides with height, banking and a speed for every half metre, worked out from gravity, friction, lifts and brakes; `DkPark` builds and moves them. 22 rides can be ridden: 10 tracks and 12 others. Heights between the published figures are inferred.
+- Checked with `-DkPark`: all 22 boarded and photographed at two points each. Two were ridden to the end: Vild-Svinet (71 km/h, 22.6 m; published 72-73 km/h, 22 m) and Hundeprutten (27 km/h). The others only at those points, not from start to finish.
+- Known differences: Viktor Vandorm is 580 m on the map against 750 m published; the hardest bend of Vild-Svinet reaches about 5.5 g for a moment, more than a real one. Only the three play areas (fort, pirate tower, giant sweets) cannot be ridden. Queues are not simulated and other visitors are few.
+- In a shared world every player has their own trains.
+- Billigblomst: glass roofs on the mapped glasshouses, 135 plant tables outside, a shop inside.
+- Father and daughter are seen sitting in boats, planes, rides and cars with clear windows. Checked with `-DkFly` for all four kinds of boat and the aeroplane, by picture..
+- Fixed: an aeroplane with the wind behind it got no thrust and stood still at full throttle. Now airborne after 383 m with 8 m/s behind it (`-DkWindTo`).
+- Fixed: the game crashed in about half of the shops when the shopkeeper greeted (negative number from a name hash).

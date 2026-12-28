@@ -55,7 +55,7 @@ void ADkPerson::Setup(int32 InWho, int32 Look, int32 InEdge, float At, bool bFor
 	bStuck = !Clear(S); FVector2D d; const FVector2D p = Point(S, &d); double z = 0; ADkWorld::Get(this)->Ground(p, z); Yaw = FMath::RadiansToDegrees(FMath::Atan2(-d.Y, d.X)); SetActorLocationAndRotation(DkGeo::ToWorld(p.X, p.Y, z) + FVector(0, 0, 90), FRotator(0, Yaw, 0)); Anim(TEXT("walk"));
 }
 void ADkPerson::Stand(int32 InWho, int32 Look, const FVector& Feet, float InYaw)
-{ // somebody who stays where they are, such as a shopkeeper
+{ InWho &= 0x7fffffff; Look &= 0x7fffffff; /* both come from hashes and pick from lists */ // somebody who stays where they are, such as a shopkeeper
 	Setup(InWho, Look, 0, 0, true); bPost = true; bStuck = false; Yaw = PostYaw = InYaw; SetActorLocationAndRotation(Feet + FVector(0, 0, 90), FRotator(0, InYaw, 0)); Anim(TEXT("idle"));
 }
 void ADkPerson::Say(const FString& K, int32 Pick)

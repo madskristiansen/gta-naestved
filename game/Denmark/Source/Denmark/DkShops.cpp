@@ -1,5 +1,6 @@
 #include "DkShops.h"
 #include "DkGeo.h"
+#include "DkPark.h"
 #include "DkPawns.h"
 #include "DkPeople.h"
 #include "DkWorld.h"
@@ -18,7 +19,7 @@ static const double ROOM_Z = 300000; // cm: where the rooms stand
 ADkShops::ADkShops() { PrimaryActorTick.bCanEverTick = true; SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root"))); TextM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultTextMaterialOpaque.DefaultTextMaterialOpaque")); Font = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/RobotoDistanceField.RobotoDistanceField")); }
 void ADkShops::BeginPlay()
 {
-	Super::BeginPlay(); TSharedPtr<FJsonObject> J; if (!DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("sites.json.gz"), J)) return; const TArray<TSharedPtr<FJsonValue>>* A; if (!J->TryGetArrayField(TEXT("shops"), A)) return; for (const auto& v : *A) { const auto& a = v->AsArray(); FShop S; S.Name = a[0]->AsString(); S.Kind = a[1]->AsString(); S.EN = FVector2D(a[2]->AsNumber(), a[3]->AsNumber()); S.Yaw = -a[4]->AsNumber(); S.Area = a[5]->AsNumber(); List.Add(S); } UE_LOG(LogTemp, Display, TEXT("DK shops: %d"), List.Num());
+	Super::BeginPlay(); TSharedPtr<FJsonObject> J; if (!DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("sites.json.gz"), J)) return; const TArray<TSharedPtr<FJsonValue>>* A; if (!J->TryGetArrayField(TEXT("shops"), A)) return; for (const auto& v : *A) { const auto& a = v->AsArray(); FShop S; S.Name = a[0]->AsString(); S.Kind = a[1]->AsString(); const TArray<TSharedPtr<FJsonValue>>* No; if (const auto& Pk = DkPark::Map().J) if (Pk->TryGetArrayField(TEXT("noshop"), No) && No->ContainsByPredicate([&](const TSharedPtr<FJsonValue>& q) { return q->AsString() == S.Name; })) continue; /* its house had to make way for a ride */ S.EN = FVector2D(a[2]->AsNumber(), a[3]->AsNumber()); S.Yaw = -a[4]->AsNumber(); S.Area = a[5]->AsNumber(); if (S.Kind == TEXT("garden_centre")) if (const auto& Pk = DkPark::Map().J) for (const auto& g : Pk->GetArrayField(TEXT("gardens"))) { const auto& f = g->AsObject()->GetArrayField(TEXT("front")); const FVector2D q(f[0]->AsNumber(), f[1]->AsNumber()); if ((q - S.EN).Size() < 120) { S.EN = q; S.Yaw = -f[3]->AsNumber(); S.Area = 700; } } List.Add(S); } UE_LOG(LogTemp, Display, TEXT("DK shops: %d"), List.Num());
 }
 int32 ADkShops::Find(const FString& N) const { return List.IndexOfByPredicate([&](const FShop& S) { return S.Name == N; }); }
 void ADkShops::Front(int32 I, FVector& P, float& Yaw) const { const FShop& S = List[I]; const FVector n = FRotator(0, S.Yaw, 0).Vector(); double z = 0; const FVector w = DkGeo::ToWorld(S.EN.X, S.EN.Y, 0) + n * 160; ADkWorld::Get(this)->Ground(DkGeo::ToEN(w), z); P = FVector(w.X, w.Y, z * 100); Yaw = S.Yaw + 180; }
@@ -74,6 +75,11 @@ void ADkShops::Build(const FShop& S)
 		for (int32 s = -1; s <= 1; s += 2) for (int32 k = 0; k < 2; k++) { const float z = 95 + k * 100, y = s * (W / 2 - 32); B(EDkMat::Metal, Steel, FVector(D / 2 + 60, y, z + 5), FVector(D - 420, 3, 3)); for (float x = 280; x < D - 160;) { const FColor C = Pal[R.RandRange(0, 11)]; for (int32 q = R.RandRange(4, 10); q-- && x < D - 160; x += 6) B(EDkMat::Trim, C, FVector(x, y, z - 35 + R.FRandRange(-3, 3)), FVector(3.5f, 46, 72)); x += 8; } }
 		for (float x = 340; x < D - 380; x += 330) for (int32 s = -1; s <= 1; s += 2) { if (W < 700 && s > 0) continue; const float y = W < 700 ? 0 : s * W * .17f; B(EDkMat::Wood, Wood, FVector(x, y, 38), FVector(130, 90, 76), true); for (int32 q = 0; q < 6; q++) for (int32 h = R.RandRange(2, 6); h--;) B(EDkMat::Trim, Pal[(q * 5 + h * (q % 2)) % 12], FVector(x - 42 + (q % 3) * 42, y - 20 + (q / 3) * 40, 79 + h * 4), FVector(34, 30, 3.5f)); }
 		B(EDkMat::Wood, Wood, FVector(D - 190, 0, 50), FVector(70, 220, 100), true); B(EDkMat::Trim, Dark, FVector(D - 190, 50, 114), FVector(8, 34, 26)); 
+	}
+	else if (S.Kind == TEXT("garden_centre"))
+	{ // long tables with pot plants under a white frame, sacks of soil, a till
+		for (float y = -W / 2 + 170; y < W / 2 - 100; y += 300) for (float x = 460; x < D - 380; x += 250) { UStaticMeshComponent* Q = NewObject<UStaticMeshComponent>(this); Q->SetStaticMesh(DkPark::Plants(this, R.RandRange(0, 2))); Q->SetCollisionEnabled(ECollisionEnabled::NoCollision); Q->SetupAttachment(RootComponent); Q->RegisterComponent(); Q->SetWorldLocation(O + FVector(x, y, 0)); Room.Add(Q); UBoxComponent* K = NewObject<UBoxComponent>(this); K->SetBoxExtent(FVector(115, 58, 45)); K->SetCollisionProfileName(TEXT("BlockAll")); K->SetupAttachment(RootComponent); K->RegisterComponent(); K->SetWorldLocation(O + FVector(x, y, 45)); Room.Add(K); }
+		for (float x = 300; x < D; x += 420) B(EDkMat::Trim, White, FVector(x, 0, H - 22), FVector(12, W, 16)); for (int32 i = 0; i < 6; i++) for (int32 k = 0; k < 5; k++) B(EDkMat::Trim, i % 2 ? FColor(60, 110, 50) : FColor(150, 95, 40), FVector(D - 70, -W / 2 + 90 + i * 75, 9 + k * 17), FVector(95, 66, 15), k == 0); B(EDkMat::Wood, Wood, FVector(240, W / 2 - 200, 48), FVector(70, 230, 96), true); B(EDkMat::Trim, Dark, FVector(240, W / 2 - 190, 110), FVector(8, 34, 26)); Clerk = FVector(320, W / 2 - 200, 0);
 	}
 	else if (hair)
 	{

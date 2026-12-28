@@ -9,6 +9,9 @@ T = {
  "girl_fast": ["Faaar! Du kører alt for stærkt! | Far! Du kører alt for stærkt!", "Far, sæt farten ned!", "Far! Nu stopper du altså!", "Far, der er altså fartgrænse her!", "Aaah! Ikke så hurtigt, far! | Ah! Ikke så hurtigt, far!", "Far, politiet kommer efter os!", "Jeg får ondt i maven, når du kører så stærkt."],
  "girl_crash": ["Far! Pas nu på!", "Av! Far, kig dog på vejen!", "Uha, det bliver dyrt, far."],
  "girl_car": ["Er vi der snart?", "Må jeg vælge musikken? Tryk på Q! | Må jeg vælge musikken? Tryk på ku!", "Kan vi ikke køre til BonBon-Land? | Kan vi ikke køre til Bonbonland?", "Må jeg sidde foran igen i morgen?", "Jeg skal tisse."],
+ "girl_ride": ["Juhuuu! | Juhuu!", "Igen! Igen, far!", "Se mig, far! Uden hænder!", "Det kilder i maven!", "Aaah! Det går stærkt! | Ah! Det går stærkt!", "Kan vi prøve den en gang til?"],
+ "girl_boat": ["Må jeg styre, far?", "Se, far, en svane!", "Vandet er koldt!", "Sejler vi helt til Sverige?"],
+ "girl_fly": ["Jeg kan se vores hus!", "Bilerne ligner legetøj!", "Mine ører siger pop!", "Er vi oppe i skyerne nu?"],
  "girl_walk": ["Far, må vi få en is?", "Vent på mig!", "Hvor skal vi hen?", "Skal vi løbe om kap?", "Må vi gå i Bilka?", "Skal jeg skifte tøj? Tryk på G! | Skal jeg skifte tøj? Tryk på ge!"],
 }
 UP, TRACT, LIVELY = 2.25, 1.24, 1.25

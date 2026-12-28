@@ -1,6 +1,7 @@
 #include "DkCraft.h"
 #include "DkBreak.h"
 #include "DkGeo.h"
+#include "DkPark.h"
 #include "DkPeople.h"
 #include "DkWeather.h"
 #include "DkWorld.h"
@@ -43,7 +44,8 @@ void ADkCraft::Edge()
 void ADkCraft::Tick(float Dt)
 {
 	Super::Tick(Dt); NoteT -= Dt; if (!bLive) return;
-	if (!GetController()) { Idle = Box->GetPhysicsLinearVelocity().Size() < 60 ? Idle + Dt : 0; const ADkWorld* W = ADkWorld::Get(this); if (Idle > 1.5f || W && !W->Ready(DkGeo::ToEN(GetActorLocation()))) { Box->SetSimulatePhysics(false); bLive = false; return; } } else Idle = 0; // left behind: stands still, so it cannot fall when the ground under it is unloaded Dt = FMath::Min(Dt, .05f); LookIdle += Dt; if (LookIdle > 2.5f && Kmh() > 8) { LookYaw = FMath::FInterpTo(LookYaw, 0, Dt, 3); LookPitch = FMath::FInterpTo(LookPitch, 0, Dt, 3); }
+	if (!GetController()) { Idle = Box->GetPhysicsLinearVelocity().Size() < 60 ? Idle + Dt : 0; const ADkWorld* W = ADkWorld::Get(this); if (Idle > 1.5f || W && !W->Ready(DkGeo::ToEN(GetActorLocation()))) { Box->SetSimulatePhysics(false); bLive = false; return; } } else Idle = 0; // left behind: stands still, so it cannot fall when the ground under it is unloaded
+	Dt = FMath::Min(Dt, .05f); LookIdle += Dt; if (LookIdle > 2.5f && Kmh() > 8) { LookYaw = FMath::FInterpTo(LookYaw, 0, Dt, 3); LookPitch = FMath::FInterpTo(LookPitch, 0, Dt, 3); }
 	Arm->SetRelativeRotation(FRotator(LookPitch, LookYaw, 0)); Inside->SetRelativeRotation(FRotator(LookPitch, FMath::Clamp(LookYaw, -140.f, 140.f), 0)); Simulate(Dt); Edge(); Was = Box->GetPhysicsLinearVelocity(); if (Skip > 0) Skip--;
 }
 
@@ -65,7 +67,7 @@ void ADkPlane::Tick(float Dt)
 void ADkPlane::Hud(TArray<FString>& L) const
 {
 	const FVector V = Box->GetPhysicsLinearVelocity(); L.Add(FString::Printf(TEXT("%.0f"), bLive ? FMath::Max(double(Air > 5 ? Air : 0), 0.) : 0.)); L.Add(TEXT("km/t gennem luften")); L.Add(FString::Printf(TEXT("%.0f m over jorden   %+.1f m/s"), FMath::Max(0.f, HeightM), V.Z / 100)); L.Add(FString::Printf(TEXT("Gas %.0f %%   Flaps %.0f\u00b0"), Power * 100, Flaps * 30));
-	L.Add(bBroken ? TEXT("Flyet er smadret - R: nyt fly") : bStall ? TEXT("STALL - n\u00e6sen ned!") : TEXT("")); L.Add(TEXT("W/S gas   Pil ned/op: n\u00e6se op/ned   A/D kr\u00e6ng   Pil h\u00f8jre/venstre: ror   F flaps   Mellemrum bremse   C kamera"));
+	L.Add(bBroken ? TEXT("Flyet er smadret - R: nyt fly") : bStall ? TEXT("STALL - n\u00e6sen ned!") : TEXT("")); L.Add(TEXT("W/S gas   Pil ned/op: n\u00e6se op/ned   A/D kr\u00e6ng   Pil h\u00f8jre/venstre: ror   F flaps   Hold mellemrum: bremse   C kamera"));
 }
 void ADkPlane::Simulate(float Dt)
 {
@@ -78,7 +80,7 @@ void ADkPlane::Simulate(float Dt)
 	// air
 	const double a = FMath::Atan2(-V.Z, FMath::Max(.5, V.X)), be = FMath::Asin(FMath::Clamp(V.Y / v, -1., 1.)); Alpha = float(a); const double st = 1 / (1 + FMath::Exp(-(FMath::Abs(a + .02) - (.275 - .03 * Flaps)) * 45)), ge = 1 - .35 * FMath::Exp(-FMath::Max(0., HeightM + 2.1) / 3.5);
 	const double CL = (.31 + 5.0 * a + .62 * Flaps) * (1 - st) + st * 1.05 * FMath::Sin(2 * a), CD = .033 + .054 * CL * CL * ge + .035 * Flaps + st * 1.4 * FMath::Square(FMath::Sin(a)) + .25 * be * be; bStall = air && st > .35; const double sg = V.X < 0 ? 0 : 1;
-	const FVector dir = V / v, up(FMath::Sin(a), 0, FMath::Cos(a)); const double T = Power * FMath::Min(2750., 119000 * .78 / v) * sg; const FVector F = up * (qd * S * CL * sg) - dir * (qd * S * CD) + FVector(0, -.35 * be * qd * S, 0) + FVector(T, 0, 0); Force(X.TransformVectorNoScale(F), C);
+	const FVector dir = V / v, up(FMath::Sin(a), 0, FMath::Cos(a)); const double T = Power * FMath::Min(2750., 119000 * .78 / FMath::Max(1., V.X)); /* the propeller pulls with a tail wind too */ const FVector F = up * (qd * S * CL * sg) - dir * (qd * S * CD) + FVector(0, -.35 * be * qd * S, 0) + FVector(T, 0, 0); Force(X.TransformVectorNoScale(F), C);
 	const double qt = qd + (bBroken ? 0 : .45 * T / 2.84), Lr = qd * S * b * (-.089 * be - .47 * p * b / (2 * v) + .10 * r * b / (2 * v) + .178 * da * (1 - .6 * st)), My = qd * S * c * (-.89 * a - 17 * q * c / (2 * v) + .02 * Flaps) + qt * S * c * 1.28 * de, Nz = qd * S * b * (.065 * be - .115 * r * b / (2 * v)) + qt * S * b * .066 * dr;
 	Box->AddTorqueInRadians(X.TransformVectorNoScale(FVector(-Lr / 1285, -My / 1825, Nz / 2667)), NAME_None, true);
 	// undercarriage: springs, rolling resistance on grass, brakes, steerable nose wheel
@@ -97,10 +99,14 @@ void ADkPlane::Simulate(float Dt)
 ADkBoat::ADkBoat() { Inside->SetRelativeLocation(FVector(-60, 50, 150)); }
 void ADkBoat::Setup(const FString& K)
 {
-	Kind = K; if (K == TEXT("sail")) { Size = FVector(9.2, 3, .4); Mass = 3200; Vmax = 3.6f; Thrust = 1900; Body->SetStaticMesh(MeshOf(TEXT("Sailboat"))); Arm->TargetArmLength = 1500; Inside->SetRelativeLocation(FVector(-340, 0, 235)); } else if (K == TEXT("dinghy")) { Size = FVector(4.2, 1.7, .2); Mass = 280; Vmax = 6.2f; Thrust = 620; Body->SetStaticMesh(MeshOf(TEXT("Dinghy"))); Arm->TargetArmLength = 700; Inside->SetRelativeLocation(FVector(-150, 0, 120)); } else { Body->SetStaticMesh(MeshOf(TEXT("Motorboat"))); Mass = 1300; Vmax = 15.4f; Thrust = 5200; Arm->TargetArmLength = 950; }
+	Kind = K; if (K == TEXT("sail")) { Size = FVector(9.2, 3, .4); Mass = 3200; Vmax = 3.6f; Thrust = 1900; Body->SetStaticMesh(MeshOf(TEXT("Sailboat"))); Arm->TargetArmLength = 1500; Inside->SetRelativeLocation(FVector(-340, 0, 235)); } else if (K == TEXT("dinghy")) { Size = FVector(4.2, 1.7, .2); Mass = 280; Vmax = 6.2f; Thrust = 620; Body->SetStaticMesh(MeshOf(TEXT("Dinghy"))); Arm->TargetArmLength = 700; Inside->SetRelativeLocation(FVector(-150, 0, 120)); } else if (K == TEXT("duck")) { Size = FVector(2.7, 1.7, .22); Mass = 260; Vmax = 1.9f; Thrust = 150; Body->SetStaticMesh(DkPark::Duck(this)); Arm->TargetArmLength = 520; Inside->SetRelativeLocation(FVector(-34, 30, 118)); } else { Body->SetStaticMesh(MeshOf(TEXT("Motorboat"))); Mass = 1300; Vmax = 15.4f; Thrust = 5200; Arm->TargetArmLength = 950; }
 	Box->SetBoxExtent(FVector(Size.X * 47, Size.Y * 44, 30)); Arm->SocketOffset = FVector(0, 0, K == TEXT("sail") ? 260 : 150);
 }
-FString ADkBoat::Prompt() const { return Kind == TEXT("sail") ? TEXT("E   G\u00e5 ombord i sejlb\u00e5den") : Kind == TEXT("dinghy") ? TEXT("E   G\u00e5 ombord i jollen") : TEXT("E   G\u00e5 ombord i motorb\u00e5den"); }
+bool ADkBoat::SeatOf(int32 I, FTransform& X) const
+{
+	if (Kind == TEXT("sail")) X = FTransform(FRotator(0, I ? 90 : -90, 0), FVector(-330, I ? -105 : 105, 92)); else if (Kind == TEXT("dinghy")) X = FTransform(FRotator(0, I ? 180 : 0, 0), FVector(I ? -21 : -143, 0, 32)); else if (Kind == TEXT("duck")) X = FTransform(FVector(-38, I ? -30 : 30, 36)); else X = FTransform(FVector(-51, I ? -50 : 50, 50)); return true;
+}
+FString ADkBoat::Prompt() const { return Kind == TEXT("duck") ? TEXT("E   Tag en tur i andeb\u00e5den") : Kind == TEXT("sail") ? TEXT("E   G\u00e5 ombord i sejlb\u00e5den") : Kind == TEXT("dinghy") ? TEXT("E   G\u00e5 ombord i jollen") : TEXT("E   G\u00e5 ombord i motorb\u00e5den"); }
 void ADkBoat::Tick(float Dt) { Super::Tick(Dt); if (!bLive) { const double t = GetWorld()->GetTimeSeconds() + Id * 1.7; Body->SetRelativeLocationAndRotation(FVector(0, 0, 2.2 * FMath::Sin(t * 1.1)), FRotator(.5 * FMath::Sin(t * .9), 0, 1.1 * FMath::Sin(t * .7))); } else Body->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator); }
 void ADkBoat::Hud(TArray<FString>& L) const { const double v = Box->GetPhysicsLinearVelocity().Size2D() / 100; L.Add(FString::Printf(TEXT("%.0f"), v * 1.944)); L.Add(TEXT("knob")); L.Add(FString::Printf(TEXT("%.0f km/t"), v * 3.6)); L.Add(FString::Printf(TEXT("Gas %.0f %%"), Thr * 100)); L.Add(bWet ? TEXT("") : TEXT("P\u00e5 grund - R: tilbage til havnen")); L.Add(TEXT("W frem   S bak   A/D ror   C kamera   R tilbage til havnen   E g\u00e5 i land")); }
 bool ADkBoat::CanLeave(FVector& At, FString& Why)

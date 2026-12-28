@@ -1,4 +1,5 @@
 #include "DkGeo.h"
+#include "DkPark.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/Compression.h"
@@ -95,6 +96,7 @@ bool FDkTile::Load(int32 TX, int32 TY)
 		{
 			TArray<TSharedPtr<FJsonValue>>* D = Tag == TEXT("BLD ") ? &Bld : Tag == TEXT("LIN ") ? &Lin : Tag == TEXT("PRP ") ? &Prp : nullptr;
 			if (D) FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(S.P, L)), *D);
+			if (D == &Bld) { const auto& Pk = DkPark::Map(); if (Pk.J) { auto Id = [](const TSharedPtr<FJsonValue>& v) { double d = 0; v->AsObject()->TryGetNumberField(TEXT("id"), d); return int64(d); }; Bld.RemoveAll([&](const TSharedPtr<FJsonValue>& v) { return Pk.Hide.Contains(Id(v)); }); for (const auto& v : Bld) if (Pk.Open.Contains(Id(v))) v->AsObject()->SetBoolField(TEXT("open"), true); for (const auto& v : Bld) if (const auto* s = Pk.Style.Find(Id(v))) { const auto o = v->AsObject(); o->SetStringField(TEXT("wall"), s->Get<0>()); o->SetStringField(TEXT("rmat"), s->Get<1>()); if (s->Get<2>() > 0) o->SetNumberField(TEXT("eave"), s->Get<2>()); } } }
 		}
 	}
 	return N > 1 && C.Num() == N * N;

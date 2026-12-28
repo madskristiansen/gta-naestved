@@ -5,8 +5,10 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "DkAnim.h"
+#include "DkCraft.h"
 #include "DkGame.h"
 #include "DkLife.h"
+#include "DkPark.h"
 #include "DkPawns.h"
 #include "DkWorld.h"
 #include "Animation/Skeleton.h"
@@ -19,6 +21,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 
 static constexpr float TALL = .86f; // 1.23 m
+static constexpr float SEAT = 55; // from the soles to what she sits on, legs straight
 ADkGirl::ADkGirl() { PrimaryActorTick.bCanEverTick = true; PrimaryActorTick.TickGroup = TG_PostPhysics; SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root"))); Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh")); Mesh->SetupAttachment(RootComponent); Mesh->SetRelativeRotation(FRotator(0, -90, 0)); Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 void ADkGirl::BeginPlay()
 {
@@ -42,14 +45,15 @@ void ADkGirl::Say(const TCHAR* K, const TCHAR* Who)
 }
 void ADkGirl::Tick(float Dt)
 {
-	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); A->Belly = .85f; A->Sit = Car ? 1.f : 0.f; SayT -= Dt;
+	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); A->Belly = .85f; SayT -= Dt; ADkPark* Pk = ADkPark::Get(this); ADkCraft* B = Cast<ADkCraft>(PC->GetPawn()); USceneComponent* To = nullptr; FTransform X; bool vis = true; const bool ride = Pk && Pk->On(); if (ride) Pk->GirlSeat(To, X); else if (B) { if (B->SeatOf(1, X)) To = B->Body; } else if (Car) { To = Car->GetMesh(); X = FTransform(FVector(86, 35, 45)); vis = Car->Spec().bSee; } A->Sit = To ? 1.f : 0.f; A->Knee = Cast<ADkPlane>(B) ? 22 : 74;
+	if (To && Chair.Get() != To) { Chair = To; const bool was = bSeat; bSeat = true; AttachToComponent(To, FAttachmentTransformRules::SnapToTargetNotIncludingScale); SetActorRelativeTransform(FTransform(FQuat::Identity, FVector(0, 0, -SEAT)) * X); if (!was) Dress(bFancy); SayT = FMath::Max(SayT, 6.f); } if (To && IsHidden() == vis) SetActorHiddenInGame(!vis); if (To && !Car) { A->Play(TEXT("idle"), Dt); if (!ride && SayT <= 0) { Say(Cast<ADkPlane>(B) ? TEXT("girl_fly") : TEXT("girl_boat")); SayT = FMath::FRandRange(50.f, 100.f); } return; }
 	if (Car)
 	{ // front passenger seat
-		if (!bSeat) { bSeat = true; AttachToComponent(Car->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); Dress(bFancy); SetActorRelativeLocation(FVector(86, 35, -10)); SetActorRelativeRotation(FRotator::ZeroRotator); SetActorHiddenInGame(false); SayT = FMath::Max(SayT, 6.f); } A->Play(TEXT("idle"), Dt); const float kmh = FMath::Abs(Car->Kmh()); const bool over = kmh > 135 || PC->Limit > 0 && kmh > PC->Limit + 25; Fast = over ? Fast + Dt : 0; if (Car->Spec().bSee == IsHidden()) SetActorHiddenInGame(!Car->Spec().bSee); Quiet -= Dt; const bool bang = Was - kmh > 14 && Was > 25; Was = kmh; if (bang && Quiet <= 0) { Say(TEXT("girl_crash")); Quiet = 9; return; }
+		A->Play(TEXT("idle"), Dt); const float kmh = FMath::Abs(Car->Kmh()); const bool over = kmh > 135 || PC->Limit > 0 && kmh > PC->Limit + 25; Fast = over ? Fast + Dt : 0; Quiet -= Dt; const bool bang = Was - kmh > 14 && Was > 25; Was = kmh; if (bang && Quiet <= 0) { Say(TEXT("girl_crash")); Quiet = 9; return; }
 		if (Fast > 1.5f && Quiet <= 0) { Say(TEXT("girl_fast")); Quiet = 16; SayT = FMath::Max(SayT, 30.f); } else if (SayT <= 0 && Quiet <= 0) { Say(TEXT("girl_car")); SayT = FMath::FRandRange(70.f, 130.f); } return;
 	}
-	if (bSeat) { bSeat = false; Dress(bFancy); DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); if (D) { const FVector r = D->GetActorRightVector(); Come(D->GetActorLocation() - FVector(0, 0, 90) - D->GetActorForwardVector() * 110 + r * -60, D->GetActorRotation().Yaw); } }
-	if (!D) { SetActorHiddenInGame(true); return; } SetActorHiddenInGame(false); if (PC->Mast && PC->Mast->On()) { V = 0; Trail.Reset(); A->Gait(0, Dt); return; } // waits at the foot of the mast
+	if (bSeat) { bSeat = false; Chair = nullptr; Dress(bFancy); DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); if (D) { const FVector r = D->GetActorRightVector(); Come(D->GetActorLocation() - FVector(0, 0, 90) - D->GetActorForwardVector() * 110 + r * -60, D->GetActorRotation().Yaw); } }
+	if (!D) { SetActorHiddenInGame(true); return; } SetActorHiddenInGame(false); if (ride || PC->Mast && PC->Mast->On()) { V = 0; Trail.Reset(); A->Gait(0, Dt); return; } // waits at the foot of the mast
 	const FVector P = D->GetActorLocation() - FVector(0, 0, 90); if (Feet.IsZero() || FVector::Dist(P, Feet) > 2500) { if (PC->Mast && FVector::Dist2D(P, Feet) < 1500) { A->Gait(0, Dt); return; } if (D->GetCharacterMovement()->IsFalling()) return; const FVector f = D->GetActorForwardVector(); Come(P - f * 120 + FVector(-f.Y, f.X, 0) * 50, D->GetActorRotation().Yaw); }
 	if (!Trail.Num() || FVector::Dist2D(Trail.Last(), P) > 22) Trail.Add(P); if (Trail.Num() > 400) Trail.RemoveAt(0);
 	Left = 0; { FVector q = Feet; for (const FVector& t : Trail) { Left += FVector::Dist2D(q, t); q = t; } Left = FMath::Min(Left, float(FVector::Dist2D(Feet, P)) * 1.6f + 20); } const float want = Left < 135 ? 0 : FMath::Clamp((Left - 120) * 1.5f, 60.f, 600.f); V = FMath::FInterpConstantTo(V, want, Dt, want > V ? 500 : 900); float go = V * Dt; const FVector o = Feet; while (go > 0 && Trail.Num()) { const FVector d = Trail[0] - Feet; const float l = d.Size2D(); if (l <= go || l < 1) { Feet = Trail[0]; go -= l; Trail.RemoveAt(0); } else { Feet += d * (go / l); go = 0; } }

@@ -1,4 +1,5 @@
 #include "DkMesh.h"
+#include "DkPark.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
@@ -326,7 +327,7 @@ static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 	for (const auto& pv : T.Prp)
 	{
 		const auto& p = pv->AsObject(); const FString K = Str(p, TEXT("k")); const float x = Num(p, TEXT("x")), y = Num(p, TEXT("y")), a = Num(p, TEXT("a")), s = Num(p, TEXT("s"), 1), hg = Num(p, TEXT("hgt")); const uint32 h = GetTypeHash(FIntPoint(x * 10, y * 10));
-		if (K == TEXT("tree")) { const FString sp = Str(p, TEXT("sp")); const FString N = sp == TEXT("conifer") ? TEXT("tree_conifer") : sp == TEXT("fruit") ? TEXT("tree_fruit") : FString::Printf(TEXT("tree_broad%d"), h % 3); if (Lod < 2 || h % 2) Put(N, x, y, (h % 628) / 100.f, hg > 2 ? hg / 9 : sp == TEXT("fruit") ? s * 2 : s, .16f); }
+		if (K == TEXT("tree")) { if (DkPark::Cleared(T.X * 500. + x, T.Y * 500. + y)) continue; const FString sp = Str(p, TEXT("sp")); const FString N = sp == TEXT("conifer") ? TEXT("tree_conifer") : sp == TEXT("fruit") ? TEXT("tree_fruit") : FString::Printf(TEXT("tree_broad%d"), h % 3); if (Lod < 2 || h % 2) Put(N, x, y, (h % 628) / 100.f, hg > 2 ? hg / 9 : sp == TEXT("fruit") ? s * 2 : s, .16f); }
 		else if (Lod == 0 && (K == TEXT("lamp") || K == TEXT("give_way") || K == TEXT("stop") || K == TEXT("traffic_signals") || K == TEXT("bench") || K == TEXT("bus_stop") || K == TEXT("bollard") || K == TEXT("post_box") || K == TEXT("waste_basket"))) Put(K, x, y, a, 1, K == TEXT("lamp") || K == TEXT("traffic_signals") ? .08f : K == TEXT("bollard") ? .08f : 0);
 		else if (Lod == 1 && K == TEXT("lamp")) Put(K, x, y, a, 1);
 		else if (K == TEXT("flagpole") && Lod < 2) Put(K, x, y, a, hg > 3 ? hg / 9 : 1, .06f); else if (K == TEXT("pylon")) Put(K, x, y, a, 1, 1.5f); else if (K == TEXT("mast") || K == TEXT("chimney") || K == TEXT("water_tower") || K == TEXT("tower")) Put(TEXT("mast"), x, y, a, hg > 3 ? hg / 30 : 1, .8f);
@@ -334,7 +335,7 @@ static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 	const float st = Lod == 0 ? 6.f : 9.f; // forests are scattered deterministically from the ground class
 	if (Lod < 2) for (float y = 0; y < 500; y += st) for (float x = 0; x < 500; x += st)
 	{
-		const uint32 h = HashCombine(GetTypeHash(FIntPoint(T.X, T.Y)), GetTypeHash(FIntPoint(x, y))); const float px = FMath::Min(499.f, x + (h % 100) / 100.f * st), py = FMath::Min(499.f, y + (h / 100 % 100) / 100.f * st); const uint8 c = T.Class(px, py);
+		const uint32 h = HashCombine(GetTypeHash(FIntPoint(T.X, T.Y)), GetTypeHash(FIntPoint(x, y))); const float px = FMath::Min(499.f, x + (h % 100) / 100.f * st), py = FMath::Min(499.f, y + (h / 100 % 100) / 100.f * st); const uint8 c = T.Class(px, py); if ((c == 3 || c == 12) && DkPark::Cleared(T.X * 500. + px, T.Y * 500. + py)) continue;
 		if (c == 3) { const FString N = h / 7 % 9 == 0 ? TEXT("tree_conifer") : FString::Printf(TEXT("tree_broad%d"), h / 11 % 3); Put(N, px, py, (h % 628) / 100.f, 1.15f + (h / 13 % 70) / 100.f, .18f); } else if (c == 12 && h % 2) Put(TEXT("tree_fruit"), px, py, (h % 628) / 100.f, .8f + (h / 13 % 60) / 100.f);
 	}
 	else

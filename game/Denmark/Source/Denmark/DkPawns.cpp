@@ -1,4 +1,5 @@
 #include "DkPawns.h"
+#include "DkCraft.h"
 #include "DkPolice.h"
 #include "Components/PointLightComponent.h"
 #include "DkBreak.h"
@@ -152,12 +153,25 @@ ADkCharacter::ADkCharacter()
 }
 void ADkCharacter::Tick(float Dt)
 {
-	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = .55f; if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D(), Dt, bBack); A->Twist = -Hip * .75f;
+	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = .55f; A->Sit = Chair.IsValid() ? 1.f : 0.f; if (Chair.IsValid()) { A->Knee = Cast<ADkPlane>(Chair->GetOwner()) ? 22 : 74; A->Twist = 0; A->Play(TEXT("idle"), Dt); return; } if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D(), Dt, bBack); A->Twist = -Hip * .75f;
 }
 void ADkCharacter::Go(const FVector& Want, float Dt)
 { // the body faces where one looks; the hips turn towards the way one goes, and beyond the side one walks backwards
 	Dt = FMath::Min(Dt, .05f); const float len = FMath::Min(1.f, float(Want.Size2D())), v = GetVelocity().Size2D(); const bool go = len > .05f; const float look = GetControlRotation().Yaw, yaw = GetActorRotation().Yaw, a = go ? FMath::FindDeltaAngleDegrees(look, float(Want.Rotation().Yaw)) : 0; if (go) bBack = FMath::Abs(a) > (bBack ? 85 : 100); const float hip = !go ? 0 : bBack ? FMath::UnwindDegrees(a + 180) : a; Hip = FMath::FInterpTo(Hip, go ? FMath::Clamp(hip, -70.f, 70.f) : 0, Dt, 9);
 	if (go) AddMovementInput(Want.GetSafeNormal2D(), len * (bBack ? .6f : FMath::GetMappedRangeValueClamped(FVector2f(45, 90), FVector2f(1, .8f), FMath::Abs(a)))); if (bFirst) { TurnV = 0; return; }
 	const float e = go ? FMath::FindDeltaAngleDegrees(yaw, look + Hip) : 0, top = FMath::GetMappedRangeValueClamped(FVector2f(0, 500), FVector2f(260, 220), v); TurnV = FMath::FInterpTo(TurnV, FMath::Clamp(e * 6, -top, top), Dt, 11); if (!go && FMath::Abs(TurnV) < 1) { TurnV = 0; return; } SetActorRotation(FRotator(0, yaw + TurnV * Dt, 0));
+}
+void ADkCharacter::Sit(USceneComponent* To, const FTransform& Seat, bool bHold)
+{
+	bHeld = bHold; Chair = To; GetCharacterMovement()->StopMovementImmediately(); GetCharacterMovement()->DisableMovement(); SetActorEnableCollision(false); bUseControllerRotationYaw = false; AttachToComponent(To, FAttachmentTransformRules::SnapToTargetNotIncludingScale); SetActorRelativeTransform(FTransform(FQuat::Identity, FVector(0, 0, SeatZ)) * Seat); SetActorHiddenInGame(false);
+}
+void ADkCharacter::Stand(const FVector& At)
+{
+	bHeld = false; Chair = nullptr; const float y = GetActorRotation().Yaw; DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); SetActorScale3D(FVector(1)); SetActorLocationAndRotation(At, FRotator(0, y, 0), false, nullptr, ETeleportType::TeleportPhysics); bUseControllerRotationYaw = bFirst; SetActorEnableCollision(true); SetActorHiddenInGame(false); GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+}
+void ADkCharacter::Ride(APawn* P)
+{
+	if (bHeld) return; if (P == this || !P) { if (Chair.IsValid() || GetAttachParentActor()) Stand(GetActorLocation()); return; } USceneComponent* To = nullptr; FTransform X; bool see = false;
+	if (ADkCar* C = Cast<ADkCar>(P)) { To = C->GetMesh(); X = FTransform(FVector(86, -35, 45)); see = C->Spec().bSee && C->Chase->IsActive(); } else if (ADkCraft* B = Cast<ADkCraft>(P)) { To = B->Body; see = B->SeatOf(0, X) && B->Chase->IsActive(); } if (!To) return; if (Chair.Get() != To) Sit(To, X, false); if (IsHidden() == see) SetActorHiddenInGame(!see);
 }
 void ADkCharacter::ToggleView() { bFirst = !bFirst; Arm->TargetArmLength = bFirst ? 0 : 320; Arm->SocketOffset = bFirst ? FVector(12, 0, 72) : FVector(0, 45, 60); GetMesh()->SetOwnerNoSee(bFirst); bUseControllerRotationYaw = bFirst; Arm->bEnableCameraLag = !bFirst; }
