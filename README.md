@@ -1,37 +1,45 @@
 # Denmark – Næstved and surroundings
-A driveable, walkable, flyable 1:1 copy of 24 × 12 km around Næstved, from the fjord to the Sydmotorvejen motorway, generated from open map data and rendered in Unreal Engine 5.9. In-game text is Danish.
+Somebody asked what GTA would be like in Næstved. This is what it would be like.
 
-![The player's car in front of Holsted Kirke, the radio mast behind](docs/pics/bil.jpg)
+24 × 12 km of southern Zealand in 1:1, from the fjord to the motorway, made from public map data and Unreal Engine 5.9. You can drive in it, walk in it, fly over it, and wait for a train in it. The game speaks Danish, and the locals speak it the way they do out there.
+
+![A car in front of Holsted Kirke](docs/pics/bil.jpg)
+*A silver Mercedes by a church. It does not get more Næstved than this, until it does.*
 
 ## Play
-1. Get **[Denmark-installer.exe](../../releases/latest/download/Denmark-installer.exe)** and start it. It fetches the game (about 850 MB), makes shortcuts and can remove it all again. No administrator rights needed.
-2. Windows may warn, because the program is not signed: choose *More info*, then *Run anyway*.
-3. In the game press **O**, then **SPIL MED ALLE**, to join the world that is open to everybody.
+1. Get **[Denmark-installer.exe](../../releases/latest/download/Denmark-installer.exe)** and start it. It fetches about 850 MB of Næstved, which is most of it.
+2. Windows will say it does not know who made this. Fair enough. *More info*, then *Run anyway*.
+3. Press **O**, then **SPIL MED ALLE**, to share the town with whoever else is there. If nobody is, the computer sends some people.
 
-Needs Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and preferably 16 GB memory. The game shows blood. Without the installer: unpack [Denmark-full.zip](../../releases/latest/download/Denmark-full.zip) and start `Denmark.exe`. The game says when there is a newer version and installs it if you like.
+You need Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and preferably 16 GB memory. There is blood if you drive like that. No installer, please? Unpack [Denmark-full.zip](../../releases/latest/download/Denmark-full.zip) and start `Denmark.exe`.
 
-## Places
+## The sights
 | | |
 |---|---|
-| ![](docs/pics/vandtaarn.jpg) **Paddehatten**, the water tower | ![](docs/pics/radiotaarn.jpg) **Næstvedsenderen**, 220 m, with a ladder you can climb |
-| ![](docs/pics/kirke.jpg) **Holsted Kirke** by the shops | ![](docs/pics/by.jpg) **The old town**, every building from the map |
-| ![](docs/pics/bonbon.jpg) **BonBon-Land**, with rides that run | ![](docs/pics/bonbon2.jpg) The roller coasters from above |
-| ![](docs/pics/flyveplads.jpg) **The airfield**: take a plane | ![](docs/pics/havn.jpg) **The harbours**: take a boat |
+| ![The water tower](docs/pics/vandtaarn.jpg) **The water tower.** Known as the Toadstool. Holds water. | ![The radio mast](docs/pics/radiotaarn.jpg) **The radio mast.** 220 metres, and there is a ladder. You know what to do. |
+| ![Holsted Kirke](docs/pics/kirke.jpg) **Holsted Kirke.** Handy for the shops. | ![The old town](docs/pics/by.jpg) **The old town.** Every roof is where the map says it is. |
+| ![BonBon-Land](docs/pics/bonbon.jpg) **BonBon-Land.** No queue. | ![BonBon-Land from above](docs/pics/bonbon2.jpg) **BonBon-Land again,** from where you end up if you take the plane. |
+| ![The airfield](docs/pics/flyveplads.jpg) **The airfield.** Take a plane. | ![The harbour](docs/pics/havn.jpg) **The harbour.** Take a boat. |
 
-Pictures are from the game itself.
+## Things that happen
+- Knock over a lamp post, and two people from the council turn up in orange vests and put it back.
+- The trains follow the real timetable. This includes when there isn't one.
+- The police fine you at the official rates. You may also make a run for it. Somebody will ring them about you.
+- The weather is the weather outside. Sorry.
+- You can drive through a house. The bricks have opinions about it.
+- The zoo is run by the animals now. Nobody has complained.
 
 ## Take part
-Everybody may, also with an AI agent: fork, let your agent read [AGENTS.md](AGENTS.md), and send a pull request. Compiling does not require the models or the Unreal editor's content. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Everybody may, and so may their agents: fork, let it read [AGENTS.md](AGENTS.md), send a pull request. Your village is missing? The map data is out there. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What is in this repository
+## What is in the box
 - `dev/dev.py` fetches, compiles, photographs and tests the game
-- `pipeline/` turns OpenStreetMap and the Danish elevation model into 500 m map squares
+- `pipeline/` turns OpenStreetMap and the Danish elevation model into 500 m squares of Denmark
 - `game/Denmark/Source/` the game, C++
-- `server/` the server for the shared world, one Python file
-- `installer/` the installer and the small program that starts the game
-- `release/release.py` publishes a build
+- `server/` the shared world, one Python file
+- `installer/` and `release/` get it to people
 - `docs/` sources and licences, decisions, status
 
-Models, textures and engine content are not in this repository; `docs/SOURCES.md` lists where they come from and under which licence.
+Models, textures and sounds are not here; [docs/SOURCES.md](docs/SOURCES.md) says who made them and under which licence. They deserve the credit.
 
-Not affiliated with or endorsed by any brand, shop or game series.
+Not affiliated with any brand, shop, amusement park, council or game series. The pictures are from the game. The commit messages are like that on purpose.

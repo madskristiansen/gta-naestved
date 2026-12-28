@@ -84,9 +84,9 @@ class World:
             if len(w.peers) >= w.players: return w.send(a, FULL)
             used = {q.id for q in w.peers.values()}; p = Peer(a, next(i for i in range(1, GHOST0) if i not in used), key, w.called(clean(b[36:]))); w.serial += 1; p.first = w.serial; w.peers[a] = p; w.haunt(); w.log(f"player {p.id} joined, mark {key[:12]}, name {p.name}, {len(w.peers)} on"); return w.welcome(p)
         if not p: return
-        p.budget -= 1
-        if p.budget < 0: return
         p.heard = now
+        if p.budget < 1: return   # too much at once: ignored, but no debt, or the player would be silent long enough to be lost
+        p.budget -= 1
         if t == BYE: w.leave(p, "left")
         elif t == STATE and n > p.seq:
             s = state(b)
