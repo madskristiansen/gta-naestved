@@ -9,8 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { persist-credentials: false }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: python dev/dev.py test
+      - run: set -o pipefail; PYTHONUNBUFFERED=1 python dev/dev.py test 2>&1 | tee test.log
+      - if: failure()   # so that it can be read without logging in
+        run: echo "::error::$(tail -n 45 test.log | cut -c1-150 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
