@@ -87,7 +87,7 @@ static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O)
 		const float z = T.H[gj * T.N + gi] - (St == 1 ? Sk[gj * T.N + gi] : Edge ? 0 : RenderDrop(T, gi, gj, St, Drop));
 		O.Vert(V3(x, y, z), T.Normal(x, y), V2(x, -y), ClassColor(T.C[gj * T.N + gi] & 63));
 	}
-	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; O.Tri(a, b, d); O.Tri(a, d, c); }
+	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; O.TriUp(a, b, d); O.TriUp(a, d, c); }
 	for (int32 s = 0; s < 4; s++) for (int32 k = 0; k + 1 < M; k++) // border skirts hide cracks between detail levels
 	{
 		auto G = [&](int32 q) { return s == 0 ? q : s == 1 ? (M - 1) * M + q : s == 2 ? q * M : q * M + M - 1; }; const int32 a = Base + G(k), b = Base + G(k + 1);
@@ -107,7 +107,7 @@ static void Surfaces(const FDkTile& T, int32 Lod, FDkBuilt& O)
 		if (Lod == 2 && F.Layer > 1) continue;
 		FDkSection& D = O.M.FindOrAdd(LayerMat(F.Layer)); const float dz = LayerZ(F.Layer) + (Lod == 2 ? .25f : 0); const FColor c = LayerCol(F.Layer); const int32 b = D.P.Num();
 		for (const V2& v : F.V) D.Vert(V3(v.X, v.Y, T.Height(v.X, v.Y) + dz), T.Normal(v.X, v.Y), V2(v.X, -v.Y), c);
-		for (int32 i = 0; i + 2 < F.I.Num(); i += 3) D.Tri(b + F.I[i], b + F.I[i + 1], b + F.I[i + 2]);
+		for (int32 i = 0; i + 2 < F.I.Num(); i += 3) D.TriUp(b + F.I[i], b + F.I[i + 1], b + F.I[i + 2]);
 		if (Lod == 2) continue;
 		const bool kerb = F.Layer == 3 || F.Layer == 2 || F.Layer == 7; FDkSection& K = O.Kerbs.FindOrAdd(kerb ? EDkMat::Concrete : LayerMat(F.Layer)); const FColor kc = !kerb ? c : S(150, 147, 142);
 		for (const FVector4f& e : F.Edges)

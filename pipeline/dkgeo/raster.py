@@ -75,7 +75,7 @@ def water(dtm, mask):
     f = mask.astype(np.float32); s = 10
     wsum = ndi.gaussian_filter(f, s)
     lvl = np.where(wsum > 1e-3, ndi.gaussian_filter(np.where(mask, dtm, 0), s) / np.maximum(wsum, 1e-3), dtm).astype(np.float32)
-    depth = np.minimum(ndi.distance_transform_edt(mask) * RES * .35, 2.5)
+    d = ndi.distance_transform_edt(mask) * RES; depth = np.minimum(d * .35, 2.5) + np.clip((d - 2.5 / .35) * .2, 0, 3.5)  # up to 6 m, to have something to dive in
     return lvl, np.where(mask, np.minimum(dtm, lvl) - depth, dtm).astype(np.float32)
 
 

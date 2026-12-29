@@ -1,4 +1,5 @@
 #include "DkGirl.h"
+#include "DkDive.h"
 #include "DkPeople.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -59,7 +60,7 @@ void ADkGirl::Say(const TCHAR* K, const TCHAR* Who)
 }
 void ADkGirl::Tick(float Dt)
 {
-	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); if (Kind <= 0) { if (bSeat) { bSeat = false; Chair = nullptr; DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); } SetActorHiddenInGame(true); Feet = FVector::ZeroVector; return; } SayT -= Dt; ADkPark* Pk = ADkPark::Get(this); ADkCraft* B = Cast<ADkCraft>(PC->GetPawn()); USceneComponent* To = nullptr; FTransform X; bool vis = true; const bool ride = Pk && Pk->On(); if (ride) Pk->GirlSeat(To, X); else if (B) { if (B->SeatOf(1, X)) To = B->Body; } else if (Car) { To = Car->GetMesh(); X = FTransform(Car->Spec().Seat(1)); vis = Car->Spec().bSee; } A->Sit = To ? 1.f : 0.f; A->Knee = Cast<ADkPlane>(B) ? 22 : 74;
+	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); UDkAnim* A = UDkAnim::On(Mesh); if (!PC || !A || !PC->GetPawn()) return; ADkCar* Car = Cast<ADkCar>(PC->GetPawn()); ADkCharacter* D = Cast<ADkCharacter>(PC->GetPawn()); if (Kind <= 0) { if (bSeat) { bSeat = false; Chair = nullptr; DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); } SetActorHiddenInGame(true); Feet = FVector::ZeroVector; return; } if (PC->Dive && (PC->Dive->On() || D && PC->Dive->Wet(D))) { A->Play(TEXT("idle"), Dt); Trail.Reset(); return; } /* she stays where she is, dry, in the boat or on land, while he swims */ SayT -= Dt; ADkPark* Pk = ADkPark::Get(this); ADkCraft* B = Cast<ADkCraft>(PC->GetPawn()); USceneComponent* To = nullptr; FTransform X; bool vis = true; const bool ride = Pk && Pk->On(); if (ride) Pk->GirlSeat(To, X); else if (B) { if (B->SeatOf(1, X)) To = B->Body; } else if (Car) { To = Car->GetMesh(); X = FTransform(Car->Spec().Seat(1)); vis = Car->Spec().bSee; } A->Sit = To ? 1.f : 0.f; A->Knee = Cast<ADkPlane>(B) ? 22 : 74;
 	if (To && (Chair.Get() != To || Car && !X.GetLocation().Equals(SeatAt, 1))) { SeatAt = X.GetLocation(); Chair = To; Mesh->SetRelativeLocation(FVector::ZeroVector); const bool was = bSeat; bSeat = true; AttachToComponent(To, FAttachmentTransformRules::SnapToTargetNotIncludingScale); SetActorRelativeTransform(FTransform(FQuat::Identity, FVector(0, 0, Kind == 1 ? -SEAT : -SEAT_BIG)) * X); if (!was) Dress(bFancy); SayT = FMath::Max(SayT, 6.f); } if (To && IsHidden() == vis) SetActorHiddenInGame(!vis); if (To && !Car) { A->Play(TEXT("idle"), Dt); if (!ride && SayT <= 0) { Say(Cast<ADkPlane>(B) ? TEXT("girl_fly") : TEXT("girl_boat")); SayT = FMath::FRandRange(50.f, 100.f); } return; }
 	if (Car)
 	{ // front passenger seat

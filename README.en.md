@@ -22,6 +22,7 @@ You need Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and pref
 | ![Holsted Kirke](docs/pics/kirke.jpg) **Holsted Kirke.** Handy for the shops. | ![The old town](docs/pics/by.jpg) **The old town.** Every roof is where the map says it is. |
 | ![BonBon-Land](docs/pics/bonbon.jpg) **BonBon-Land.** No queue. | ![BonBon-Land from above](docs/pics/bonbon2.jpg) **BonBon-Land again,** from where you end up if you take the plane. |
 | ![The airfield](docs/pics/flyveplads.jpg) **The airfield.** Take a plane. | ![The harbour](docs/pics/havn.jpg) **The harbour.** Take a boat. |
+| ![The swans](docs/pics/svaner.jpg) **The swans.** They were here first. | ![Under water](docs/pics/bund.jpg) **The other side of the harbour.** Bring air. |
 
 ## Things that happen
 - Knock over a lamp post, and two people from the council turn up in orange vests and put it back.
@@ -30,6 +31,8 @@ You need Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and pref
 - The police fine you at the official rates. You may also make a run for it. They will get out and run too. Somebody will ring them about you.
 - The weather is the weather outside. Sorry.
 - You can drive through a house. The bricks have opinions about it.
+- You can jump in. There are 33 things on the bottom; one of them is a ring, and most of the others are bottles.
+- There are birds now. Several people had noticed that there were none.
 - The zoo is run by the animals now. Nobody has complained.
 
 ## Take part

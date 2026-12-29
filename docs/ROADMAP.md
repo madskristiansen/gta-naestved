@@ -157,3 +157,11 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - J: parcels, taxi, bus, sightseeing flight; 13 places for sale that pay 1 % of their price a minute; owning them all is the end of the game. Fines are taken from the money, an arrest loses the job (`ADkJobs`, `pipeline/jobs.py`). Kept in the player's own settings, not on the server.
 - Seen (`-DkJobs`): a parcel driven from shop to door by the test driver, taxi and bus with the car put down at the stops, the flight with the plane put down at the sights and the field, buying, refusal, income, owning everything, job lost by arrest. Not checked: how long the whole takes a person, and whether the prices are right.
 - Missing: jobs together with other players, jobs by boat, more places when the map grows.
+
+### Birds, and the world under water (2026-12-29)
+- Swans, mallards, gulls, crows, pigeons, sparrows and geese passing over, in flocks near the viewer; they fly up from people and cars, and ducks come to somebody who stands still by the water (`pipeline/birds.py`, `DkBirds`). Their calls are synthesised and were not judged by ear.
+- Water is up to 6 m deep instead of 2.5 (`raster.water`; finished tiles by `pipeline/deepen.py`). Real depths are not known, these follow from the distance to the shore.
+- Swimming, diving with 45 s of air, eelgrass, stones, schools of fish, the surface and the boats from below; 33 things on the bottom (`pipeline/finds.py`, `DkDive`), kept in the player's own settings. Nobody drowns. The companion stays dry.
+- Found on the way: triangles of steep banks were turned inside out, so one could see through them; traffic that began on a bridge began on the ground under it.
+- Seen (`-DkBirds`, `-DkDive`, `-DkFinds`): every kind of bird and every thing by picture; into the water, down to the ring, air used up, out of a boat and back into it, ashore and up the bank, in rain and at night. Not checked: with the keyboard in a person's hands, and climbing out at a quay.
+- Missing: other players' swimming is not in the packets, so they are seen standing upright in the water; waves, currents and splashes; sound under water.

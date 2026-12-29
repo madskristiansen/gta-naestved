@@ -60,9 +60,13 @@ void ADkWorld::SetTime(double H)
 	Hour = FMath::Fmod(H + 24, 24.0); double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); // Danish summer time
 	const double E = FMath::DegreesToRadians(e), A = FMath::DegreesToRadians(a); const FVector S(FMath::Cos(E) * FMath::Sin(A), -FMath::Cos(E) * FMath::Cos(A), FMath::Sin(E)); SunL->SetWorldRotation((-S).Rotation()); SunL->SetIntensity(e > -1 ? 9 * SunK : 0);
 }
+float ADkWorld::Daylight() const { double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); return FMath::SmoothStep(-6.f, 22.f, float(e)) * (1 - .35f * SkyC); }
+void ADkWorld::Under(bool b) { bUnder = b; Fog->SetFogHeightFalloff(b ? .001f : .02f); SetSky(SkyC, SkyS, SkyF); }
 void ADkWorld::SetSky(float C, float Sight, float Fall)
 {
+	SkyC = C; SkyS = Sight; SkyF = Fall;
 	const float k = 1 - .95f * FMath::SmoothStep(.45f, .98f, C); if (FMath::Abs(k - SunK) > .003f) { SunK = k; SetTime(Hour); } if (CloudM) { const float g = C < .5f ? -.70f + C * 1.1f : -.15f + (C - .5f) * 1.3f; CloudM->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), g); CloudM->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), .008f + .012f * FMath::SmoothStep(.6f, 1.f, C)); }
+	if (bUnder) { const float d = Daylight() + .02f; Fog->SetFogDensity(1.15f); Fog->SetFogMaxOpacity(1); Fog->SetStartDistance(0); Fog->SetFogInscatteringColor(FLinearColor(.05f, .21f, .17f) * d); return; }
 	const float f = FMath::Clamp(1 - (Sight - 200) / 14800, 0.f, 1.f); Fog->SetFogDensity(FMath::Max(.006f, 26.f / FMath::Max(60.f, Sight))); Fog->SetFogMaxOpacity(FMath::Lerp(.75f, 1.f, f)); Fog->SetStartDistance(FMath::Lerp(15000.f, 0.f, FMath::Min(1.f, f * 1.3f))); const float gr = FMath::SmoothStep(.5f, 1.f, C); Fog->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.50f, .64f, .82f), FLinearColor(.42f, .45f, .48f), gr));
 }
 

@@ -1,4 +1,5 @@
 #include "DkCraft.h"
+#include "DkDive.h"
 #include "DkBreak.h"
 #include "DkGeo.h"
 #include "DkPark.h"
@@ -128,7 +129,7 @@ void ADkBoat::Tick(float Dt) { Super::Tick(Dt); if (!bLive) { const double t = G
 void ADkBoat::Hud(TArray<FString>& L) const { const double v = Box->GetPhysicsLinearVelocity().Size2D() / 100; L.Add(FString::Printf(TEXT("%.0f"), v * 1.944)); L.Add(TEXT("knob")); L.Add(FString::Printf(TEXT("%.0f km/t"), v * 3.6)); L.Add(FString::Printf(TEXT("Gas %.0f %%"), Thr * 100)); L.Add(bWet ? TEXT("") : TEXT("P\u00e5 grund - R: tilbage til havnen")); L.Add(TEXT("W frem   S bak   A/D ror   C kamera   R tilbage til havnen   E g\u00e5 i land")); }
 bool ADkBoat::CanLeave(FVector& At, FString& Why)
 { // step ashore: the nearest pier or dry ground within reach
-	if (Kmh() > 8) { Why = TEXT("Stop b\u00e5den f\u00f8rst"); return false; } ADkWorld* W = ADkWorld::Get(this); FCollisionQueryParams Q; Q.AddIgnoredActor(this); const FVector C = GetActorLocation(); for (double r = Size.Y * 50 + 60; r < Size.X * 50 + 420; r += 50) for (int32 i = 0; i < 24; i++) { const double a = i * UE_TWO_PI / 24; const FVector P = C + FVector(FMath::Cos(a), FMath::Sin(a), 0) * r; FHitResult H; if (!GetWorld()->LineTraceSingleByChannel(H, P + FVector(0, 0, 350), P - FVector(0, 0, 200), ECC_Visibility, Q) || H.bStartPenetrating || H.ImpactNormal.Z < .75 || Cast<ADkCraft>(H.GetActor())) continue; double wl; if (W->Water(DkGeo::ToEN(P), wl) && H.ImpactPoint.Z < wl * 100 + 12) continue; At = H.ImpactPoint + FVector(0, 0, 110); return true; } Why = TEXT("L\u00e6g til ved en bro eller ved land f\u00f8rst"); return false;
+	if (Kmh() > 8) { Why = TEXT("Stop b\u00e5den f\u00f8rst"); return false; } ADkWorld* W = ADkWorld::Get(this); FCollisionQueryParams Q; Q.AddIgnoredActor(this); const FVector C = GetActorLocation(); for (double r = Size.Y * 50 + 60; r < Size.X * 50 + 420; r += 50) for (int32 i = 0; i < 24; i++) { const double a = i * UE_TWO_PI / 24; const FVector P = C + FVector(FMath::Cos(a), FMath::Sin(a), 0) * r; FHitResult H; if (!GetWorld()->LineTraceSingleByChannel(H, P + FVector(0, 0, 350), P - FVector(0, 0, 200), ECC_Visibility, Q) || H.bStartPenetrating || H.ImpactNormal.Z < .75 || Cast<ADkCraft>(H.GetActor())) continue; double wl; if (W->Water(DkGeo::ToEN(P), wl) && H.ImpactPoint.Z < wl * 100 + 12) continue; At = H.ImpactPoint + FVector(0, 0, 110); return true; } if (ADkDive::Beside(this, At)) return true; /* nothing to step onto: into the water */ Why = TEXT("L\u00e6g til ved en bro eller ved land f\u00f8rst"); return false;
 }
 void ADkBoat::Simulate(float Dt)
 {
@@ -158,7 +159,7 @@ void ADkSites::Make(FItem& I, int32 Id)
 	else if (I.Kind == 1)
 	{ // deck on posts, 60 cm over the water
 		double a = I.Y, q; if (W->Water((I.EN + I.B) / 2, q)) a = q; else if (W->Water(I.EN, q)) a = q; const FVector A = DkGeo::ToWorld(I.EN.X, I.EN.Y, a + .6), B = DkGeo::ToWorld(I.B.X, I.B.Y, a + .6), d = B - A; const double L = d.Size(); if (L < 30) return; const FRotator R = d.Rotation(); const FVector s = R.RotateVector(FVector::RightVector); const FColor Wd(150, 128, 100), Pd(105, 88, 70); Put(W->BoxMesh(FVector(L + I.X * 40, I.X * 100, 9), EDkMat::Wood, Wd), FTransform(R, (A + B) / 2 - FVector(0, 0, 4.5))); Solid(I, FTransform(R, (A + B) / 2 - FVector(0, 0, 15)), FVector(L / 2 + I.X * 20, I.X * 50, 15));
-		for (double t = 40; t < L; t += 400) for (int32 k = -1; k <= 1; k += 2) Put(W->BoxMesh(FVector(20, 20, 300), EDkMat::Wood, Pd), FTransform(R, A + R.Vector() * t + s * (k * (I.X * 50 + 8)) - FVector(0, 0, 100)));
+		for (double t = 40; t < L; t += 400) for (int32 k = -1; k <= 1; k += 2) { const FVector p = A + R.Vector() * t + s * (k * (I.X * 50 + 8)); double g; const float len = 100 * FMath::CeilToInt(FMath::Clamp(W->Ground(DkGeo::ToEN(p), g) ? float(p.Z - g * 100) + 80 : 300.f, 200.f, 900.f) / 100); /* down into the bottom */ Put(W->BoxMesh(FVector(20, 20, len), EDkMat::Wood, Pd), FTransform(R, p + FVector(0, 0, 50 - len / 2))); }
 	}
 	else if (I.Kind == 2)
 	{ // grass strip: white markers along the edges and a wind sock

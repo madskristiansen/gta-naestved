@@ -15,6 +15,9 @@ struct FDkSection
 	/** Adds a triangle facing its first vertex normal, whatever order it is given in. */
 	void Tri(int32 a, int32 b, int32 c)
 	{ if (FVector3f::DotProduct(FVector3f::CrossProduct(P[b] - P[a], P[c] - P[a]), N[a]) > 0) Swap(b, c); I.Append({ a, b, c }); }
+	/** The same for the ground, which always faces up: on a steep bank the smoothed normal of a corner can point the other way. */
+	void TriUp(int32 a, int32 b, int32 c)
+	{ if (FVector3f::CrossProduct(P[b] - P[a], P[c] - P[a]).Z > 0) Swap(b, c); I.Append({ a, b, c }); }
 	/** Planar quad, corners in order; n = outward normal in tile space. */
 	void Quad(const FVector3f& a, const FVector3f& b, const FVector3f& c, const FVector3f& d, const FVector3f& n, FColor col, FVector2f uvo = FVector2f::ZeroVector);
 	void Face(const FVector3f& a, const FVector3f& b, const FVector3f& c, FColor col); // flat triangle, normal faces up

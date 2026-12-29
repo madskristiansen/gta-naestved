@@ -22,6 +22,7 @@ Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing o
 | ![Holsted Kirke](docs/pics/kirke.jpg) **Holsted Kirke.** Smuk kirke, tæt på Bilka. Beliggenhed, folkens. | ![Midtbyen](docs/pics/by.jpg) **Midtbyen.** Så mange tage. Alle sammen der, hvor kortet siger. Præcis der. |
 | ![BonBon-Land](docs/pics/bonbon.jpg) **BonBon-Land.** Ingen kø. Nul. Man har aldrig set så lidt kø. | ![BonBon-Land fra oven](docs/pics/bonbon2.jpg) **BonBon-Land fra oven.** Endnu bedre. Næsten ingen ser det sådan her. |
 | ![Flyvepladsen](docs/pics/flyveplads.jpg) **Flyvepladsen.** Tag et fly. Vi har de bedste fly. De letter næsten hver gang. | ![Havnen](docs/pics/havn.jpg) **Havnen.** Tag en båd. Bare tag den. |
+| ![Svanerne](docs/pics/svaner.jpg) **Svanerne.** Kæmpe svaner. Meget hvide. De kigger på dig, som om de ejer kanalen. Det gør de måske. | ![Under vandet](docs/pics/bund.jpg) **Bunden.** Ingen har set den før. Nu kan alle se den. Der ligger en indkøbsvogn. |
 
 ## Ting, der sker. Store ting.
 - **Lygtepæle:** Du vælter en lygtepæl, og kommunen kommer med orange veste og rejser den igen. Hurtigt! Hvornår har du sidst set det?
@@ -30,6 +31,8 @@ Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing o
 - **Politiet:** Stærke folk, respekt for politiet. Rigtige bødetakster. Nu stiger de ud og løber efter jer. Du kan også stikke af. Trist, men man kan.
 - **Vejret:** Det er vejret udenfor. Vi ville gerne have lavet det bedre. Det er Danmark.
 - **Huse:** Du kan køre gennem et hus. Murstenene flyver. Smukke mursten.
+- **Dykning:** Hop i. Tag en dyb indånding. Der ligger 33 ting på bunden, og folk siger, at én af dem er en guldring. Hvem smider en guldring i vandet? Vi finder ud af det.
+- **Fugle:** Vi har fugle nu. Ænder, måger, krager, gæs. Før havde vi ingen fugle. Nul. En katastrofe. Nu har vi de bedste.
 - **Zoo:** Dyrene har overtaget. De gør det faktisk fremragende. Bedre end ventet.
 
 ## Vær med

@@ -60,7 +60,11 @@ FTransform ADkRoadCar::Under() const { return FTransform(GetActorQuat(), GetActo
 void ADkRoadCar::Setup(int32 K, uint32 Seed, int32 E, bool bF, float At)
 {
 	R.Initialize(Seed * 7919 + 3); static const FLinearColor Q[] = { { .02f, .02f, .022f }, { .42f, .43f, .45f }, { .75f, .75f, .74f }, { .12f, .125f, .135f }, { .35f, .01f, .012f }, { .01f, .035f, .16f }, { .2f, .21f, .22f }, { .7f, .7f, .68f }, { .03f, .09f, .06f }, { .16f, .13f, .1f } }; Build(K, Tint ? *Tint : White ? FLinearColor(.75f, .75f, .74f) : Q[K == 2 ? (R.RandRange(0, 2) ? 2 : 6) : R.RandRange(0, 9)]);
-	Edge = E; bFwd = bF; S = At; Choose(); EN = Point(S, &Dir); Z = Road(EN); V = ADkWorld::Get(this)->Nav.Edges[E].Speed / 3.6f * .7f; SetActorLocationAndRotation(DkGeo::ToWorld(EN.X, EN.Y, Z) + FVector(0, 0, Mid), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X)), 0));
+	Edge = E; bFwd = bF; S = At; Choose(); EN = Point(S, &Dir); Z = 0; Z = Road(EN);
+	{ // begins in the middle of a bridge: on the deck, not under it. Which of the two follows from the height of the street's ends
+		const FDkEdge& Eg = ADkWorld::Get(this)->Nav.Edges[E]; double a, b, g; if (Eg.P.Num() > 1 && ADkWorld::Get(this)->Ground(Eg.P[0], a) && ADkWorld::Get(this)->Ground(Eg.P.Last(), b) && ADkWorld::Get(this)->Ground(EN, g)) { const double want = FMath::Lerp(a, b, FMath::Clamp(double((bF ? S : Eg.Len - S) / FMath::Max(Eg.Len, 1.f)), 0., 1.)); const FVector q = DkGeo::ToWorld(EN.X, EN.Y, 0); if (want > g + 1.5) { FHitResult One; if (GetWorld()->LineTraceSingleByObjectType(One, FVector(q.X, q.Y, (want + 6) * 100), FVector(q.X, q.Y, g * 100 + 100), FCollisionObjectQueryParams(ECC_WorldStatic)) && One.ImpactNormal.Z > .8 && FMath::Abs(One.ImpactPoint.Z / 100 - want) < FMath::Abs(g - want)) Z = One.ImpactPoint.Z / 100; } }
+	}
+	V = ADkWorld::Get(this)->Nav.Edges[E].Speed / 3.6f * .7f; SetActorLocationAndRotation(DkGeo::ToWorld(EN.X, EN.Y, Z) + FVector(0, 0, Mid), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(-Dir.Y, Dir.X)), 0));
 }
 FVector2D ADkRoadCar::On(int32 Ei, bool F, float s, FVector2D* D) const
 { // middle of the right-hand lane
