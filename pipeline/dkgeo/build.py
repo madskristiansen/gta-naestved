@@ -80,7 +80,7 @@ def prep(reg):
     # a main road and the mouth of a tunnel are kept free: what stands across them is cut, except roofs on posts
     clear = [r.g.buffer(R.width(r.t) / 2 + 1.2, cap_style="flat") for r in ground if r.t["highway"].split("_")[0] in ("motorway", "trunk", "primary", "secondary") and r.id not in way]
     for i, f in way.items():
-        q = np.asarray(f.g.coords)[:, :2]; clear += [LineString([o + (o - n) / max(.1, math.dist(o, n)) * 25, o - (o - n) / max(.1, math.dist(o, n)) * 6]).buffer(R.width(f.t) / 2 + 2.5, cap_style="flat") for m, o, n in ((bore[i]["open"][0], q[0], q[1]), (bore[i]["open"][1], q[-1], q[-2])) if m]
+        q = np.asarray(f.g.coords)[:, :2]; clear += [LineString([o + (o - n) / max(.1, math.dist(o, n)) * 25, o - (o - n) / max(.1, math.dist(o, n)) * 6]).buffer(R.width(f.t) / 2 + 2.5, cap_style="flat") for m, o, n in ((reg.bore[i]["open"][0], q[0], q[1]), (reg.bore[i]["open"][1], q[-1], q[-2])) if m]
     if clear:
         ct = STRtree(clear); left = []; cut_ = 0
         for b in blds:

@@ -196,3 +196,5 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Storebaelt has its pylons, cables and piers, Guldborgsund its tunnel with light; both from the map data, by rules that hold for other places. The autopilot has driven through the tunnel at 83 km/h without a hit.
 - Special cases have a register: `pipeline/dkgeo/cases.py`, printed in `EDGE_CASES.md`. It finds them in the data by itself when a cell is built.
 - Not done: ferries, movable bridges outside Naestved, toll plazas, small tunnels.
+- The main roads of Denmark (E20, E45, E47, E55 and the ways from Naestved to them) are made: 513 blocks, 899 MB. Measured over all of them (`python -m dkgeo.check_decks`): 76 ends of long bridges and tunnels, all meet the ground within 1.2 m. Driven by the autopilot: Storebaelt (east bridge past the pylons, 600 m of the west bridge), Lillebaelt, the Guldborgsund and Limfjord tunnels. Seen in pictures only: Oeresund. Not looked at: the rest.
+- Known: where a ramp joins the motorway before the Limfjord tunnel the autopilot was once pushed into the bank; it freed itself.
