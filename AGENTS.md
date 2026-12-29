@@ -45,7 +45,7 @@ One game at a time: it takes about 5 GB of memory. Do not close a game the user 
 - All text in the game is Danish. Comments and documents are English.
 - The code is dense, with long lines. Follow it, and do not reformat what you are not changing.
 - **Packets:** a change to `FDkState`, `FDkHit`, `FDkLook` or a message needs `PROTO` one higher in both `DkNet.cpp` and `server/denmark_server.py`, an upgrade of saved states in the server, and `python server/check_sync.py --accept`. `JOIN`, `OLD` and `TOKEN` never change: old games must be able to hear that they are old. Avoid it if you can.
-- **Never test against the public server.** Start your own: `python server/denmark_server.py --port 7787 --data somewhere`, and `-DkJoin=127.0.0.1`.
+- **Never test against the public server.** Start your own: `python server/denmark_server.py --port 7787 --data somewhere`, and `-DkJoin=127.0.0.1`. A game started by hand joins the public world by itself: give it `-DkAlone`, or `-DkWorld=127.0.0.1` to make your own server the open world. `dev.py` runs (`-unattended`) never join by themselves.
 - Nothing private: no real person's name, address, number plate, e-mail, key or folder name in code, pictures or commit messages. Nothing about real people in jokes.
 - New models, textures and sounds do not go into git. Open an issue with a link and the licence (CC0, CC BY or MIT; nothing "non-commercial" or ripped from other games). The maintainer puts them into the game's content, and `docs/SOURCES.md` names them.
 - Nobody but the maintainer publishes: leave `release/latest.json`, `release/server.txt` and branches named `upload/` alone.

@@ -11,7 +11,7 @@ Det er lavet af rigtige kortdata. De bedste data. Smukke data. Og alle taler dan
 ## Sådan spiller du. Meget nemt. Det nemmeste.
 1. Hent **[Denmark-installer.exe](../../releases/latest/download/Denmark-installer.exe)**, og start den. Den henter 850 MB. Store megabytes.
 2. Windows siger, at den ikke kender os. Meget uretfærdigt! Tryk *Flere oplysninger* og så *Kør alligevel*.
-3. Tryk **O** i spillet og så **SPIL MED ALLE**. Er der ingen, sender computeren nogle folk. Gode folk. De holder næsten altid til højre.
+3. Spil! Du er med de andre fra start. Alle sammen, i samme by. Vil du være alene, så tryk **O** og **SPIL ALENE**. Trist, men man kan. Er der ingen andre, sender computeren nogle folk. Gode folk. De holder næsten altid til højre.
 
 Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing og helst 16 GB hukommelse. Der er blod, hvis du kører sådan. Vil du ikke have en installer? Okay. Pak [Denmark-full.zip](../../releases/latest/download/Denmark-full.zip) ud, og start `Denmark.exe`.
 

@@ -132,7 +132,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Known limits: they do not talk, break nothing, do not notice being hit, and may turn round on the spot when a new trip starts the other way.
 
 ### The open world (2026-12-28)
-- One world for everybody: O, then "SPIL MED ALLE". No login. The address comes from `release/server.txt` by way of version.json, so it can be moved without a new game.
+- Since 2026-12-29 the game joins it by itself at the start. "SPIL ALENE" under O is remembered (`ServerAuto`), also from earlier versions. No answer or no room: it tries for 45 s, then leaves the player alone, because joining moves them somewhere else. The first 40 s say what others can see. Checked with a local server: first start, chosen alone, server down, server full and then free. Not checked: clicking the two buttons.
+- One world for everybody. No login. The address comes from `release/server.txt` by way of version.json, so it can be moved without a new game.
 - The server runs in a container of its own (`server/denmark.container`): 256 MB at most, read-only, no way to the machine's own services or the networks behind it, one open port (UDP 7787), starts again by itself. Checked from outside: about 40 ms, four players an address, back after being killed.
 - Room for 16 at a time. Names are not checked for bad words; see `server/README.md` for putting somebody out.
 - Newcomers begin at a random address near the middle of the town, never at their own start place, which may be home. Checked with a second client: that is so from the first packet on. The number plate a player keeps on their own computer is not sent; others see a neutral one.

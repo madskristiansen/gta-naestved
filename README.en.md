@@ -11,7 +11,7 @@ Somebody asked what GTA would be like in Næstved. This is what it would be like
 ## Play
 1. Get **[Denmark-installer.exe](../../releases/latest/download/Denmark-installer.exe)** and start it. It fetches about 850 MB of Næstved, which is most of it.
 2. Windows will say it does not know who made this. Fair enough. *More info*, then *Run anyway*.
-3. Press **O**, then **SPIL MED ALLE**, to share the town with whoever else is there. If nobody is, the computer sends some people.
+3. Play. You share the town with whoever else is there, from the start; press **O**, then **SPIL ALENE**, if you would rather not. If nobody is there, the computer sends some people.
 
 You need Windows 10 or 11, a graphics card with DirectX 12 ray tracing, and preferably 16 GB memory. There is blood if you drive like that. No installer, please? Unpack [Denmark-full.zip](../../releases/latest/download/Denmark-full.zip) and start `Denmark.exe`.
 

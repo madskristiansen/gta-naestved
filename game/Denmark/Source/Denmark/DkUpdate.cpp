@@ -36,7 +36,7 @@ static TSharedPtr<FJsonObject> Mine() { FString S; FFileHelper::LoadFileToString
 FString ADkUpdate::Version() { static const FString V = [] { const auto J = Mine(); FString v; if (J) J->TryGetStringField(TEXT("version"), v); return v; }(); return V; }
 static FString Heard; // the address that came with the last answer
 static FString Plain(const TSharedPtr<FJsonObject>& J) { FString s; if (J) J->TryGetStringField(TEXT("server"), s); if (s.Len() > 80) return FString(); for (TCHAR c : s) if (c > 127 || !FChar::IsAlnum(c) && c != '.' && c != '-' && c != ':') return FString(); return s; }
-FString ADkUpdate::Server() { if (!Heard.IsEmpty()) return Heard; static const FString Own = Plain(Mine()); return Own; }
+FString ADkUpdate::Server() { static const FString Test = [] { FString s; FParse::Value(FCommandLine::Get(), TEXT("DkWorld="), s); return s; }(); if (!Test.IsEmpty()) return Test; if (!Heard.IsEmpty()) return Heard; static const FString Own = Plain(Mine()); return Own; }
 void ADkUpdate::BeginPlay()
 {
 	Super::BeginPlay(); bAuto = FParse::Param(FCommandLine::Get(), TEXT("DkUpdate")); if (Version().IsEmpty() || FParse::Param(FCommandLine::Get(), TEXT("unattended")) && !bAuto) return; IFileManager::Get().DeleteDirectory(*Dir(), false, true); Check(true); bShow = true; bQuietStart = true; GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this] { Check(false); }), 1200, true);
