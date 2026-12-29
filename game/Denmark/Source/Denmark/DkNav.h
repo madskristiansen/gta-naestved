@@ -1,10 +1,10 @@
 #pragma once
 #include "CoreMinimal.h"
 
-struct FDkEdge { int32 A, B; FString Name, Cls; int32 Speed = 50, OneWay = 0; bool bCar = false, bRoundabout = false, bMain = false, bFrom = false, bTo = false; float Len = 0, Width = 5; TArray<FVector2D> P; };
+struct FDkEdge { int32 A, B; FString Name, Cls; int32 Speed = 50, OneWay = 0; bool bCar = false, bRoundabout = false, bMain = false, bFrom = false, bTo = false, bFar = false /* known only as a line on the large map */; float Len = 0, Width = 5; TArray<FVector2D> P; };
 struct FDkPlace { FString Label; FVector2D EN; }; struct FDkTown { FString N; FVector2D P; double R; };
 /** Roads and places of one piece of the map, read on any thread; Id are the junctions' OSM numbers. */
-struct FDkNavPart { TArray<int64> Id; TArray<FVector> Nodes; TArray<FDkEdge> Edges; TArray<FDkPlace> Places; TArray<FDkTown> Towns; TArray<FIntPoint> Tiles; void Read(const TSharedPtr<class FJsonObject>& Nav, const TSharedPtr<class FJsonObject>& Find); };
+struct FDkNavPart { TArray<int64> Id; TArray<FVector> Nodes; TArray<FDkEdge> Edges; TArray<FDkPlace> Places; TArray<FDkTown> Towns; TArray<FIntPoint> Tiles; void Read(const TSharedPtr<class FJsonObject>& Nav, const TSharedPtr<class FJsonObject>& Find); /** The main roads of all there is, in degrees. */ void ReadFar(const TSharedPtr<class FJsonObject>& J); };
 
 /** The real road network: street lookup for the HUD, address search and A* routing. */
 class FDkNav
@@ -15,11 +15,12 @@ public:
 	/** Joins another piece to the network. Numbers of nodes and edges stay as they are. */ void Add(const FDkNavPart& N); int32 Version = 0; /* goes up when the network grew */
 	/** Nearest edge; Dir (may be zero) favours roads aligned with travel. Returns -1 if nothing within MaxD metres. */
 	int32 Nearest(const FVector2D& EN, const FVector2D& Dir, float MaxD, bool bCarOnly, bool bNamed, FVector2D* Snap = nullptr, float* Dist = nullptr, const FString& Only = FString(), int32 Net = 0) const; // Net 1: main network, 2: roads that lead to it, 3: roads it leads to (they differ where one-way roads cross the map's edge)
-	bool Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PathEdges, float& Metres, float& Seconds) const;
+	bool Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PathEdges, float& Metres, float& Seconds, bool* bFar = nullptr) const; // bFar: part of it leads over roads that are not here yet
 	/** Which road to take from a junction towards a place, by time; Came: the road one comes from, turning round costs extra. Sec: the time it takes. */ int32 Toward(int32 Node, int32 Came, const FVector2D& To, float* Sec = nullptr) const;
 	TArray<FDkPlace> Search(const FString& Q, int32 Max) const;
+	/** Main roads of the whole world map, for planning beyond what is loaded. */ void AddFar(const FDkNavPart& N); void FarNear(const FVector2D& EN, float R, TArray<int32>& OutE) const; int32 FarEdges = 0;
 	void EdgesNear(const FVector2D& EN, float R, TArray<int32>& OutE) const;
 private:
-	TMap<FIntPoint, TArray<int32>> Grid; TMap<int64, int32> ById; TArray<TArray<int32>> In; TBitArray<> Fw, Bw; TMap<FIntPoint, TArray<int32>> Loose; /* roads of the first map that reach out of it: they give way to those of the piece next door */
+	TMap<FIntPoint, TArray<int32>> Grid; TMap<int64, int32> ById; TArray<TArray<int32>> In; TBitArray<> Fw, Bw; TArray<TArray<int32>> OutFar; TMap<FIntPoint, TArray<int32>> GridFar; TMap<FIntPoint, TArray<int32>> Loose; /* roads of the first map that reach out of it: they give way to those of the piece next door */
 	void Put(int32 E); void Cut(int32 E); void Grow(TArray<int32>& Q, bool bBack); void Flags();
 };

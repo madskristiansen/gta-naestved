@@ -61,7 +61,8 @@ def scan(name):
     for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("seamark:bridge:clearance_height", "seamark:bridge:clearance_height_fixed")):
         t = o.tags; h = R.num(t.get("seamark:bridge:clearance_height") or t.get("seamark:bridge:clearance_height_fixed"))
         if h and h < 120: sail.append((o.location.lon, o.location.lat, h, R.num(t.get("seamark:bridge:clearance_width")) or 200))
-    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, shared=n[c > 1])
+    town = [(o.tags["name"], o.location.lon, o.location.lat, o.tags["place"]) for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place")) if o.tags["place"] in TOWN and "name" in o.tags]
+    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, town=town, shared=n[c > 1])
     WORK.mkdir(parents=True, exist_ok=True); p.write_bytes(pickle.dumps(d, 5)); say(name, len(main), "main roads,", len(bridge), "bridges,", len(coast), "coast lines,", len(d["shared"]), "junctions"); return d
 
 
@@ -307,11 +308,48 @@ def write(zone, b, tiles, nav, find, towns, far):
     h = gz(H); p = OUT / str(zone) / f"{b[0]}_{b[1]}.dkb"; p.parent.mkdir(parents=True, exist_ok=True); t = p.with_suffix(".part"); t.write_bytes(b"DKB1" + struct.pack("<I", len(h)) + h + body); t.replace(p); return p.stat().st_size
 
 
+def mainfile(plan, S, far):
+    """The main roads of a plan as lines, for finding the way before the blocks are there."""
+    z, *h = HOME; join = set(S["shared"][np.isin(S["shared"], np.concatenate([m[2] for m in S["main"]]))].tolist()); ids, N, E = {}, [], []; names = {"": 0}; cl = sorted(MAIN); q = lambda ll: [round(ll[1] * 1e5), round(ll[0] * 1e5)]
+    def nid(n, ll):
+        if n not in ids: ids[n] = len(N); N.append([n, *q(ll)])
+        return ids[n]
+    for id, t, n, ll in S["main"]:
+        if len(n) < 2 or t.get("tunnel") == "building_passage" or t.get("access") == "no": continue
+        xy = en(ll); cut_ = [0] + [i for i in range(1, len(n) - 1) if int(n[i]) in join] + [len(n) - 1]; v = R.num(t.get("maxspeed")) or R.CLASSES[t["highway"]][1]; one = 1 if t.get("oneway") == "yes" or t["highway"].startswith("motorway") or t.get("junction") in ("roundabout", "circular") else -1 if t.get("oneway") == "-1" else 0
+        for a, b in zip(cut_, cut_[1:]):
+            l = LineString(xy[a:b + 1]); m = l.interpolate(.5, normalized=True)
+            if (int(m.x // TILE), int(m.y // TILE)) not in far: continue
+            keep = [i for i in range(a, b + 1) if i in (a, b)] if b - a == 1 else simple(xy, a, b); P = [q(ll[i]) for i in keep]; d = [w for u, x in zip(P, P[1:-1]) for w in (x[0] - u[0], x[1] - u[1])]
+            E.append([nid(int(n[a]), ll[a]), nid(int(n[b]), ll[b]), cl.index(t["highway"]), int(v), one, names.setdefault(t.get("name") or t.get("ref", ""), len(names)), round(l.length), d])
+    seen = [x for x in S["town"] if x[3] != "hamlet"]; XY = en(np.array([x[1:3] for x in seen])); T_ = [[x[0], round(x[2] * 1e5), round(x[1] * 1e5)] for x, c in zip(seen, XY) if (int(c[0] // TILE), int(c[1] // TILE)) in far]
+    (OUT / "main").mkdir(parents=True, exist_ok=True); (OUT / "main" / f"{plan}.json.gz").write_bytes(gz(dict(nodes=N, edges=E, names=list(names), classes=cl, towns=T_))); say("main roads:", len(E), "pieces,", len(T_), "towns")
+
+
+def simple(xy, a, b):
+    """Which points of a stretch are needed to stay within 4 m of it."""
+    d = xy[b] - xy[a]; n = math.hypot(*d)
+    if b - a < 2: return [a, b]
+    o = xy[a + 1:b] - xy[a]; e = np.abs(o[:, 0] * d[1] - o[:, 1] * d[0]) / n if n > 1 else np.hypot(*o.T); k = int(e.argmax())
+    return [a, b] if e[k] < 4 else simple(xy, a, a + 1 + k)[:-1] + simple(xy, a + 1 + k, b)
+
+
 def index():
     """What there is: {"zone/x_y": [bytes, sha1]}."""
     b = {}
     for p in sorted(OUT.glob("*/*.dkb")): d = p.read_bytes(); b[f"{p.parent.name}/{p.stem}"] = [len(d), hashlib.sha1(d).hexdigest()]
-    (OUT / "index.json").write_text(json.dumps(dict(v=1, block=BLOCK, blocks=b), separators=(",", ":")), "utf-8"); say("index:", len(b), "blocks,", sum(v[0] for v in b.values()) // 1048576, "MB")
+    ids, names, N, E, W = {}, {}, [], [], {}; had = set(); cl = sorted(MAIN)   # the plans' main roads in one file
+    for p in sorted((OUT / "main").glob("*.json.gz")):
+        d = json.loads(gzip.decompress(p.read_bytes())); m = []
+        for n in d["nodes"]:
+            if n[0] not in ids: ids[n[0]] = len(N); N.append(n)
+            m.append(ids[n[0]])
+        for e in d["edges"]:
+            k = (m[e[0]], m[e[1]], e[6])
+            if k not in had: had.add(k); E.append([m[e[0]], m[e[1]], *e[2:5], names.setdefault(d["names"][e[5]], len(names)), *e[6:]])
+        for t in d["towns"]: W[tuple(t)] = t
+    g = gz(dict(nodes=N, edges=E, names=list(names), classes=cl, towns=list(W.values()))); (OUT / "main.json.gz").write_bytes(g)
+    (OUT / "index.json").write_text(json.dumps(dict(v=1, block=BLOCK, main=[len(g), hashlib.sha1(g).hexdigest()], blocks=b), separators=(",", ":")), "utf-8"); say("index:", len(b), "blocks,", sum(v[0] for v in b.values()) // 1048576, "MB")
 
 
 def main():
@@ -323,7 +361,9 @@ def main():
     only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None
     done = WORK / f"{a.plan}.done.json"; have = json.loads(done.read_text()) if done.exists() else {}; sig = lambda c: hashlib.sha1(repr((sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
     todo = [c for c in sorted(by) if (only is None or c in only) and (only or have.get(f"{c[0]}_{c[1]}") != sig(c))]; say(plan["name"], len(full), "tiles in full,", len(far) - len(full), "around them,", len(by), "cells,", len(todo), "to do")
-    if a.look or not todo: return
+    if a.look: return
+    mainfile(a.plan, S, far)
+    if not todo: return index()
     known, high = spans(S["bridge"], S["sail"]); lost = 0
     for i in range(0, len(todo), 80):
         part = todo[i:i + 80]; cut(plan["pbf"], part, S)

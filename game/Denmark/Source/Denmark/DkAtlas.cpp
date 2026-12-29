@@ -29,7 +29,7 @@ bool FDkAtlas::Read(int32 TX, int32 TY, TArray64<uint8>& Out) const
 }
 FDkAtlas::ESay FDkAtlas::Has(const FIntPoint& T) const
 {
-	FReadScopeLock L(Lock); const FIntPoint b = AtlasOf(T); if (const TSharedPtr<FBlock>* B = Blocks.Find(b)) return (*B)->Tiles.Contains(T) ? ESay::Here : ESay::No; return Known.Contains(b) || !bAsked && !Url.IsEmpty() ? ESay::Coming : ESay::No;
+	FReadScopeLock L(Lock); const FIntPoint b = AtlasOf(T); if (const TSharedPtr<FBlock>* B = Blocks.Find(b)) return (*B)->Tiles.Contains(T) ? ESay::Here : ESay::No; return Known.Contains(b) || !bAsked && !bNone ? ESay::Coming : ESay::No;
 }
 FString FDkAtlas::Say() const { return FString::Printf(TEXT("atlas: %d known, %d open, %d on the way, %d fetched (%.1f MB), %d failed"), Known.Num(), Blocks.Num(), Busy.Num(), Fetched, Bytes / 1048576.0, Failed); }
 
@@ -38,6 +38,7 @@ void FDkAtlas::Index(const FString& S, bool bKeep)
 	TSharedPtr<FJsonObject> J; const TSharedPtr<FJsonObject>* B = nullptr; FString u; if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), J) || !J || !J->TryGetObjectField(TEXT("blocks"), B)) return;
 	const FString Mine = FString::FromInt(DkGeo::Frame().Zone); FWriteScopeLock L(Lock); if (J->TryGetStringField(TEXT("url"), u)) Url = u; Known.Empty();
 	for (const auto& e : (*B)->Values) { FString z, r, x, y; if (!FString(*e.Key).Split(TEXT("/"), &z, &r) || z != Mine || !r.Split(TEXT("_"), &x, &y)) continue; const auto& a = e.Value->AsArray(); if (a.Num() < 2) continue; FEntry E; E.Size = int64(a[0]->AsNumber()); E.Sha = a[1]->AsString(); if (a.Num() > 2) E.Tag = a[2]->AsString(); Known.Add(FIntPoint(FCString::Atoi(*x), FCString::Atoi(*y)), E); }
+	if (const TArray<TSharedPtr<FJsonValue>>* m = nullptr; J->TryGetArrayField(TEXT("main"), m) && m->Num() > 1) { Main.Size = int64((*m)[0]->AsNumber()); Main.Sha = (*m)[1]->AsString(); if (m->Num() > 2) Main.Tag = (*m)[2]->AsString(); }
 	if (bKeep) FFileHelper::SaveStringToFile(S, *(Dir() / TEXT("index.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d blocks known in zone %s"), Known.Num(), *Mine);
 }
 void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ahead)
@@ -45,7 +46,7 @@ void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ah
 	const double t = FPlatformTime::Seconds();
 	if (IndexUrl.IsEmpty())
 	{
-		if (!FParse::Value(FCommandLine::Get(), TEXT("DkAtlas="), IndexUrl)) IndexUrl = TEXT("https://raw.githubusercontent.com/madskristiansen/gta-naestved/main/release/atlas.json"); if (IndexUrl == TEXT("no")) return;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("DkAtlas="), IndexUrl)) IndexUrl = TEXT("https://raw.githubusercontent.com/madskristiansen/gta-naestved/main/release/atlas.json"); if (IndexUrl == TEXT("no")) { bNone = true; return; }
 		IFileManager::Get().MakeDirectory(*Dir(), true); if (FParse::Param(FCommandLine::Get(), TEXT("DkAtlasFresh")) && !Dir().Contains(TEXT("Local/Denmark"))) IFileManager::Get().DeleteDirectory(*Dir(), false, true), IFileManager::Get().MakeDirectory(*Dir(), true);
 		FString S; if (FFileHelper::LoadFileToString(S, *(Dir() / TEXT("index.json")), FFileHelper::EHashOptions::None, FILEREAD_Silent)) Index(S, false); /* last time's, to begin with */ Tidy();
 	}
@@ -53,8 +54,9 @@ void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ah
 	if (!bAsked && t > Ask)
 	{
 		Ask = t + 60; auto R = FHttpModule::Get().CreateRequest(); R->SetURL(IndexUrl); R->SetVerb(TEXT("GET")); R->SetTimeout(20);
-		R->OnProcessRequestComplete().BindLambda([this, A = Alive](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (!ok || !Q || Q->GetResponseCode() != 200) { UE_LOG(LogTemp, Display, TEXT("DK atlas: no index, code %d"), Q ? Q->GetResponseCode() : 0); return; } bAsked = true; Index(Q->GetContentAsString(), true); }); R->ProcessRequest();
+		R->OnProcessRequestComplete().BindLambda([this, A = Alive](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (!ok || !Q || Q->GetResponseCode() != 200) { bNone = true; UE_LOG(LogTemp, Display, TEXT("DK atlas: no index, code %d"), Q ? Q->GetResponseCode() : 0); return; } bAsked = true; Index(Q->GetContentAsString(), true); }); R->ProcessRequest();
 	}
+	if (!bMain && Main.Size && !(Later.FindRef(FIntPoint(MAX_int32, 0)) > t)) { bMain = true; FetchMain(W); }
 	TArray<TPair<double, FIntPoint>> J; const FIntPoint c = AtlasAt(P); auto Add = [&](const FIntPoint& B, double d) { if (Known.Contains(B) && !Blocks.Contains(B) && !Busy.Contains(B) && !(Later.FindRef(B) > t) && !J.ContainsByPredicate([&](const auto& j) { return j.Value == B; })) J.Add({ d, B }); };
 	for (int32 y = -2; y <= 2; y++) for (int32 x = -2; x <= 2; x++) { const FIntPoint B = c + FIntPoint(x, y); const double d = AtlasDist(B, P); if (d < 7000) Add(B, d); }
 	for (int32 i = 0; i < Ahead.Num(); i++) { const FIntPoint a = AtlasAt(Ahead[i]); for (int32 y = -1; y <= 1; y++) for (int32 x = -1; x <= 1; x++) { const FIntPoint B = a + FIntPoint(x, y); const double d = AtlasDist(B, Ahead[i]); if (d < 1500) Add(B, 3000 + i * 1000 + d); } }
@@ -74,6 +76,15 @@ void FDkAtlas::Fetch(const FIntPoint& B, TWeakObjectPtr<ADkWorld> W)
 			AsyncTask(ENamedThreads::GameThread, [this, A, B, F, W, good, Bad] { if (!*A) return; if (good) Open(B, F, W); else Bad(TEXT("damaged or not saved")); });
 		});
 	}); R->ProcessRequest();
+}
+void FDkAtlas::FetchMain(TWeakObjectPtr<ADkWorld> W)
+{
+	const FString F = Dir() / TEXT("main_") + Main.Sha.Left(10) + TEXT(".json.gz"); if (IFileManager::Get().FileSize(*F) == Main.Size) { OpenMain(F, W); return; } auto R = FHttpModule::Get().CreateRequest(); R->SetURL(Url / Main.Tag / TEXT("main.json.gz")); R->SetVerb(TEXT("GET")); R->SetTimeout(180);
+	R->OnProcessRequestComplete().BindLambda([this, A = Alive, F, W](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; uint8 h[20]; if (ok && Q && Q->GetResponseCode() == 200) { FSHA1::HashBuffer(Q->GetContent().GetData(), Q->GetContent().Num(), h); if (BytesToHex(h, 20).Equals(Main.Sha, ESearchCase::IgnoreCase) && FFileHelper::SaveArrayToFile(Q->GetContent(), *F)) { OpenMain(F, W); return; } } bMain = false; Later.Add(FIntPoint(MAX_int32, 0), FPlatformTime::Seconds() + 60); UE_LOG(LogTemp, Display, TEXT("DK atlas: no main roads, code %d"), Q ? Q->GetResponseCode() : 0); }); R->ProcessRequest();
+}
+void FDkAtlas::OpenMain(const FString& F, TWeakObjectPtr<ADkWorld> W)
+{
+	Async(EAsyncExecution::ThreadPool, [this, A = Alive, F, W] { TSharedPtr<FJsonObject> J; TSharedPtr<FDkNavPart> N = MakeShared<FDkNavPart>(); if (DkGeo::LoadGzJson(F, J)) N->ReadFar(J); AsyncTask(ENamedThreads::GameThread, [this, A, N, W] { if (!*A) return; const double t = FPlatformTime::Seconds(); if (ADkWorld* S = W.Get()) S->Nav.AddFar(*N); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d main roads and %d towns of the large map, joined in %.0f ms"), N->Edges.Num(), N->Places.Num(), (FPlatformTime::Seconds() - t) * 1000); }); });
 }
 void FDkAtlas::Open(const FIntPoint& B, const FString& F, TWeakObjectPtr<ADkWorld> W)
 {

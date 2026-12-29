@@ -15,11 +15,11 @@ fine = lambda v, lim: all(math.isfinite(x) and abs(x) <= lim for x in v)
 def state(b):
     """The unpacked state when it is believable, else None. 0-3 kind flags crafttype craft, 4 car, 7 turn, 10 speed, 13 steer, 14 person, 17 speed, 20 yaw, 21 craft, 24 turn, 27 speed, 30 model, 31 colour, 34 body, 35 height, 36 belly, 37 companion"""
     if len(b) != ST.size: return None
-    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and (s[34] < 7 or s[34] == 255) and s[35] < 101 and s[36] < 101 and s[37] & 127 < 9 and s[38][7] == 0 and all(c in PLATE for c in s[38].rstrip(b"\0")) and fine(s[4:7] + s[14:17] + s[21:24], 4e6) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
+    s = ST.unpack(b); ok = s[0] < 3 and s[2] < 4 and s[30] < 32 and (s[34] < 7 or s[34] == 255) and s[35] < 101 and s[36] < 101 and s[37] & 127 < 9 and s[38][7] == 0 and all(c in PLATE for c in s[38].rstrip(b"\0")) and fine(s[4:7] + s[14:17] + s[21:24], 4e8) and fine(s[7:10] + s[24:27] + s[20:21], 720) and fine(s[10:13] + s[17:20] + s[27:30][:0] + s[27:30], 3e4) and fine(s[13:14], 90)
     return s if ok else None
 def blow(b):
     if len(b) != HT.size: return None
-    h = HT.unpack(b); return h if fine(h[1:4] + h[12:13], 4e6) and fine(h[4:7], 1.01) and fine(h[7:10], 2e4) and fine(h[10:14:3], 400) and fine(h[11:12], 400) else None
+    h = HT.unpack(b); return h if fine(h[1:4] + h[12:13], 4e8) and fine(h[4:7], 1.01) and fine(h[7:10], 2e4) and fine(h[10:14:3], 400) and fine(h[11:12], 400) else None
 def clean(b): return "".join(c for c in b[:60].decode("utf8", "ignore") if c.isalnum() or c in " -_.")[:20].strip() or "Spiller"
 class Peer:
     def __init__(s, addr, id, key, name): s.addr, s.id, s.key, s.name, s.heard, s.seq, s.state, s.ack, s.sent, s.sentat, s.mine, s.first, s.budget, s.thing, s.placed = addr, id, key, name, time.monotonic(), 0, None, 0, 0, 0., set(), 0, 200., 0, False; s.blows, s.blowat = 400., s.heard

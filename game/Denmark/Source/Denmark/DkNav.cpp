@@ -25,6 +25,17 @@ void FDkNavPart::Read(const TSharedPtr<FJsonObject>& J, const TSharedPtr<FJsonOb
 		const TArray<TSharedPtr<FJsonValue>>* T = nullptr; if (S->TryGetArrayField(TEXT("towns"), T)) for (const auto& v : *T) { const auto& a = v->AsArray(); Towns.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); }
 	}
 }
+void FDkNavPart::ReadFar(const TSharedPtr<FJsonObject>& J)
+{
+	if (!J) return; const int32 z = DkGeo::Frame().Zone; auto P = [z](double la, double lo) { return DkGeo::FromLatLon(FVector2D(la / 1e5, lo / 1e5), z); }; TArray<FString> Cls, Names; for (const auto& v : J->GetArrayField(TEXT("classes"))) Cls.Add(v->AsString()); for (const auto& v : J->GetArrayField(TEXT("names"))) Names.Add(v->AsString());
+	for (const auto& v : J->GetArrayField(TEXT("nodes"))) { const auto& a = v->AsArray(); Id.Add(int64(a[0]->AsNumber())); Nodes.Add(FVector(P(a[1]->AsNumber(), a[2]->AsNumber()), 0)); }
+	for (const auto& v : J->GetArrayField(TEXT("edges"))) // a, b, class, km/h, one way, name, metres, points between as differences
+	{
+		const auto& a = v->AsArray(); auto N = [&](int32 i) { return a[i]->AsNumber(); }; FDkEdge& E = Edges.AddDefaulted_GetRef(); E.A = int32(N(0)); E.B = int32(N(1)); E.Cls = Cls[int32(N(2))]; E.Speed = int32(N(3)); E.OneWay = int32(N(4)); E.Name = Names[int32(N(5))]; E.Len = N(6); E.Width = 8; E.bFar = true;
+		const auto& n = J->GetArrayField(TEXT("nodes"))[E.A]->AsArray(); double la = n[1]->AsNumber(), lo = n[2]->AsNumber(); E.P.Add(FVector2D(Nodes[E.A])); const auto& p = a[7]->AsArray(); for (int32 i = 0; i + 1 < p.Num(); i += 2) { la += p[i]->AsNumber(); lo += p[i + 1]->AsNumber(); E.P.Add(P(la, lo)); } E.P.Add(FVector2D(Nodes[E.B]));
+	}
+	for (const auto& v : J->GetArrayField(TEXT("towns"))) { const auto& a = v->AsArray(); Places.Add({ a[0]->AsString(), P(a[1]->AsNumber(), a[2]->AsNumber()) }); }
+}
 static void DkCells(const FDkEdge& E, TSet<FIntPoint>& C) { for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 40) + 1; for (int32 q = 0; q <= n; q++) C.Add(CellOf(FMath::Lerp(E.P[k], E.P[k + 1], (double)q / n))); } }
 void FDkNav::Put(int32 i)
 {
@@ -50,10 +61,17 @@ bool FDkNav::Load(const FString& Region)
 	}
 	return true;
 }
+void FDkNav::AddFar(const FDkNavPart& N)
+{
+	TArray<int32> At; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } At.Add(k); } OutFar.SetNum(Nodes.Num());
+	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); FDkEdge& E = Edges[i]; E.A = At[e.A]; E.B = At[e.B]; if (E.OneWay >= 0) OutFar[E.A].Add(i); if (E.OneWay <= 0) OutFar[E.B].Add(i); TSet<FIntPoint> C; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 900) + 1; for (int32 q = 0; q <= n; q++) { const FVector2D p = FMath::Lerp(E.P[k], E.P[k + 1], double(q) / n); C.Add(FIntPoint(FMath::FloorToInt(p.X / 2000), FMath::FloorToInt(p.Y / 2000))); } } for (const FIntPoint& c : C) GridFar.FindOrAdd(c).Add(i); }
+	TSet<FString> Have; for (const FDkPlace& p : Places) if (!p.Label.Contains(TEXT(", "))) Have.Add(p.Label); for (const FDkPlace& p : N.Places) if (!Have.Contains(p.Label)) Places.Add(p); FarEdges += N.Edges.Num(); Version++;
+}
+void FDkNav::FarNear(const FVector2D& P, float R, TArray<int32>& O) const { TSet<int32> S; const int32 n = FMath::CeilToInt(R / 2000), x = FMath::FloorToInt(P.X / 2000), y = FMath::FloorToInt(P.Y / 2000); if (n * n * 4 > GridFar.Num()) { for (const auto& G : GridFar) if (FMath::Abs(G.Key.X - x) <= n && FMath::Abs(G.Key.Y - y) <= n) S.Append(G.Value); } else for (int32 j = -n; j <= n; j++) for (int32 i = -n; i <= n; i++) if (const auto* G = GridFar.Find(FIntPoint(x + i, y + j))) S.Append(*G); O = S.Array(); }
 void FDkNav::Add(const FDkNavPart& N)
 {
 	for (const FIntPoint& T : N.Tiles) if (TArray<int32> L; Loose.RemoveAndCopyValue(T, L)) for (int32 e : L) Cut(e);
-	TArray<int32> At, F, B; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } At.Add(k); }
+	TArray<int32> At, F, B; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } else Nodes[k] = N.Nodes[i]; At.Add(k); }
 	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); Edges[i].A = At[e.A]; Edges[i].B = At[e.B]; Put(i); } for (int32 n : At) { if (Fw[n]) F.Add(n); if (Bw[n]) B.Add(n); } Grow(F, false); Grow(B, true); Flags(); Places.Append(N.Places); Version++;
 }
 
@@ -77,9 +95,15 @@ int32 FDkNav::Nearest(const FVector2D& P, const FVector2D& Dir, float MaxD, bool
 	return best;
 }
 
-bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PE, float& Metres, float& Seconds) const
+bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PE, float& Metres, float& Seconds, bool* bFar) const
 {
-	Path.Reset(); PE.Reset(); FVector2D sa, sb; const int32 ea = Nearest(From, FVector2D::ZeroVector, 600, true, false, &sa, nullptr, FString(), 2), eb = Nearest(To, FVector2D::ZeroVector, 600, true, false, &sb, nullptr, FString(), 3); if (ea < 0 || eb < 0) return false;
+	Path.Reset(); PE.Reset(); FVector2D sa, sb; if (bFar) *bFar = false; int32 ea = Nearest(From, FVector2D::ZeroVector, 600, true, false, &sa, nullptr, FString(), 2), eb = Nearest(To, FVector2D::ZeroVector, 600, true, false, &sb, nullptr, FString(), 3);
+	if (FarEdges && (ea < 0 || eb < 0 || !Edges[eb].bMain))
+	{ // from or to a place that is not here yet: the nearest point of a main road will do until it is
+		auto Main = [&](const FVector2D& p, FVector2D& s) { TArray<int32> L; double b = 1e18; int32 k = -1; for (float r : { 2000.f, 15000.f }) { FarNear(p, r, L); for (int32 i : L) for (int32 j = 0; j + 1 < Edges[i].P.Num(); j++) { const FVector2D q = FMath::ClosestPointOnSegment2D(p, Edges[i].P[j], Edges[i].P[j + 1]); const double d = FVector2D::Distance(p, q); if (d < b) { b = d; k = i; s = q; } } if (k >= 0 && b < r) break; } return b < 15000 ? k : -1; };
+		if (ea < 0) ea = Main(From, sa); if (eb < 0 || !Edges[eb].bMain) { FVector2D q; if (const int32 k = Main(To, q); k >= 0) { eb = k; sb = q; } }
+	}
+	if (ea < 0 || eb < 0) return false;
 	auto Time = [&](const FDkEdge& E) { const double pen = E.Cls == TEXT("service") || E.Cls == TEXT("track") ? 2.5 : 1.0; return E.Len / (FMath::Max(10, E.Speed) / 3.6 * .85) * pen + 1.5; };
 	auto Along = [](const FDkEdge& E, const FVector2D& p) { double l = 0, bl = 0, bd = 1e18; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const FVector2D s = E.P[k + 1] - E.P[k]; const double L = s.Size(), t = FMath::Clamp(FVector2D::DotProduct(p - E.P[k], s) / FMath::Max(1e-6, s.SizeSquared()), 0.0, 1.0), d = (p - E.P[k] - s * t).Size(); if (d < bd) { bd = d; bl = l + L * t; } l += L; } return bl; };
 	auto Part = [](const FDkEdge& E, double a, double b) { TArray<FVector2D> R; const bool rev = a > b; if (rev) Swap(a, b); auto At = [&](double q) { for (int32 k = 0; k + 1 < E.P.Num(); k++) { const double L = (E.P[k + 1] - E.P[k]).Size(); if (q <= L || k + 2 == E.P.Num()) return FMath::Lerp(E.P[k], E.P[k + 1], FMath::Clamp(q / FMath::Max(L, 1e-6), 0.0, 1.0)); q -= L; } return E.P.Last(); }; R.Add(At(a)); double l = 0; for (int32 k = 0; k < E.P.Num(); k++) { if (k) l += (E.P[k] - E.P[k - 1]).Size(); if (l > a + .1 && l < b - .1) R.Add(E.P[k]); } R.Add(At(b)); if (rev) Algo::Reverse(R); return R; };
@@ -93,13 +117,13 @@ bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>
 		while (H.Num())
 		{
 			Q q; H.HeapPop(q); if (q.f >= best) break; if (Done[q.n]) continue; Done[q.n] = true; if (q.n == B.A && B.OneWay >= 0 && G[q.n] + lb / 10 < best) { best = G[q.n] + lb / 10; end = q.n; } if (q.n == B.B && B.OneWay <= 0 && G[q.n] + (B.Len - lb) / 10 < best) { best = G[q.n] + (B.Len - lb) / 10; end = q.n; }
-			for (int32 e : Out[q.n]) { const FDkEdge& E = Edges[e]; const int32 m = E.A == q.n ? E.B : E.A; const double g = G[q.n] + Time(E); if (g < G[m]) { G[m] = g; Prev[m] = e; H.HeapPush({ g + Heu(m), m }); } }
+			for (int32 f = 0; f < 2; f++) if (f == 0 || OutFar.IsValidIndex(q.n)) for (int32 e : f ? OutFar[q.n] : Out[q.n]) { const FDkEdge& E = Edges[e]; const int32 m = E.A == q.n ? E.B : E.A; const double g = G[q.n] + Time(E) * (f ? 1.05 : 1) /* the real road is preferred to the line on the large map */; if (g < G[m]) { G[m] = g; Prev[m] = e; H.HeapPush({ g + Heu(m), m }); } }
 		}
 		if (end < 0) return false; TArray<int32> Es; int32 n = end; while (Prev[n] >= 0) { const int32 e = Prev[n]; Es.Add(e); n = Edges[e].A == n ? Edges[e].B : Edges[e].A; } Algo::Reverse(Es);
 		Path = Part(A, la, n == A.B && A.OneWay >= 0 ? A.Len : 0); PE.Add(ea); for (int32 e : Es) { const FDkEdge& E = Edges[e]; if (E.A == n) { for (int32 k = 1; k < E.P.Num(); k++) Path.Add(E.P[k]); n = E.B; } else { for (int32 k = E.P.Num() - 2; k >= 0; k--) Path.Add(E.P[k]); n = E.A; } PE.Add(e); }
 		const TArray<FVector2D> L = Part(B, n == B.A ? 0 : B.Len, lb); for (int32 k = 1; k < L.Num(); k++) Path.Add(L[k]); PE.Add(eb);
 	}
-	Metres = 0; for (int32 k = 1; k < Path.Num(); k++) Metres += (Path[k] - Path[k - 1]).Size(); Seconds = 0; for (int32 e : PE) Seconds += Time(Edges[e]); return Path.Num() > 1;
+	Metres = 0; for (int32 k = 1; k < Path.Num(); k++) Metres += (Path[k] - Path[k - 1]).Size(); Seconds = 0; for (int32 e : PE) { Seconds += Time(Edges[e]); if (bFar && Edges[e].bFar) *bFar = true; } return Path.Num() > 1;
 }
 
 int32 FDkNav::Toward(int32 N, int32 Came, const FVector2D& To, float* Sec) const

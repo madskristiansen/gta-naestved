@@ -14,6 +14,6 @@ public:
 	FString Say() const; int32 Fetched = 0, Failed = 0; int64 Bytes = 0;
 private:
 	struct FEntry { int64 Size = 0; FString Sha, Tag; }; struct FBlock { FString File; int64 Base = 0; TMap<FIntPoint, TPair<int64, int32>> Tiles; };
-	TMap<FIntPoint, FEntry> Known; TMap<FIntPoint, TSharedPtr<FBlock>> Blocks; TSet<FIntPoint> Busy; TMap<FIntPoint, double> Later; FString Url, IndexUrl; mutable FRWLock Lock; bool bAsked = false; double Ask = 0; TSharedPtr<bool> Alive = MakeShared<bool>(true);
+	TMap<FIntPoint, FEntry> Known; TMap<FIntPoint, TSharedPtr<FBlock>> Blocks; TSet<FIntPoint> Busy; TMap<FIntPoint, double> Later; FString Url, IndexUrl; mutable FRWLock Lock; bool bAsked = false, bNone = false /* nobody answers */, bMain = false; FEntry Main; void FetchMain(TWeakObjectPtr<class ADkWorld> W); void OpenMain(const FString& File, TWeakObjectPtr<class ADkWorld> W); double Ask = 0; TSharedPtr<bool> Alive = MakeShared<bool>(true);
 	void Index(const FString& Json, bool bKeep); void Fetch(const FIntPoint& B, TWeakObjectPtr<class ADkWorld> W); void Open(const FIntPoint& B, const FString& File, TWeakObjectPtr<class ADkWorld> W); static FString Dir(); FString FileOf(const FIntPoint& B, const FEntry& E) const; void Tidy();
 };
