@@ -1,15 +1,15 @@
 {
- "build": 15,
- "version": "0.15",
- "notes": "Spillet har fået et mål: Tjen penge, og køb Næstved. Tryk J for bud, taxa, rutebil og rundflyvning. Betjente stiger ud af politibilen og løber efter dig. Bussens kamera sidder højere, så man kan se vejen. Biler står nu på hjulene og synker ikke ned i asfalten.",
+ "build": 16,
+ "version": "0.16",
+ "notes": "Du spiller nu sammen med alle andre fra start. Vil du være alene, så tryk O og vælg SPIL ALENE. Det bliver husket. Svarer den fælles verden ikke, spiller du bare videre alene.",
  "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "b41938da013bae100e42bdce5b2e26be23c612bdfa5f0866ce4fe6c543200f00",
-   "sha256": "b3786aeaf65bc248af7d46395376b464cce3a613585f6750f74bea6bd312e138",
-   "size": 150945263,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/game.zip"
+   "tree": "3eef4522e27f6c5b8be899d287bee3e89b4c1b0aa7be1e6942e555bf22258c23",
+   "sha256": "625686796b6fa4a1a7d7906259fa7375b4896acc4d0705c7cc21f7baa0e63088",
+   "size": 150947087,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v16/game.zip"
   },
   {
    "name": "engine.zip",
@@ -36,26 +36,51 @@
  "patches": [
   {
    "name": "game.zip",
-   "from": "6e4f9c7e81095a1703e999261301de7ee828ae917de17bf57f270ce3ebe34879",
-   "file": "game-from-6e4f9c7e81.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/game-from-6e4f9c7e81.dkp",
-   "size": 17436088,
-   "sha256": "a43f3b3376aa5fa5c11e5ac07008bc6829389702b16abe71c5af815cc9a3ca9d",
+   "from": "b41938da013bae100e42bdce5b2e26be23c612bdfa5f0866ce4fe6c543200f00",
+   "file": "game-from-b41938da01.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v16/game-from-b41938da01.dkp",
+   "size": 8273169,
+   "sha256": "fe9466714934deddbf33d0e8d96c7b6e3dbf02feafa4dcbde07e4371d0de0b61",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 138240,
-     "sha256": "043835562b92b496bbfd21c80ea7a3df317ed235c63333a7bbab399bd1fac884"
+     "sha256": "aa3adb3d102a8702fbcc0335496b3407dbb72997a4862393e01f05ec3c368fa1"
     },
     {
      "p": "LAES MIG.txt",
-     "size": 3166,
-     "sha256": "d399fec689f496c0da59f7ca50eb44eae025186c2807ddae9ca6be8df8880f3a"
+     "size": 3323,
+     "sha256": "d5cd2a211c6a6a45c4154981bbd9996ffeb91e09baf9358065cf2337b595ede1"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369655808,
-     "sha256": "b08b4a64e429e99585d6974f4093ae3c7fe94ef645ad71b45b2740502a6d2e71"
+     "size": 369657856,
+     "sha256": "eef5a17ead4f050d80519f76f008a0f2867e8b42dca90ef378cee0113defef59"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "6e4f9c7e81095a1703e999261301de7ee828ae917de17bf57f270ce3ebe34879",
+   "file": "game-from-6e4f9c7e81.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v16/game-from-6e4f9c7e81.dkp",
+   "size": 17739634,
+   "sha256": "04d0d1ab42b4976dc4f3df44bad22fc14d0b2e096823bd404a8a2cf6bfe807a5",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 138240,
+     "sha256": "aa3adb3d102a8702fbcc0335496b3407dbb72997a4862393e01f05ec3c368fa1"
+    },
+    {
+     "p": "LAES MIG.txt",
+     "size": 3323,
+     "sha256": "d5cd2a211c6a6a45c4154981bbd9996ffeb91e09baf9358065cf2337b595ede1"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 369657856,
+     "sha256": "eef5a17ead4f050d80519f76f008a0f2867e8b42dca90ef378cee0113defef59"
     }
    ]
   },
@@ -63,24 +88,24 @@
    "name": "game.zip",
    "from": "15da33b8ad52dbaa95682158af109d30379e9c46e6f96c025e8a3023a38a97e2",
    "file": "game-from-15da33b8ad.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/game-from-15da33b8ad.dkp",
-   "size": 17436088,
-   "sha256": "a43f3b3376aa5fa5c11e5ac07008bc6829389702b16abe71c5af815cc9a3ca9d",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v16/game-from-15da33b8ad.dkp",
+   "size": 17739634,
+   "sha256": "04d0d1ab42b4976dc4f3df44bad22fc14d0b2e096823bd404a8a2cf6bfe807a5",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 138240,
-     "sha256": "043835562b92b496bbfd21c80ea7a3df317ed235c63333a7bbab399bd1fac884"
+     "sha256": "aa3adb3d102a8702fbcc0335496b3407dbb72997a4862393e01f05ec3c368fa1"
     },
     {
      "p": "LAES MIG.txt",
-     "size": 3166,
-     "sha256": "d399fec689f496c0da59f7ca50eb44eae025186c2807ddae9ca6be8df8880f3a"
+     "size": 3323,
+     "sha256": "d5cd2a211c6a6a45c4154981bbd9996ffeb91e09baf9358065cf2337b595ede1"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 369655808,
-     "sha256": "b08b4a64e429e99585d6974f4093ae3c7fe94ef645ad71b45b2740502a6d2e71"
+     "size": 369657856,
+     "sha256": "eef5a17ead4f050d80519f76f008a0f2867e8b42dca90ef378cee0113defef59"
     }
    ]
   },
