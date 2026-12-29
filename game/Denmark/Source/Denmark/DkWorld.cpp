@@ -1,4 +1,5 @@
 #include "DkWorld.h"
+#include "DkAtlas.h"
 #include "DkNet.h"
 #include "DkBreak.h"
 #include "DkWorks.h"
@@ -76,7 +77,7 @@ int32 ADkWorld::LodAt(double D, int32 Cur) { const double h = 40; if (D < 380 + 
 void ADkWorld::Tick(float Dt)
 {
 	Super::Tick(Dt); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { FRotator r; PC->GetPlayerViewPoint(View, r); if (const APawn* P = PC->GetPawn()) Vel = P->GetVelocity(); }
-	Swap(); GrowLawn(); Scan -= Dt; if (Scan > 0) return; Scan = .1;
+	Swap(); GrowLawn(); if (static double Net = 0; (Net -= Dt) <= 0) { Net = .5; FDkAtlas::Get().Tick(this, DkGeo::ToEN(View), Ahead); } Scan -= Dt; if (Scan > 0) return; Scan = .1;
 	const FVector2D C = DkGeo::ToEN(View), A = DkGeo::ToEN(View + Vel * 3.0); const FIntPoint c(FMath::FloorToInt(C.X / 500), FMath::FloorToInt(C.Y / 500)); struct FJob { double Pri; FIntPoint K; int32 Lod; }; TArray<FJob> J;
 	auto Dist = [](const FVector2D& P, const FIntPoint& K) { const double dx = FMath::Max3(K.X * 500.0 - P.X, 0.0, P.X - (K.X + 1) * 500.0), dy = FMath::Max3(K.Y * 500.0 - P.Y, 0.0, P.Y - (K.Y + 1) * 500.0); return FMath::Sqrt(dx * dx + dy * dy); };
 	TArray<FVector2D> KP; for (const auto& Q : Keep) if (Q.IsValid()) KP.Add(DkGeo::ToEN(Q->GetActorLocation())); auto Held = [&](const FIntPoint& K) { for (const FVector2D& p : KP) if (Dist(p, K) < 120) return true; return false; };
@@ -246,6 +247,8 @@ bool ADkWorld::Water(const FVector2D& E, double& Z)
 	double g; if (!Ground(E, g)) return false; const FIntPoint K(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500)); const FDkLive* L = Tiles.Find(K); if (!L || !L->Data) return false; const FDkTile& D = *L->Data; const FVector2f p(E.X - K.X * 500.0, E.Y - K.Y * 500.0);
 	for (int32 i = 0; i + 2 < D.WI.Num(); i += 3) { const FVector2f &a = D.WV[D.WI[i]], &b = D.WV[D.WI[i + 1]], &c = D.WV[D.WI[i + 2]]; const float d = (b - a) ^ (c - a); if (FMath::Abs(d) < 1e-6f) continue; const float u = ((p - a) ^ (c - a)) / d, v = ((b - a) ^ (p - a)) / d; if (u < 0 || v < 0 || u + v > 1) continue; Z = D.WZ[D.WI[i]] + u * (D.WZ[D.WI[i + 1]] - D.WZ[D.WI[i]]) + v * (D.WZ[D.WI[i + 2]] - D.WZ[D.WI[i]]); return Z > g - .05; } return false;
 }
+void ADkWorld::Arrived(const TArray<FIntPoint>& T) { for (const FIntPoint& K : T) if (FDkLive* L = Tiles.Find(K)) L->bMissing = false; }
+int32 ADkWorld::Edge(const FVector2D& E) const { const FIntPoint K(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500)); const FDkLive* L = Tiles.Find(K); if (!L || !L->bMissing) return 0; return FDkAtlas::Get().Has(K) == FDkAtlas::ESay::No ? 2 : 1; }
 bool ADkWorld::Ready(const FVector2D& E) const { const FDkLive* L = Tiles.Find(FIntPoint(FMath::FloorToInt(E.X / 500), FMath::FloorToInt(E.Y / 500))); if (!L || L->Lod != 0) return L && L->bMissing; for (const auto& C : L->Comps) if (const auto* P = Cast<UProceduralMeshComponent>(C)) return const_cast<UProceduralMeshComponent*>(P)->GetBodySetup() && P->BodyInstance.IsValidBodyInstance() && const_cast<UProceduralMeshComponent*>(P)->GetBodySetup()->TriMeshGeometries.Num() > 0; return false; }
 int32 ADkWorld::Busy() const { int32 n = Running; for (const auto& T : Tiles) n += !T.Value.bMissing && T.Value.Lod != T.Value.Want; return n; }
 FString ADkWorld::Stats() const { int32 n[3] = {}, t = 0; for (const auto& T : Tiles) if (T.Value.Lod >= 0) { n[T.Value.Lod]++; t += T.Value.Tris; } return FString::Printf(TEXT("tiles %d/%d/%d  tris %.1fM  busy %d  build %.0f ms  max finish %.1f ms"), n[0], n[1], n[2], t / 1e6, Busy(), LastBuildMs, MaxFinishMs); }

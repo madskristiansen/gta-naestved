@@ -43,7 +43,7 @@ TO_UTM, TO_LL = _Way(True), _Way(False)  # (longitude, latitude) <-> (E, N)
 
 class Region:
     def __init__(self, name, e0, n0, e1, n1, spawn=None):
-        self.name, self.zone = name, ZONE
+        self.name, self.zone, self.dem_z, self.known, self.high, self.shared = name, ZONE, 16, {}, {}, None  # the last three: see atlas.py
         # snap outwards to whole tiles
         self.e0, self.n0 = (math.floor(v / TILE) * TILE for v in (e0, n0))
         self.e1, self.n1 = (math.ceil(v / TILE) * TILE for v in (e1, n1))

@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from concurrent.futures import ThreadPoolExecutor
 from .region import TO_LL
-from .fetch import dem_path, DEM_Z
+from .fetch import dem_file
 from .features import polys
 
 RES = 2.0; PAD = 20  # cells of margin around the region
@@ -17,6 +17,7 @@ CROP0 = 32  # 32..39 = crop variants
 
 class Grid:
     def __init__(self, region):
+        self.dem_z = region.dem_z
         self.x0, self.y0 = region.e0 - PAD * RES, region.n0 - PAD * RES
         self.w = int((region.e1 - region.e0) / RES) + 1 + 2 * PAD; self.h = int((region.n1 - region.n0) / RES) + 1 + 2 * PAD
 
@@ -44,8 +45,15 @@ class Grid:
                 im.paste(v, tuple(bx), m)
 
 
+def _part(a, k, x, y):
+    """The piece of a tile k levels coarser that covers tile x, y, at full size."""
+    if not k: return a
+    n = 512 >> k; o = (np.arange(512) + .5) / 2 ** k - .5; jj, ii = np.meshgrid(o + (y % 2 ** k) * n, o + (x % 2 ** k) * n, indexing="ij"); return ndi.map_coordinates(a, [jj, ii], order=1, mode="nearest")
+
+
 def terrain(grid):
     """Resample DHM/Terraen from Web-Mercator terrarium tiles to the UTM grid."""
+    DEM_Z = grid.dem_z
     step = 50; gx = np.arange(0, grid.w + step, step); gy = np.arange(0, grid.h + step, step)
     X, Y = np.meshgrid(grid.x0 + gx * RES, grid.y0 + gy * RES)
     lon, lat = TO_LL.transform(X, Y); n = 2 ** DEM_Z * 512
@@ -59,10 +67,10 @@ def terrain(grid):
         m = np.zeros(((ty1 - ty0 + 1) * 512, (tx1 - tx0 + 1) * 512), np.float32)
         for ty in range(ty0, ty1 + 1):
             for tx in range(tx0, tx1 + 1):
-                p = dem_path(DEM_Z, tx, ty)
-                if p.exists():
+                p, k = dem_file(DEM_Z, tx, ty)
+                if p:
                     a = np.asarray(Image.open(p).convert("RGB")).astype(np.float32)
-                    m[(ty - ty0) * 512:(ty - ty0 + 1) * 512, (tx - tx0) * 512:(tx - tx0 + 1) * 512] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+                    m[(ty - ty0) * 512:(ty - ty0 + 1) * 512, (tx - tx0) * 512:(tx - tx0 + 1) * 512] = _part(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768, k, tx, ty)
         m = ndi.gaussian_filter(m, 1.0)  # ~0.7 m: anti-alias to the 2 m grid
         out[j:j + B, i:i + B] = ndi.map_coordinates(m, [v - ty0 * 512 - .5, u - tx0 * 512 - .5], order=1, mode="nearest")
     with ThreadPoolExecutor(4) as ex:
@@ -101,12 +109,12 @@ def condition_roads(grid, dtm, roads, width):
     return (dtm * (1 - a) + zr * a).astype(np.float32)
 
 
-def bridge_ends(grid, hgt, decks):
+def bridge_ends(grid, hgt, decks, known={}):
     """Height at both ends of each deck. Where a bridge is mapped as several ways, inner joints are interpolated from the
     abutments instead of being read off the ground far below."""
     key = lambda c: (round(c[0], 1), round(c[1], 1)); E = [(key(g.coords[0]), key(g.coords[-1]), g.length) for g, _ in decks]; deg = {}
     for i, (a, b, l) in enumerate(E): deg.setdefault(a, []).append((b, l)); deg.setdefault(b, []).append((a, l))
-    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; inner = [k for k, v in deg.items() if len(v) == 2]
+    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; z.update({k: v for k, v in known.items() if k in z}); inner = [k for k, v in deg.items() if len(v) == 2 and k not in known]
     for _ in range(300):
         for k in inner: w = [1 / max(l, .1) for _, l in deg[k]]; z[k] = sum(q * z[n] for q, (n, _) in zip(w, deg[k])) / sum(w)
     return [(z[a], z[b]) for a, b, _ in E], {k for k in inner}

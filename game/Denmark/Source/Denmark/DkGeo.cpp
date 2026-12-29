@@ -1,4 +1,5 @@
 #include "DkGeo.h"
+#include "DkAtlas.h"
 #include "DkPark.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -21,7 +22,7 @@ const DkGeo::FFrame& DkGeo::Frame()
 	static const FFrame F = []
 	{
 		FFrame f; TSharedPtr<FJsonObject> J; FString T; const TSharedPtr<FJsonObject>*G = nullptr, *O = nullptr, *S = nullptr; if (FFileHelper::LoadFileToString(T, *(DataDir() / TEXT("manifest.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J) && J && J->TryGetObjectField(TEXT("regions"), G) && (*G)->TryGetObjectField(Region(), O))
-		{ (*O)->TryGetNumberField(TEXT("zone"), f.Zone); double e = 0, n = 0; if ((*O)->TryGetObjectField(TEXT("spawn"), S) && (*S)->TryGetNumberField(TEXT("e"), e) && (*S)->TryGetNumberField(TEXT("n"), n)) { f.SpawnE = e; f.SpawnN = n; f.E = FMath::RoundToDouble(e / 2000) * 2000; f.N = FMath::RoundToDouble(n / 2000) * 2000; } }
+		{ (*O)->TryGetNumberField(TEXT("zone"), f.Zone); if (const TArray<TSharedPtr<FJsonValue>>* H = nullptr; (*O)->TryGetArrayField(TEXT("bounds"), H) && H->Num() == 4) f.Home = FBox2D(FVector2D((*H)[0]->AsNumber(), (*H)[1]->AsNumber()), FVector2D((*H)[2]->AsNumber(), (*H)[3]->AsNumber())); double e = 0, n = 0; if ((*O)->TryGetObjectField(TEXT("spawn"), S) && (*S)->TryGetNumberField(TEXT("e"), e) && (*S)->TryGetNumberField(TEXT("n"), n)) { f.SpawnE = e; f.SpawnN = n; f.E = FMath::RoundToDouble(e / 2000) * 2000; f.N = FMath::RoundToDouble(n / 2000) * 2000; } }
 		FString o, x, y; if (FParse::Value(FCommandLine::Get(), TEXT("DkOrigin="), o, false) && o.Split(TEXT(","), &x, &y)) { f.E = FCString::Atod(*x); f.N = FCString::Atod(*y); }
 		UE_LOG(LogTemp, Display, TEXT("DK frame: zone %d, origin %.0f,%.0f, region %s"), f.Zone, f.E, f.N, *Region()); return f;
 	}(); return F;
@@ -69,10 +70,11 @@ bool DkGeo::SelfTest()
 	UE_LOG(LogTemp, Display, TEXT("DK geo test %s: %d places, %.2f mm there, %.2f mm back, grid north here %.2f"), ok ? TEXT("ok") : TEXT("FAILED"), int32(UE_ARRAY_COUNT(K)), most * 1000, back * 1000, GridNorth(FVector2D(55.23, 11.76), 32)); return ok;
 }
 FString DkGeo::RegionDir() { return DataDir() / TEXT("regions") / Region(); }
+static TArray<FDkTown>& DkTowns() { static TArray<FDkTown> L = [] { TArray<FDkTown> Q; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("sites.json.gz"), J) && J->TryGetArrayField(TEXT("towns"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); Q.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); } return Q; }(); return L; }
+void DkGeo::AddTowns(const TArray<FDkTown>& T) { DkTowns().Append(T); }
 FString DkGeo::Town(const FVector2D& P)
 {
-	struct FTown { FString N; FVector2D P; double R; }; static const TArray<FTown> L = [] { TArray<FTown> Q; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (LoadGzJson(RegionDir() / TEXT("sites.json.gz"), J) && J->TryGetArrayField(TEXT("towns"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); Q.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); } return Q; }();
-	FString b = TEXT("N\u00e6stved"); double m = 1e18; for (const FTown& t : L) { const double d = FVector2D::Distance(t.P, P) / t.R; if (d < m) { m = d; b = t.N; } } return b;
+	FString b = TEXT("N\u00e6stved"); double m = 1e18; for (const FDkTown& t : DkTowns()) { const double d = FVector2D::Distance(t.P, P) / t.R; if (d < m) { m = d; b = t.N; } } return b;
 }
 FString DkGeo::DataDir()
 {
@@ -88,10 +90,13 @@ static FString Utf8(const uint8* P, int64 L) { FUTF8ToTCHAR S(reinterpret_cast<c
 
 bool DkGeo::LoadGzJson(const FString& Path, TSharedPtr<FJsonObject>& Out)
 {
-	TArray64<uint8> B; if (!FFileHelper::LoadFileToArray(B, *Path) || B.Num() < 8) return false;
-	const uint32 Size = *reinterpret_cast<const uint32*>(B.GetData() + B.Num() - 4);
+	TArray64<uint8> B; return FFileHelper::LoadFileToArray(B, *Path) && GzJson(B.GetData(), B.Num(), Out);
+}
+bool DkGeo::GzJson(const uint8* P, int64 N, TSharedPtr<FJsonObject>& Out)
+{
+	if (N < 18) return false; uint32 Size; FMemory::Memcpy(&Size, P + N - 4, 4);
 	TArray64<uint8> R; R.SetNumUninitialized(Size);
-	if (!FCompression::UncompressMemory(NAME_Gzip, R.GetData(), (int64)Size, B.GetData(), (int64)B.Num())) return false;
+	if (!FCompression::UncompressMemory(NAME_Gzip, R.GetData(), (int64)Size, P, N)) return false;
 	return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(R.GetData(), Size)), Out) && Out.IsValid();
 }
 
@@ -114,6 +119,8 @@ namespace
 		const uint8* P; const uint8* End;
 		template <class T> T Get() { T V; FMemory::Memcpy(&V, P, sizeof(T)); P += sizeof(T); return V; }
 		float Q() { return Get<uint16>() / 100.f - 50.f; }
+		/** Numbers stored as differences, low bytes first, then the higher ones (pack() in atlas.py). */
+		template <class T> void Deltas(TArray<T>& O, int64 n, int32 Cols = 1) { O.SetNumUninitialized(n); const int64 rows = n / Cols; for (int32 c = 0; c < Cols; c++) { T was = 0; for (int64 r = 0; r < rows; r++) { const int64 i = c * rows + r; uint32 z = 0; for (int32 b = 0; b < int32(sizeof(T)); b++) z |= uint32(P[b * n + i]) << (8 * b); was = T(was + T((z >> 1) ^ (0u - (z & 1)))); O[r * Cols + c] = was; } } P += n * sizeof(T); }
 	};
 }
 
@@ -128,7 +135,7 @@ static void CalmWater(FDkTile& T)
 bool FDkTile::Load(int32 TX, int32 TY)
 {
 	X = TX; Y = TY; TArray64<uint8> B;
-	if (!FFileHelper::LoadFileToArray(B, *(DkGeo::DataDir() / DkGeo::TileFile(DkGeo::Frame().Zone, TX, TY)), FILEREAD_Silent) || B.Num() < 8) return false;
+	if (!FFileHelper::LoadFileToArray(B, *(DkGeo::DataDir() / DkGeo::TileFile(DkGeo::Frame().Zone, TX, TY)), FILEREAD_Silent) && !FDkAtlas::Get().Read(TX, TY, B) || B.Num() < 8) return false;
 	const uint32 Size = *reinterpret_cast<const uint32*>(B.GetData()); TArray64<uint8> R; R.SetNumUninitialized(Size);
 	if (!FCompression::UncompressMemory(NAME_Zlib, R.GetData(), (int64)Size, B.GetData() + 4, (int64)B.Num() - 4)) return false;
 	FCur M{ R.GetData(), R.GetData() + Size }; if (M.Get<uint32>() != 0x31544B44u) return false; // 'DKT1'
@@ -136,7 +143,24 @@ bool FDkTile::Load(int32 TX, int32 TY)
 	{
 		ANSICHAR T[5] = {}; FMemory::Memcpy(T, M.P, 4); M.P += 4; const uint32 L = M.Get<uint32>(); FCur S{ M.P, M.P + L }; M.P += L; const FString Tag(T);
 		if (Tag == TEXT("HGT ")) { N = S.Get<uint32>(); const float Base = S.Get<float>(), Sc = S.Get<float>(); H.SetNumUninitialized(N * N); for (float& V : H) V = Base + S.Get<uint16>() * Sc; }
+		else if (Tag == TEXT("HGD "))
+		{ // each height less what its three neighbours lead one to expect
+			N = S.Get<uint32>(); const float Base = S.Get<float>(), Sc = S.Get<float>(); const int32 n = N * N; TArray<uint16> U; U.SetNumUninitialized(n); H.SetNumUninitialized(n);
+			for (int32 j = 0, i = 0; j < N; j++) for (int32 q = 0; q < N; q++, i++) { const uint32 z = S.P[i] | uint32(S.P[n + i]) << 8; U[i] = uint16(((z >> 1) ^ (0u - (z & 1))) + (q ? U[i - 1] : 0) + (j ? U[i - N] : 0) - (q && j ? U[i - N - 1] : 0)); H[i] = Base + U[i] * Sc; }
+		}
 		else if (Tag == TEXT("CLS ")) { S.Get<uint32>(); C.Append(S.P, N * N); }
+		else if (Tag == TEXT("SRD "))
+		{
+			for (uint32 J = S.Get<uint32>(); J; --J)
+			{
+				FDkSurface& F = Surfaces.AddDefaulted_GetRef(); F.Layer = S.Get<uint32>(); const uint32 NV = S.Get<uint32>(), NT = S.Get<uint32>(), NE = S.Get<uint32>(); TArray<uint16> U; auto f = [](uint16 q) { return q / 100.f - 50.f; };
+				S.Deltas(U, NV * 2, 2); F.V.SetNumUninitialized(NV); for (uint32 i = 0; i < NV; i++) F.V[i] = FVector2f(f(U[i * 2]), f(U[i * 2 + 1])); S.Deltas(F.I, NT * 3); S.Deltas(U, NE * 4, 4); F.Edges.SetNumUninitialized(NE); for (uint32 i = 0; i < NE; i++) F.Edges[i] = FVector4f(f(U[i * 4]), f(U[i * 4 + 1]), f(U[i * 4 + 2]), f(U[i * 4 + 3]));
+			}
+		}
+		else if (Tag == TEXT("WAD "))
+		{
+			const uint32 NV = S.Get<uint32>(), NT = S.Get<uint32>(); const float Base = S.Get<float>(); TArray<uint16> U; S.Deltas(U, NV * 2, 2); WV.SetNumUninitialized(NV); for (uint32 i = 0; i < NV; i++) WV[i] = FVector2f(U[i * 2] / 100.f - 50, U[i * 2 + 1] / 100.f - 50); S.Deltas(U, NV); WZ.SetNumUninitialized(NV); for (uint32 i = 0; i < NV; i++) { const float z = Base + U[i] / 100.f; WZ[i] = z > -2.2f && z < .6f ? .03f : z; } S.Deltas(WI, NT * 3);
+		}
 		else if (Tag == TEXT("SRF "))
 		{
 			for (uint32 J = S.Get<uint32>(); J; --J)
@@ -159,6 +183,10 @@ bool FDkTile::Load(int32 TX, int32 TY)
 			if (D) FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(S.P, L)), *D);
 			if (D == &Bld) { const auto& Pk = DkPark::Map(); if (Pk.J) { auto Id = [](const TSharedPtr<FJsonValue>& v) { double d = 0; v->AsObject()->TryGetNumberField(TEXT("id"), d); return int64(d); }; Bld.RemoveAll([&](const TSharedPtr<FJsonValue>& v) { return Pk.Hide.Contains(Id(v)); }); for (const auto& v : Bld) if (Pk.Open.Contains(Id(v))) v->AsObject()->SetBoolField(TEXT("open"), true); for (const auto& v : Bld) if (const auto* s = Pk.Style.Find(Id(v))) { const auto o = v->AsObject(); o->SetStringField(TEXT("wall"), s->Get<0>()); o->SetStringField(TEXT("rmat"), s->Get<1>()); if (s->Get<2>() > 0) o->SetNumberField(TEXT("eave"), s->Get<2>()); } } }
 		}
+	}
+	if (N == 126 && C.Num() == N * N)
+	{ // ground far from where one is meant to be, every 4 m: filled in, so that all else can count on 2 m
+		constexpr int32 W = 251; TArray<float> h; TArray<uint8> c; h.SetNumUninitialized(W * W); c.SetNumUninitialized(W * W); for (int32 j = 0; j < W; j++) for (int32 i = 0; i < W; i++) { const int32 a = j / 2 * 126 + i / 2, x = i & 1, y = (j & 1) * 126; h[j * W + i] = (H[a] + H[a + x] + H[a + y] + H[a + x + y]) / 4; c[j * W + i] = C[a]; } H = MoveTemp(h); C = MoveTemp(c); N = W;
 	}
 	CalmWater(*this); return N > 1 && C.Num() == N * N;
 }

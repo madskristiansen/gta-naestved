@@ -26,6 +26,7 @@ public:
 	static ADkWorld* Get(const UObject* C);
 	/** Ground height in metres at EN, or fallback when that tile is not loaded. */
 	bool Ground(const FVector2D& EN, double& Z); /** Water surface height in metres, or false on dry land. */ bool Water(const FVector2D& EN, double& Z);
+	/** Tiles that have come over the net. */ void Arrived(const TArray<FIntPoint>& T); /** Places we are about to pass, for fetching the map in time. */ TArray<FVector2D> Ahead; /** 0: there is ground here or it is being built, 1: it is on its way over the net, 2: the map ends. */ int32 Edge(const FVector2D& EN) const;
 	bool Ready(const FVector2D& EN) const; int32 Busy() const; FString Stats() const; void SetTime(double LocalHour); double Hour = 15.0, UtcOff = 2; /** cloud cover 0-1, sight in metres, falling water in mm/h */ void SetSky(float Cloud, float Sight, float Fall); /** The viewer is under the surface: thick green light instead of air. */ void Under(bool b); /** 0 at night, 1 in the middle of a clear day. */ float Daylight() const; bool bUnder = false; float SkyC = .3f, SkyS = 15000, SkyF = 0; FDateTime Date = FDateTime(2026, 6, 14);
 	FDkNav Nav; FVector2D SpawnEN = FVector2D(DkGeo::Frame().SpawnE, DkGeo::Frame().SpawnN); FString SpawnStreet; double Lat = 55.23, Lon = 11.76;
 	FVector View = FVector::ZeroVector, Vel = FVector::ZeroVector; TArray<TWeakObjectPtr<AActor>> Keep; // actors that always need solid ground under them

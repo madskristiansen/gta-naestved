@@ -34,7 +34,7 @@ def parse(elements):
     coords = []; spans = {}
 
     def add(key, geom):
-        pts = [(p["lon"], p["lat"]) for p in geom if p]
+        pts = geom.tolist() if isinstance(geom, np.ndarray) else [(p["lon"], p["lat"]) for p in geom if p]
         spans[key] = (len(coords), len(coords) + len(pts)); coords.extend(pts)
 
     for el in elements:
@@ -43,7 +43,7 @@ def parse(elements):
         elif el["type"] == "way" and "geometry" in el: add(k, el["geometry"])
         elif el["type"] == "relation":
             for i, m in enumerate(el.get("members", [])):
-                if m["type"] == "way" and m.get("geometry"): add((k, i), m["geometry"])
+                if m["type"] == "way" and m.get("geometry") is not None and len(m["geometry"]): add((k, i), m["geometry"])
     a = np.array(coords); xy = np.column_stack(TO_UTM.transform(a[:, 0], a[:, 1]))
     out = []
     for el in elements:

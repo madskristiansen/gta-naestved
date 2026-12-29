@@ -6,31 +6,55 @@
 static constexpr double Cell = 100;
 static FIntPoint CellOf(const FVector2D& p) { return FIntPoint(FMath::FloorToInt(p.X / Cell), FMath::FloorToInt(p.Y / Cell)); }
 
-bool FDkNav::Load(const FString& Region)
+void FDkNavPart::Read(const TSharedPtr<FJsonObject>& J, const TSharedPtr<FJsonObject>& S)
 {
-	TSharedPtr<FJsonObject> J; const FString D = DkGeo::DataDir() / TEXT("regions") / Region; if (!DkGeo::LoadGzJson(D / TEXT("nav.json.gz"), J)) return false;
-	for (const auto& v : J->GetArrayField(TEXT("nodes"))) { const auto& a = v->AsArray(); Nodes.Add(FVector(a[1]->AsNumber(), a[2]->AsNumber(), a[3]->AsNumber())); }
-	Out.SetNum(Nodes.Num());
-	for (const auto& v : J->GetArrayField(TEXT("edges")))
+	if (J)
 	{
-		const auto& o = v->AsObject(); FDkEdge& E = Edges.AddDefaulted_GetRef(); const int32 i = Edges.Num() - 1; E.A = o->GetIntegerField(TEXT("a")); E.B = o->GetIntegerField(TEXT("b")); E.Name = o->GetStringField(TEXT("n")); E.Cls = o->GetStringField(TEXT("c")); E.Speed = o->GetIntegerField(TEXT("v")); E.OneWay = o->GetIntegerField(TEXT("o"));
-		E.bCar = o->GetIntegerField(TEXT("car")) != 0; E.bRoundabout = o->GetIntegerField(TEXT("r")) != 0; E.Len = o->GetNumberField(TEXT("len")); E.Width = o->GetNumberField(TEXT("w"));
-		for (const auto& p : o->GetArrayField(TEXT("p"))) E.P.Add(FVector2D(p->AsArray()[0]->AsNumber(), p->AsArray()[1]->AsNumber()));
-		if (E.bCar) { if (E.OneWay >= 0) Out[E.A].Add(i); if (E.OneWay <= 0) Out[E.B].Add(i); }
-		TSet<FIntPoint> C; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 40) + 1; for (int32 q = 0; q <= n; q++) C.Add(CellOf(FMath::Lerp(E.P[k], E.P[k + 1], (double)q / n))); } for (const FIntPoint& c : C) Grid.FindOrAdd(c).Add(i);
+		for (const auto& v : J->GetArrayField(TEXT("nodes"))) { const auto& a = v->AsArray(); Id.Add(int64(a[0]->AsNumber())); Nodes.Add(FVector(a[1]->AsNumber(), a[2]->AsNumber(), a[3]->AsNumber())); }
+		for (const auto& v : J->GetArrayField(TEXT("edges")))
+		{
+			const auto& o = v->AsObject(); FDkEdge& E = Edges.AddDefaulted_GetRef(); E.A = o->GetIntegerField(TEXT("a")); E.B = o->GetIntegerField(TEXT("b")); E.Name = o->GetStringField(TEXT("n")); E.Cls = o->GetStringField(TEXT("c")); E.Speed = o->GetIntegerField(TEXT("v")); E.OneWay = o->GetIntegerField(TEXT("o"));
+			E.bCar = o->GetIntegerField(TEXT("car")) != 0; E.bRoundabout = o->GetIntegerField(TEXT("r")) != 0; E.Len = o->GetNumberField(TEXT("len")); E.Width = o->GetNumberField(TEXT("w"));
+			for (const auto& p : o->GetArrayField(TEXT("p"))) E.P.Add(FVector2D(p->AsArray()[0]->AsNumber(), p->AsArray()[1]->AsNumber()));
+		}
 	}
-	{ // roads that can be both reached from and left towards the rest of the network; routes start and end on these
-		TArray<TArray<int32>> In; In.SetNum(Nodes.Num()); for (int32 i = 0; i < Edges.Num(); i++) if (Edges[i].bCar) { if (Edges[i].OneWay >= 0) In[Edges[i].B].Add(i); if (Edges[i].OneWay <= 0) In[Edges[i].A].Add(i); }
-		auto Reach = [&](const TArray<TArray<int32>>& L, int32 s) { TBitArray<> V(false, Nodes.Num()); TArray<int32> Q = { s }; V[s] = true; while (Q.Num()) { const int32 n = Q.Pop(EAllowShrinking::No); for (int32 e : L[n]) { const int32 m = Edges[e].A == n ? Edges[e].B : Edges[e].A; if (!V[m]) { V[m] = true; Q.Add(m); } } } return V; };
-		int32 cars = 0, best = 0; for (const FDkEdge& E : Edges) cars += E.bCar; for (int32 i = 0, tries = 0; i < Edges.Num() && tries < 20 && best < cars / 2; i += 997, tries++) { int32 k = i; while (k < Edges.Num() && !Edges[k].bCar) k++; if (k >= Edges.Num()) break; const TBitArray<> F = Reach(Out, Edges[k].A), B = Reach(In, Edges[k].A); auto Ok = [&](const FDkEdge& E) { return E.bCar && F[E.A] && B[E.A] && F[E.B] && B[E.B]; }; int32 n = 0; for (const FDkEdge& E : Edges) n += Ok(E); if (n > best) { best = n; for (FDkEdge& E : Edges) { E.bMain = Ok(E); E.bFrom = E.bCar && ((E.OneWay >= 0 && B[E.B]) || (E.OneWay <= 0 && B[E.A])); E.bTo = E.bCar && ((E.OneWay >= 0 && F[E.A]) || (E.OneWay <= 0 && F[E.B])); } } }
-		UE_LOG(LogTemp, Display, TEXT("DK connected road network: %d of %d drivable edges"), best, cars);
-	}
-	TSharedPtr<FJsonObject> S; if (DkGeo::LoadGzJson(D / TEXT("search.json.gz"), S))
+	if (S)
 	{
 		for (const auto& K : S->GetObjectField(TEXT("addresses"))->Values) { FString St, City; FString Key(K.Key); Key.Split(TEXT("|"), &St, &City); for (const auto& v : K.Value->AsArray()) { const auto& a = v->AsArray(); Places.Add({ St + TEXT(" ") + a[0]->AsString() + TEXT(", ") + City, FVector2D(a[1]->AsNumber(), a[2]->AsNumber()) }); } }
 		for (const auto& v : S->GetArrayField(TEXT("places"))) { const auto& a = v->AsArray(); Places.Add({ a[0]->AsString(), FVector2D(a[2]->AsNumber(), a[3]->AsNumber()) }); }
+		const TArray<TSharedPtr<FJsonValue>>* T = nullptr; if (S->TryGetArrayField(TEXT("towns"), T)) for (const auto& v : *T) { const auto& a = v->AsArray(); Towns.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); }
+	}
+}
+static void DkCells(const FDkEdge& E, TSet<FIntPoint>& C) { for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 40) + 1; for (int32 q = 0; q <= n; q++) C.Add(CellOf(FMath::Lerp(E.P[k], E.P[k + 1], (double)q / n))); } }
+void FDkNav::Put(int32 i)
+{
+	const FDkEdge& E = Edges[i]; if (E.bCar) { if (E.OneWay >= 0) { Out[E.A].Add(i); In[E.B].Add(i); } if (E.OneWay <= 0) { Out[E.B].Add(i); In[E.A].Add(i); } } TSet<FIntPoint> C; DkCells(E, C); for (const FIntPoint& c : C) Grid.FindOrAdd(c).Add(i);
+}
+void FDkNav::Cut(int32 i)
+{ // taken off the map; the number stays, for whoever is still driving on it
+	FDkEdge& E = Edges[i]; for (int32 n : { E.A, E.B }) { Out[n].Remove(i); In[n].Remove(i); } TSet<FIntPoint> C; DkCells(E, C); for (const FIntPoint& c : C) if (auto* G = Grid.Find(c)) G->Remove(i); E.bCar = false;
+}
+void FDkNav::Grow(TArray<int32>& Q, bool bBack)
+{
+	TBitArray<>& V = bBack ? Bw : Fw; const TArray<TArray<int32>>& L = bBack ? In : Out; for (int32 n : Q) V[n] = true; while (Q.Num()) { const int32 n = Q.Pop(EAllowShrinking::No); for (int32 e : L[n]) { const int32 m = Edges[e].A == n ? Edges[e].B : Edges[e].A; if (!V[m]) { V[m] = true; Q.Add(m); } } }
+}
+void FDkNav::Flags() { for (FDkEdge& E : Edges) { E.bMain = E.bCar && Fw[E.A] && Bw[E.A] && Fw[E.B] && Bw[E.B]; E.bFrom = E.bCar && ((E.OneWay >= 0 && Bw[E.B]) || (E.OneWay <= 0 && Bw[E.A])); E.bTo = E.bCar && ((E.OneWay >= 0 && Fw[E.A]) || (E.OneWay <= 0 && Fw[E.B])); } }
+bool FDkNav::Load(const FString& Region)
+{
+	TSharedPtr<FJsonObject> J, S; const FString D = DkGeo::DataDir() / TEXT("regions") / Region; if (!DkGeo::LoadGzJson(D / TEXT("nav.json.gz"), J)) return false; DkGeo::LoadGzJson(D / TEXT("search.json.gz"), S); FDkNavPart N; N.Read(J, S);
+	Nodes = MoveTemp(N.Nodes); Edges = MoveTemp(N.Edges); Places = MoveTemp(N.Places); for (int32 i = 0; i < N.Id.Num(); i++) ById.Add(N.Id[i], i); Out.SetNum(Nodes.Num()); In.SetNum(Nodes.Num()); for (int32 i = 0; i < Edges.Num(); i++) Put(i);
+	const FBox2D Home = DkGeo::Frame().Home; for (int32 i = 0; i < Edges.Num(); i++) { const FDkEdge& E = Edges[i]; double l = E.Len / 2; FVector2D m = E.P[0]; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const double q = (E.P[k + 1] - E.P[k]).Size(); if (l <= q || k + 2 == E.P.Num()) { m = FMath::Lerp(E.P[k], E.P[k + 1], FMath::Clamp(l / FMath::Max(q, 1e-6), 0.0, 1.0)); break; } l -= q; } if (Home.bIsValid && !Home.IsInside(m)) Loose.FindOrAdd(FIntPoint(FMath::FloorToInt(m.X / 500), FMath::FloorToInt(m.Y / 500))).Add(i); }
+	{ // roads that can be both reached from and left towards the rest of the network; routes start and end on these
+		int32 cars = 0, best = 0; TBitArray<> F, B; for (const FDkEdge& E : Edges) cars += E.bCar; for (int32 i = 0, tries = 0; i < Edges.Num() && tries < 20 && best < cars / 2; i += 997, tries++) { int32 k = i; while (k < Edges.Num() && !Edges[k].bCar) k++; if (k >= Edges.Num()) break; Fw.Init(false, Nodes.Num()); Bw.Init(false, Nodes.Num()); TArray<int32> q = { Edges[k].A }; Grow(q, false); q = { Edges[k].A }; Grow(q, true); int32 n = 0; for (const FDkEdge& E : Edges) n += E.bCar && Fw[E.A] && Bw[E.A] && Fw[E.B] && Bw[E.B]; if (n > best) { best = n; F = Fw; B = Bw; } }
+		if (!best) { F.Init(false, Nodes.Num()); B = F; } Fw = F; Bw = B; Flags(); UE_LOG(LogTemp, Display, TEXT("DK connected road network: %d of %d drivable edges"), best, cars);
 	}
 	return true;
+}
+void FDkNav::Add(const FDkNavPart& N)
+{
+	for (const FIntPoint& T : N.Tiles) if (TArray<int32> L; Loose.RemoveAndCopyValue(T, L)) for (int32 e : L) Cut(e);
+	TArray<int32> At, F, B; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } At.Add(k); }
+	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); Edges[i].A = At[e.A]; Edges[i].B = At[e.B]; Put(i); } for (int32 n : At) { if (Fw[n]) F.Add(n); if (Bw[n]) B.Add(n); } Grow(F, false); Grow(B, true); Flags(); Places.Append(N.Places); Version++;
 }
 
 void FDkNav::EdgesNear(const FVector2D& P, float R, TArray<int32>& O) const

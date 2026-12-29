@@ -32,6 +32,7 @@ def prep(reg):
 
     pts = [f for f in feats if f.kind == "point"]
     roads = [f for f in feats if R.is_road(f)]
+    if not any(r.t.get("bridge") in (None, "no") for r in roads): roads.append(features.F(0, "line", dict(highway="service"), LineString([(reg.e0 - 9e5, reg.n0), (reg.e0 - 9e5 + 9, reg.n0)])))   # nothing but sea or forest: one road far away keeps the sums going
     ground = [r for r in roads if r.t.get("bridge") in (None, "no")]; bridges = [r for r in roads if r.t.get("bridge") not in (None, "no")]
     node_use = Counter()
     for r in roads:
@@ -50,8 +51,8 @@ def prep(reg):
     vis = [r for r in ground if R.CLASSES[r.t["highway"]][3] or r.t["highway"] in ("pedestrian", "cycleway")]
     hgt = T.condition_roads(grid, bed, vis, R.width); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
     allrail = [f for f in feats if f.kind == "line" and f.t.get("railway") == "rail" and f.t.get("tunnel") != "yes"]; isb = lambda f: f.t.get("bridge") not in (None, "no")
-    spans = bridges + [f for f in allrail if isb(f)]; decks = [(r.g, R.width(r.t) if "highway" in r.t else 3.6) for r in spans]; ends, inner = T.bridge_ends(grid, hgt, decks)
-    foot = ("footway", "path", "cycleway", "steps", "pedestrian", "bridleway"); high = T.lift_low(grid, hgt, decks, ends, [r.t.get("highway") in foot for r in spans], [(r.g, R.width(r.t)) for r in ground if r.t["highway"] not in foot]); lay = [i for i in range(len(decks)) if i not in high]
+    spans = bridges + [f for f in allrail if isb(f)]; decks = [(r.g, R.width(r.t) if "highway" in r.t else 3.6) for r in spans]; ends, inner = T.bridge_ends(grid, hgt, decks, reg.known)
+    foot = ("footway", "path", "cycleway", "steps", "pedestrian", "bridleway"); high = T.lift_low(grid, hgt, decks, ends, [r.t.get("highway") in foot for r in spans], [(r.g, R.width(r.t)) for r in ground if r.t["highway"] not in foot]); high.update({i: reg.high[f.id] for i, f in enumerate(spans) if f.id in reg.high}); lay = [i for i in range(len(decks)) if i not in high]
     hgt, nu = T.clear_bridges(grid, hgt, [decks[i] for i in lay], [ends[i] for i in lay], inner, [(f.g, 2.4) for f in allrail if not isb(f)] + [(r.g, R.width(r.t) / 2 + .8) for r in ground]); hgt = np.where(wmask, np.minimum(hgt, bed), hgt); log(t0, len(decks), "bridge spans,", nu, "crossings kept level beneath them")
     deckp = [g.buffer(w / 2 + .5, cap_style="flat") for g, w in decks]
     cls = T.classes(grid, feats, sea, wmask)
@@ -130,7 +131,7 @@ def prep(reg):
     for i, (r, (za, zb)) in enumerate(zip(spans, ends)):
         c = np.asarray(r.g.segmentize(5).coords)[:, :2]; d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); z = [za, zb]
         if i in high:
-            ks, kz = np.array(high[i]).T; d = np.unique(np.concatenate([d, ks])); c = np.array([r.g.interpolate(v).coords[0][:2] for v in d]); lin.append(dict(k="bridge", g=LineString(np.column_stack([c, np.interp(d, ks, kz)])), h=0, w=R.width(r.t), l=R.layer_of(r.t), s="osm")); continue
+            ks, kz = np.array(high[i]).T; d = np.unique(np.concatenate([d, ks])); c = np.array([r.g.interpolate(v).coords[0][:2] for v in d]); lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, ks, kz)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm")); continue
         lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, d[[0, -1]], z)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm"))
     lin += [dict(k="rail", g=f.g, h=0, s="osm") for f in rails]
     lin += [dict(k="powerline", g=f.g, h=0, s="osm") for f in feats if f.kind == "line" and f.t.get("power") == "line"]
@@ -179,7 +180,7 @@ def prep(reg):
 
     # region-level outputs
     out = WORLD / "regions" / reg.name; out.mkdir(parents=True, exist_ok=True)
-    nu = Counter(n for r in roads for n in (r.nodes or [])); nav = R.nav_graph(roads, nu, urban, H)
+    nu = Counter(n for r in roads for n in (r.nodes or [])) if reg.shared is None else dict.fromkeys(reg.shared, 2); nav = R.nav_graph(roads, nu, urban, H)
     (out / "nav.json.gz").write_bytes(gzip.compress(json.dumps(nav, ensure_ascii=False, separators=(",", ":")).encode(), 6))
     A = defaultdict(list)
     for f, p in zip(addr, apts): A[f"{f.t['addr:street']}|{f.t.get('addr:postcode','')} {f.t.get('addr:city','')}"].append([f.t["addr:housenumber"], round(p.x, 1), round(p.y, 1)])
@@ -284,6 +285,14 @@ def _tri(ps, x0, y0):
 
 
 def tile(key):
+    ch, info = chunks(key); tx, ty = key
+    raw = b"DKT1" + struct.pack("<I", len(ch)) + b"".join(t + struct.pack("<I", len(d)) + d for t, d in ch)
+    f = WORLD / "tiles" / f"{tile_file(tx, ty)}.dkt"; f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_suffix(".part"); tmp.write_bytes(struct.pack("<I", len(raw)) + zlib.compress(raw, 6)); tmp.replace(f)
+    return dict(id=tile_file(tx, ty), kb=f.stat().st_size // 1024, region=G["reg"].name, **info)
+
+
+def chunks(key):
+    """What a tile consists of: [(tag, bytes)], and some numbers about it."""
     tx, ty = key; reg, grid = G["reg"], G["grid"]; x0, y0 = tx * TILE, ty * TILE; tb = (x0, y0, x0 + TILE, y0 + TILE); bx, big = box(*tb), box(x0 - 12, y0 - 12, x0 + TILE + 12, y0 + TILE + 12)
     n = int(TILE / T.RES) + 1; i, j = int((x0 - grid.x0) / T.RES), int((y0 - grid.y0) / T.RES); hgt = np.array(G["hgt"][j:j + n, i:i + n]); cls = np.array(G["cls"][j:j + n, i:i + n]); ch = []
     get = lambda L: unary_union([G["surf"][L][k] for k in G["st"][L].query(big, "intersects")])
@@ -332,9 +341,7 @@ def tile(key):
         for g in lines(l["g"].intersection(bx)): Ln.append({**{a: b for a, b in l.items() if a != "g"}, "p": [[round(c[0] - x0, 2), round(c[1] - y0, 2), *([round(c[2], 2)] if len(c) > 2 else [])] for c in g.coords]})
     Pp = [{**p, "x": round(p["x"] - x0, 2), "y": round(p["y"] - y0, 2)} for p in G["pp"].get(key, [])]
     for tag, o in ((b"BLD ", B), (b"LIN ", Ln), (b"PRP ", Pp)): ch.append((tag, json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode()))
-    raw = b"DKT1" + struct.pack("<I", len(ch)) + b"".join(t + struct.pack("<I", len(d)) + d for t, d in ch)
-    f = WORLD / "tiles" / f"{tile_file(tx, ty)}.dkt"; f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_suffix(".part"); tmp.write_bytes(struct.pack("<I", len(raw)) + zlib.compress(raw, 6)); tmp.replace(f)
-    return dict(id=tile_file(tx, ty), kb=f.stat().st_size // 1024, tris=tris, blds=len(B), props=len(Pp), region=reg.name)
+    return ch, dict(tris=tris, blds=len(B), props=len(Pp))
 
 
 def main():

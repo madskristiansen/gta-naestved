@@ -1,0 +1,338 @@
+"""The world map in pieces the game can fetch while one drives.
+
+    python -m dkgeo.atlas <plan> [--workers 3] [--only cells|index]
+
+A plan (pipeline/atlas/<name>.json) names a country file from Geofabrik (data/cache/pbf/<pbf>.osm.pbf) and the roads to follow:
+  "refs": ["E20"]                 every motorway and trunk road with one of these numbers
+  "routes": [[[lat, lon], ...]]   the quickest way on main roads through these places
+  "places": [[lat, lon, km]]      a town and what lies around it
+Within "full" metres of them everything is made as in the first map; out to "far" metres, as far as one can see, the ground is
+coarser and small things are left out. The unit is the block: 5 x 5 km, one file with tiles, roads, addresses and town names. A
+road belongs to the block of its middle, junctions carry their OSM numbers, so that blocks fit together in any order. Blocks are
+made in cells of 10 x 10 km with a margin around, several at a time, and only those that are not there yet.
+"""
+import argparse, gzip, hashlib, heapq, json, math, pickle, shutil, struct, time, zlib
+from collections import defaultdict
+from multiprocessing import Pool
+import numpy as np, shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, box
+from . import build as B, fetch, region as RG, roads as R, raster as T
+from .region import DATA, ROOT, TILE, Region, TO_LL, TO_UTM
+
+BLOCK, CELL, MARGIN = 5000, 10000, 500
+OUT, PBF, WORK = DATA / "atlas", fetch.CACHE / "pbf", fetch.CACHE / "atlas"
+MAIN = {f"{c}{l}" for c in ("motorway", "trunk", "primary", "secondary") for l in ("", "_link")}
+TOWN = {"city": 3200, "town": 2600, "village": 1100, "hamlet": 450}   # how far a name is taken to reach, as in sites.py
+HOME = (32, 670500, 6119000, 694500, 6131000)   # comes with the game
+
+
+def say(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+# ------------------------------------------------------------------ the country file
+def files(name, kinds, *keys):
+    import osmium
+    f = osmium.FileProcessor(str(PBF / f"{name}.osm.pbf")).with_locations().with_filter(osmium.filter.EntityFilter(kinds))
+    return f.with_filter(osmium.filter.KeyFilter(*keys)) if keys else f
+
+
+def coords(w): return np.array([(n.lon, n.lat) for n in w.nodes if n.location.valid()])
+
+
+def scan(name):
+    """Once per country: main roads, long bridges, coast, and which nodes are junctions."""
+    import osmium
+    p = WORK / f"{name}.scan.pkl"
+    if p.exists(): return pickle.loads(p.read_bytes())
+    main, bridge, coast, use = [], [], [], []
+    for w in files(name, osmium.osm.WAY, "highway", "natural", "railway"):
+        t = w.tags; h = t.get("highway")
+        if t.get("natural") == "coastline": coast.append(coords(w)); continue
+        if h not in R.CLASSES and t.get("railway") != "rail": continue
+        ids = np.fromiter((n.ref for n in w.nodes), np.int64, len(w.nodes))
+        if h in R.CLASSES: use.append(ids)
+        br = t.get("bridge") not in (None, "no")
+        if h in MAIN or br:
+            r = (w.id, dict(t), ids, coords(w))
+            if h in MAIN: main.append(r)
+            if br: bridge.append(r)
+    sail = []   # the room ships have under bridges, from the sea chart
+    for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("seamark:bridge:clearance_height", "seamark:bridge:clearance_height_fixed")):
+        t = o.tags; h = R.num(t.get("seamark:bridge:clearance_height") or t.get("seamark:bridge:clearance_height_fixed"))
+        if h and h < 120: sail.append((o.location.lon, o.location.lat, h, R.num(t.get("seamark:bridge:clearance_width")) or 200))
+    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, shared=n[c > 1])
+    WORK.mkdir(parents=True, exist_ok=True); p.write_bytes(pickle.dumps(d, 5)); say(name, len(main), "main roads,", len(bridge), "bridges,", len(coast), "coast lines,", len(d["shared"]), "junctions"); return d
+
+
+def en(ll): return np.column_stack(TO_UTM.transform(ll[:, 0], ll[:, 1]))
+
+
+# ------------------------------------------------------------------ which tiles
+def quickest(main, via):
+    """Way ids of the quickest route through places given as [lat, lon]."""
+    out = defaultdict(list); at = {}
+    for i, (id, t, n, ll) in enumerate(main):
+        if len(n) != len(ll) or len(n) < 2: continue
+        k = np.cos(np.radians(ll[0, 1])) * 111320; d = np.hypot(np.diff(ll[:, 0]) * k, np.diff(ll[:, 1]) * 110574)
+        v = (R.num(t.get("maxspeed")) or R.CLASSES[t["highway"]][1]) / 3.6; one = t.get("oneway") == "yes" or t["highway"].startswith("motorway") or t.get("junction") == "roundabout"
+        for a, b, s in zip(n[:-1].tolist(), n[1:].tolist(), (d / v).tolist()):
+            out[a].append((b, s, i))
+            if not one: out[b].append((a, s, i))
+        for q, c in zip((n[0], n[-1]), (ll[0], ll[-1])): at[int(q)] = c
+    both = defaultdict(list); big = set(); seen = set()   # the largest piece that hangs together: town centres have stumps of their own
+    for q, L in out.items():
+        for m, *_ in L: both[q].append(m); both[m].append(q)
+    for q in list(both):
+        if q in seen: continue
+        S = {q}; st = [q]
+        while st:
+            for m in both[st.pop()]:
+                if m not in S: S.add(m); st.append(m)
+        seen |= S; big = max(big, S, key=len)
+    at = {q: c for q, c in at.items() if q in big}
+    K = np.array(list(at)); C = np.array([at[k] for k in at]); use = set()
+    near = lambda p: K[np.argsort(np.hypot((C[:, 0] - p[1]) * math.cos(math.radians(p[0])), C[:, 1] - p[0]))[:12]].tolist()
+    for a, b in zip(via, via[1:]):
+        goal = set(near(b)); best = {n: 0. for n in near(a)}; prev = {}; H = [(0., n) for n in best]; done = set(); end = None
+        while H:
+            c, n = heapq.heappop(H)
+            if n in done: continue
+            done.add(n)
+            if n in goal: end = n; break
+            for m, s, i in out[n]:
+                if c + s < best.get(m, 1e18): best[m] = c + s; prev[m] = (n, i); heapq.heappush(H, (c + s, m))
+        if end is None: raise SystemExit(f"no road from {a} to {b}")
+        say(f"route {a} - {b}: {best[end] / 60:.0f} minutes")
+        while end in prev: end, i = prev[end]; use.add(i)
+    return use
+
+
+def choose(plan, main):
+    """Tiles in full and tiles to be seen from them."""
+    want = {r.replace(" ", "") for r in plan.get("refs", [])}; pick = set()
+    for i, (id, t, n, ll) in enumerate(main):
+        if t["highway"].split("_")[0] in ("motorway", "trunk") and want & {x.strip().replace(" ", "") for k in ("ref", "int_ref") for x in t.get(k, "").split(";")}: pick.add(i)
+    for via in plan.get("routes", []): pick |= quickest(main, via)
+    P = [np.array(LineString(en(main[i][3])).segmentize(120).coords) for i in pick if len(main[i][3]) > 1]; near = [(np.concatenate(P), 0)] if P else []
+    for la, lo, km in plan.get("places", []): near.append((en(np.array([[lo, la]])), km * 1000))
+    sets = []
+    for reach in (plan.get("full", 750), plan.get("far", 4500)):
+        S = set()
+        for pts, more in near:
+            r = reach + more; k = int(r // TILE) + 1; q = np.unique(np.floor(pts / 125).astype(int), axis=0) * 125. + 62
+            for x, y in q:
+                tx, ty = int(x // TILE), int(y // TILE); a = np.arange(-k, k + 1); X, Y = np.meshgrid((tx + a) * TILE, (ty + a) * TILE)
+                d = np.hypot(np.maximum(0, np.maximum(X - x, x - X - TILE)), np.maximum(0, np.maximum(Y - y, y - Y - TILE))) < r
+                S.update(zip((X[d] // TILE).tolist(), (Y[d] // TILE).tolist()))
+        sets.append(S)
+    z, *h = HOME; home = lambda k: RG.ZONE == z and h[0] <= k[0] * TILE < h[2] and h[1] <= k[1] * TILE < h[3]
+    full, far = ({k for k in s if not home(k)} for s in sets); return full, far
+
+
+# ------------------------------------------------------------------ long bridges
+def dem_at(ll, cache={}):
+    x, y = fetch.merc_px(ll[0], ll[1], 14); k = int(x // 512), int(y // 512)
+    if k not in cache:
+        class Spot: dem_z = 14; latlon_bbox = lambda s, m: (ll[1], ll[0], ll[1], ll[0])
+        fetch.fetch_dem(Spot()); p, up = fetch.dem_file(14, *k)
+        if p: a = np.asarray(T.Image.open(p).convert("RGB")).astype(np.float32); cache[k] = T._part(a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768, up, *k)
+        else: cache[k] = np.zeros((512, 512), np.float32)
+    return float(cache[k][int(y % 512), int(x % 512)])
+
+
+def spans(bridge, sail):
+    """Heights along bridges of several ways or more than one cell: {end point: z}, {way: [(metres, z)]}. High enough for the
+    ships where the sea chart says how high they may be, otherwise even from bank to bank."""
+    ways = {w[0]: w for w in bridge if len(w[2]) == len(w[3]) > 1 and w[1].get("highway") in MAIN}; at = defaultdict(list); known, high = {}, {}; seen = set(); marks = [(Point(*en(np.array([m[:2]]))[0]), m[2], m[3]) for m in sail]
+    for id, t, n, ll in ways.values(): at[int(n[0])].append(id); at[int(n[-1])].append(id)
+    for id0 in ways:
+        if id0 in seen: continue
+        chain = [id0]; seen.add(id0); ok = True
+        for side in (0, -1):
+            cur, node = id0, int(ways[id0][2][side])
+            while True:
+                nx = [i for i in at[node] if i != cur]
+                if len(nx) != 1 or nx[0] in seen: ok &= len(nx) < 2; break
+                cur = nx[0]; seen.add(cur); a, b = int(ways[cur][2][0]), int(ways[cur][2][-1]); node = b if a == node else a; chain.insert(0, cur) if side == 0 else chain.append(cur)
+        XY = {i: en(ways[i][3]) for i in chain}; Ls = [LineString(XY[i]).length for i in chain]; L = sum(Ls)
+        if not ok or L < 600: continue
+        if len(chain) == 1: rev = [False]
+        else:
+            e = [(int(ways[i][2][0]), int(ways[i][2][-1])) for i in chain]; rev = [e[0][0] in e[1]] + [e[k][1] in e[k - 1] for k in range(1, len(e))]
+        pt = lambda k, end: ways[chain[k]][3][(-1 if end else 0) if not rev[k] else (0 if end else -1)]
+        za, zb = max(1., dem_at(pt(0, False))), max(1., dem_at(pt(-1, True))); s = np.linspace(0, L, max(2, int(L / 25))); z = za + (zb - za) * s / L; o = np.concatenate([[0], np.cumsum(Ls)])
+        if L > 2500:
+            c = max(za, zb, 18.); z = np.maximum(z, np.minimum(c, np.minimum(za + .025 * s, zb + .025 * (L - s))))
+        full = [XY[i] if not r else XY[i][::-1] for i, r in zip(chain, rev)]; line = LineString(np.concatenate(full)); up = 0
+        for q, h, w in marks:
+            if line.distance(q) < 90: d = np.maximum(0, np.abs(s - line.project(q)) - w / 2); z = np.maximum(z, np.minimum(h + 5 - .02 * d, np.minimum(za + .045 * s, zb + .045 * (L - s)))); up = 1
+        if up or L > 2500: z = T.ndi.gaussian_filter1d(z, 4, mode="nearest"); z[0], z[-1] = za, zb
+        say(f"  bridge {ways[chain[0]][1].get('name') or ways[chain[0]][1].get('bridge:name', '')} {ways[chain[0]][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.max():.0f} - {zb:.0f} m high")
+        for k, i in enumerate(chain):
+            q = np.unique(np.concatenate([[o[k]], s[(s > o[k] + 1) & (s < o[k + 1] - 1)], [o[k + 1]]])); zz = np.interp(q, s, z); d = q - o[k]
+            if rev[k]: d, zz = (Ls[k] - d)[::-1], zz[::-1]
+            high[i] = [(float(a), float(b)) for a, b in zip(d, zz)]
+            for c, v in ((XY[i][0], zz[0]), (XY[i][-1], zz[-1])): known[round(c[0], 1), round(c[1], 1)] = float(v)
+    return known, high
+
+
+# ------------------------------------------------------------------ cutting out the cells
+def cell_region(c):
+    r = Region(f"cell_{RG.ZONE}_{c[0]}_{c[1]}", c[0] * CELL - MARGIN, c[1] * CELL - MARGIN, (c[0] + 1) * CELL + MARGIN, (c[1] + 1) * CELL + MARGIN); r.dem_z = 15; return r
+
+
+def cut(name, cells, S):
+    """Everything in the country file that touches the cells, one file for each."""
+    import osmium
+    cells = [c for c in cells if not (cell_region(c).cache / "osm.pkl").exists()]
+    if not cells: return
+    G = 50; bb = {c: cell_region(c).latlon_bbox(100) for c in cells}; la0 = min(b[0] for b in bb.values()); lo0 = min(b[1] for b in bb.values()); la1 = max(b[2] for b in bb.values()); lo1 = max(b[3] for b in bb.values())
+    mask = np.zeros((int((la1 - la0) * G) + 3, int((lo1 - lo0) * G) + 3), bool)
+    for s, w, n, e in bb.values(): mask[int((s - la0) * G):int((n - la0) * G) + 1, int((w - lo0) * G):int((e - lo0) * G) + 1] = True
+    box_ = np.array([bb[c] for c in cells]); got = [[] for _ in cells]
+
+    def put(el, w, s, e, n):
+        if e < lo0 or w > lo1 or n < la0 or s > la1 or (n - s < .02 and e - w < .02 and not (mask[int((s - la0) * G) if s > la0 else 0, int((w - lo0) * G) if w > lo0 else 0] or mask[int((n - la0) * G), int((e - lo0) * G)] or mask[int((s - la0) * G) if s > la0 else 0, int((e - lo0) * G)] or mask[int((n - la0) * G), int((w - lo0) * G) if w > lo0 else 0])): return
+        if not mask[max(0, int((s - la0) * G)):int((n - la0) * G) + 1, max(0, int((w - lo0) * G)):int((e - lo0) * G) + 1].any(): return
+        for i in np.nonzero((box_[:, 0] <= n) & (box_[:, 2] >= s) & (box_[:, 1] <= e) & (box_[:, 3] >= w))[0]: got[i].append(el)
+    rel, need = [], defaultdict(lambda: None)
+    for r in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.RELATION).with_filter(osmium.filter.TagFilter(("type", "multipolygon"))):
+        m = [(x.ref, x.role) for x in r.members if x.type == "w"]
+        if m and len(r.tags) > 1: rel.append((r.id, dict(r.tags), m)); need.update((i, None) for i, _ in m)
+    say("  relations", len(rel))
+    for o in files(name, osmium.osm.NODE | osmium.osm.WAY).with_filter(osmium.filter.EmptyTagFilter()):
+        if o.is_node(): put(dict(type="node", id=o.id, lon=o.lon, lat=o.lat, tags=dict(o.tags)), o.lon, o.lat, o.lon, o.lat); continue
+        if "building" in o.tags and (q := o.nodes[0].location).valid():   # most ways are houses, and most houses are elsewhere
+            i, j = int((q.lat - la0) * G), int((q.lon - lo0) * G)
+            if q.lat < la0 or q.lon < lo0 or i >= mask.shape[0] or j >= mask.shape[1] or not mask[max(0, i - 1):i + 2, max(0, j - 1):j + 2].any(): continue
+        g = coords(o)
+        if len(g) > 1: put(dict(type="way", id=o.id, tags=dict(o.tags), geometry=g, nodes=[n.ref for n in o.nodes]), *g.min(0).tolist(), *g.max(0).tolist())
+    say("  things with tags read")
+    for o in files(name, osmium.osm.WAY).with_filter(osmium.filter.IdFilter(list(need))): need[o.id] = coords(o)
+    for id, t, m in rel:
+        g = [dict(type="way", role=q, geometry=need[i]) for i, q in m if need[i] is not None and len(need[i])]
+        if g: a = np.concatenate([x["geometry"] for x in g]); put(dict(type="relation", id=id, tags=t, members=g), *a.min(0).tolist(), *a.max(0).tolist())
+    coast = [LineString(en(c)) for c in S["coast"] if len(c) > 1]; tree = STRtree(coast)
+    for c, els in zip(cells, got):
+        r = cell_region(c); bx = box(r.e0 - 60, r.n0 - 60, r.e1 + 60, r.n1 + 60)
+        if coast and not len(tree.query(bx, "intersects")) and at_sea(bx.centroid, coast, tree):
+            lon, lat = TO_LL.transform([r.e0 - 60, r.e1 + 60, r.e1 + 60, r.e0 - 60, r.e0 - 60], [r.n0 - 60, r.n0 - 60, r.n1 + 60, r.n1 + 60, r.n0 - 60]); els.append(dict(type="way", id=0, tags=dict(natural="water"), geometry=np.column_stack([lon, lat]), nodes=[]))
+        t = r.cache / "osm.part"; t.write_bytes(pickle.dumps(els, 5)); t.replace(r.cache / "osm.pkl")
+    say("  cut out", len(cells), "cells,", sum(map(len, got)), "things")
+
+
+def at_sea(p, coast, tree):
+    """Whether the first coast on the way from here to the nearest one is met from its right side."""
+    l = coast[tree.nearest(p)]; q = l.interpolate(l.project(p)); c = np.asarray(l.coords); k = int(np.argmin([LineString(c[i:i + 2]).distance(q) for i in range(len(c) - 1)])); m = (c[k] + c[k + 1]) / 2; m += (m - (p.x, p.y)) / max(1, math.hypot(m[0] - p.x, m[1] - p.y))
+    ray = LineString([(p.x, p.y), m]); best = None
+    for i in tree.query(ray, "intersects"):
+        c = np.asarray(coast[i].coords); seg = shapely.linestrings(np.stack([c[:-1], c[1:]], 1))
+        for j in np.nonzero(shapely.intersects(seg, ray))[0]:
+            x = seg[j].intersection(ray); d = x.distance(p)
+            if best is None or d < best[0]: a, b = c[j], c[j + 1]; best = d, (b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0])
+    return best is not None and best[1] < 0
+
+
+# ------------------------------------------------------------------ packing
+def planes(a): a = np.ascontiguousarray(a); return np.frombuffer(a.tobytes(), np.uint8).reshape(-1, a.itemsize).T.tobytes()
+def zig(d, bits): i = d.astype(f"<i{bits // 8}"); return ((i << 1) ^ (i >> (bits - 1))).astype(f"<u{bits // 8}")
+def delta16(a):   # columns of <u2
+    a = np.asarray(a, "<u2").astype(np.int64); return planes(zig(np.diff(a, axis=0, prepend=0).T.ravel(), 16))
+def delta32(a): return planes(zig(np.diff(np.asarray(a).ravel().astype(np.int64), prepend=0), 32))
+
+
+def pack(ch, far):
+    """A tile as the game reads it, tighter than the .dkt files: neighbours subtracted, low and high bytes apart (HGD, SRD, WAD in DkGeo.cpp)."""
+    out = []; step = 2 if far else 1
+    for tag, d in ch:
+        if tag == b"HGT ":
+            n, base, sc = struct.unpack("<Iff", d[:12]); h = np.frombuffer(d[12:], "<u2").reshape(n, n)[::step, ::step] * sc; b = float(h.min()); q = max(.04 if far else .02, float(h.max() - b) / 65000)
+            u = np.pad(np.rint((h - b) / q).astype(np.int64), ((1, 0), (1, 0))); e = u[1:, 1:] - u[:-1, 1:] - u[1:, :-1] + u[:-1, :-1]; out.append((b"HGD ", struct.pack("<Iff", len(h), b + base, q) + planes(zig(e.ravel(), 16))))
+        elif tag == b"CLS ": n = struct.unpack("<I", d[:4])[0]; c = np.frombuffer(d[4:], np.uint8).reshape(n, n)[::step, ::step]; out.append((tag, struct.pack("<I", len(c)) + c.tobytes()))
+        elif tag == b"SRF ":
+            p = 4; s = b""; k = 0
+            for _ in range(struct.unpack("<I", d[:4])[0]):
+                L, nv, nt, ne = struct.unpack("<4I", d[p:p + 16]); p += 16; v = np.frombuffer(d, "<u2", nv * 2, p).reshape(-1, 2); p += nv * 4; t = np.frombuffer(d, "<u4", nt * 3, p); p += nt * 12; e = np.frombuffer(d, "<u2", ne * 4, p).reshape(-1, 4); p += ne * 8
+                if far and L not in (R.ASPHALT, R.SERVICE): continue
+                s += struct.pack("<4I", L, nv, nt, ne) + delta16(v) + delta32(t) + delta16(e); k += 1
+            out.append((b"SRD ", struct.pack("<I", k) + s))
+        elif tag == b"WAT ":
+            nv, nt = struct.unpack("<2I", d[:8]); v = np.frombuffer(d, "<u2", nv * 2, 8).reshape(-1, 2); z = np.frombuffer(d, "<f4", nv, 8 + nv * 4); t = np.frombuffer(d, "<u4", nt * 3, 8 + nv * 8); b = float(z.min()); out.append((b"WAD ", struct.pack("<2If", nv, nt, b) + delta16(v) + delta16(np.clip(np.rint((z - b) * 100), 0, 65535).reshape(-1, 1)) + delta32(t)))
+        elif far and tag == b"MRK ": out.append((tag, struct.pack("<I", 0)))
+        elif far and tag in (b"LIN ", b"PRP "): keep = ("bridge", "railbridge", "rail", "powerline", "tree", "pylon", "mast", "chimney", "tower", "water_tower"); out.append((tag, json.dumps([o for o in json.loads(d) if o["k"] in keep], ensure_ascii=False, separators=(",", ":")).encode()))
+        else: out.append((tag, d))
+    raw = b"DKT1" + struct.pack("<I", len(out)) + b"".join(t + struct.pack("<I", len(d)) + d for t, d in out); return struct.pack("<I", len(raw)) + zlib.compress(raw, 9)
+
+
+def gz(o): return gzip.compress(json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
+
+
+def cell(job):
+    """One cell: all its blocks."""
+    zone, c, full, far, extra, keep = job; RG.ZONE = zone; r = cell_region(c); t0 = time.time(); r.known, r.high, sh = extra
+    try:
+        fetch.fetch_dem(r); els = fetch.load_osm(r); ids = {n for e in els if e["type"] == "way" and "highway" in e["tags"] for n in e["nodes"]}; a = np.fromiter(ids, np.int64, len(ids)); r.shared = a[np.isin(a, sh, assume_unique=True)].tolist() if len(a) else []
+        import contextlib, io; log = io.StringIO()
+        with contextlib.redirect_stdout(log): B.prep(r)
+        reg = B.WORLD / "regions" / r.name; nav, find = (json.loads(gzip.decompress((reg / f).read_bytes())) for f in ("nav.json.gz", "search.json.gz")); shutil.rmtree(reg)
+        d = pickle.load(open(r.cache / "prep.pkl", "rb")); B.G.clear(); start(r, d); blocks = defaultdict(dict)
+        for k in sorted(far): blocks[k[0] * TILE // BLOCK, k[1] * TILE // BLOCK][k] = pack(B.chunks(k)[0], k not in full)
+        towns = [[e["tags"]["name"], *[round(v, 1) for v in TO_UTM.transform(e["lon"], e["lat"])], TOWN[e["tags"]["place"]]] for e in els if e["type"] == "node" and e["tags"].get("place") in TOWN and e["tags"].get("name")]
+        size = sum(write(zone, b, tiles, nav, find, towns, far) for b, tiles in blocks.items())
+        if not keep: shutil.rmtree(r.cache, ignore_errors=True)
+        return c, len(full), len(far), size, time.time() - t0, None
+    except (Exception, SystemExit) as e:
+        import traceback; return c, 0, 0, 0, time.time() - t0, traceback.format_exc()[-900:]
+
+
+def start(r, d):
+    """What build.init does, for a region that is not in a file."""
+    load = Region.load; dump = pickle.load
+    try: Region.load = classmethod(lambda cls, n: r); B.init(r.name)
+    finally: Region.load = load
+
+
+def write(zone, b, tiles, nav, find, towns, far):
+    x0, y0 = b[0] * BLOCK, b[1] * BLOCK; here = lambda x, y: x0 <= x < x0 + BLOCK and y0 <= y < y0 + BLOCK and (int(x // TILE), int(y // TILE)) in far; E = []; use = {}; N = nav["nodes"]
+    for e in nav["edges"]:
+        p = LineString(e["p"]).interpolate(.5, normalized=True)
+        if here(p.x, p.y): E.append(e); use.update(((e["a"], 0), (e["b"], 0)))
+    ids = {n: i for i, n in enumerate(use)}; nv = dict(nodes=[N[n] for n in ids], edges=[{**e, "a": ids[e["a"]], "b": ids[e["b"]]} for e in E])
+    A = {k: q for k, v in find["addresses"].items() if (q := [a for a in v if here(a[1], a[2])])}; f = dict(addresses=A, places=[p for p in find["places"] if here(p[2], p[3])], towns=[t for t in towns if here(t[1], t[2])])
+    body, tab = b"", {}
+    for k, v in tiles.items(): tab[f"{k[0]}_{k[1]}"] = [len(body), len(v)]; body += v
+    H = dict(zone=zone, x=b[0], y=b[1], tiles=tab)
+    for k, o in (("nav", nv), ("find", f)): v = gz(o); H[k] = [len(body), len(v)]; body += v
+    h = gz(H); p = OUT / str(zone) / f"{b[0]}_{b[1]}.dkb"; p.parent.mkdir(parents=True, exist_ok=True); t = p.with_suffix(".part"); t.write_bytes(b"DKB1" + struct.pack("<I", len(h)) + h + body); t.replace(p); return p.stat().st_size
+
+
+def index():
+    """What there is: {"zone/x_y": [bytes, sha1]}."""
+    b = {}
+    for p in sorted(OUT.glob("*/*.dkb")): d = p.read_bytes(); b[f"{p.parent.name}/{p.stem}"] = [len(d), hashlib.sha1(d).hexdigest()]
+    (OUT / "index.json").write_text(json.dumps(dict(v=1, block=BLOCK, blocks=b), separators=(",", ":")), "utf-8"); say("index:", len(b), "blocks,", sum(v[0] for v in b.values()) // 1048576, "MB")
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--workers", type=int, default=3); ap.add_argument("--cells", help="x_y,x_y: only these"); ap.add_argument("--keep", action="store_true"); ap.add_argument("--look", action="store_true", help="say what would be made"); a = ap.parse_args()
+    if a.plan == "index": return index()
+    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; S = scan(plan["pbf"]); full, far = choose(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
+    for i, s in enumerate((full, far)):
+        for k in s: by[k[0] * TILE // CELL, k[1] * TILE // CELL][i].add(k)
+    only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None
+    done = WORK / f"{a.plan}.done.json"; have = json.loads(done.read_text()) if done.exists() else {}; sig = lambda c: hashlib.sha1(repr((sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
+    todo = [c for c in sorted(by) if (only is None or c in only) and (only or have.get(f"{c[0]}_{c[1]}") != sig(c))]; say(plan["name"], len(full), "tiles in full,", len(far) - len(full), "around them,", len(by), "cells,", len(todo), "to do")
+    if a.look or not todo: return
+    known, high = spans(S["bridge"], S["sail"]); lost = 0
+    for i in range(0, len(todo), 80):
+        part = todo[i:i + 80]; cut(plan["pbf"], part, S)
+        with Pool(a.workers, maxtasksperchild=4) as ex:
+            for c, nf, nn, size, t, err in ex.imap_unordered(cell, [(RG.ZONE, c, by[c][0], by[c][1], (known, high, S["shared"]), a.keep) for c in part]):
+                if err: lost += 1; say("cell", c, "FAILED", err); continue
+                have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
+    index()
+    if lost: raise SystemExit(f"{lost} cells failed")
+
+
+if __name__ == "__main__": main()

@@ -1,5 +1,5 @@
 """Download raw geodata (cached): OSM via Overpass, DHM/Terraen LiDAR terrain via Mapterhorn."""
-import gzip, json, math, time, sys
+import gzip, json, math, pickle, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import requests
 from .region import Region, CACHE
@@ -20,27 +20,34 @@ def dem_path(z, x, y):
     return CACHE / "dem" / str(z) / str(x) / f"{y}.webp"
 
 
+def dem_file(z, x, y, up=6):
+    """The elevation tile that covers this one: itself or a coarser one, with how many levels coarser."""
+    for k in range(up + 1):
+        p = dem_path(z - k, x >> k, y >> k)
+        if p.exists(): return p, k
+    return None, 0
+
+
 def fetch_dem(region):
+    DEM_Z = region.dem_z
     s, w, n, e = region.latlon_bbox(MARGIN)
-    x0, y0 = merc_px(w, n); x1, y1 = merc_px(e, s)
+    x0, y0 = merc_px(w, n, DEM_Z); x1, y1 = merc_px(e, s, DEM_Z)
     jobs = [(x, y) for x in range(int(x0 // 512), int(x1 // 512) + 1)
             for y in range(int(y0 // 512), int(y1 // 512) + 1)
-            if not dem_path(DEM_Z, x, y).exists()]
+            if dem_file(DEM_Z, x, y)[0] is None]
     print(f"dem: {len(jobs)} tiles to download", flush=True)
     sess = requests.Session(); sess.headers.update(UA)
 
-    def one(j):
-        x, y = j
+    def one(j, z=DEM_Z):
+        x, y = j; p = dem_path(z, x, y)
+        if p.exists(): return "ok"
         for k in range(5):
             try:
-                r = sess.get(DEM_URL.format(z=DEM_Z, x=x, y=y), timeout=30)
-                if r.status_code == 404:
-                    return "missing"
-                r.raise_for_status()
-                p = dem_path(DEM_Z, x, y); p.parent.mkdir(parents=True, exist_ok=True)
-                t = p.with_suffix(".part"); t.write_bytes(r.content); t.replace(p)
-                return "ok"
-            except requests.RequestException:
+                r = sess.get(DEM_URL.format(z=z, x=x, y=y), timeout=30)
+                if r.status_code == 404: return one((x >> 1, y >> 1), z - 1) if z > DEM_Z - 6 else "missing"
+                r.raise_for_status(); p.parent.mkdir(parents=True, exist_ok=True)
+                t = p.with_suffix(f".{threading.get_ident()}"); t.write_bytes(r.content); t.replace(p); return "ok"
+            except (requests.RequestException, OSError):
                 time.sleep(1.5 * 2 ** k)
         return "failed"
 
@@ -83,6 +90,7 @@ def fetch_osm(region, force=False):
 
 
 def load_osm(region):
+    if (region.cache / "osm.pkl").exists(): return pickle.loads((region.cache / "osm.pkl").read_bytes())   # cut from a country file by atlas.py
     seen = {}
     for p in sorted(region.cache.glob("osm_*.json.gz")):
         for el in json.loads(gzip.decompress(p.read_bytes()))["elements"]:
