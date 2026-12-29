@@ -114,6 +114,33 @@ def quickest(main, via):
     return use
 
 
+def land(id):
+    return COUNTRY.get(id) if isinstance(COUNTRY, dict) else COUNTRY
+
+
+def lands(name, frm):
+    """In which country each bridge and tunnel of a plan through many lies: {"hessen": "de", ...} -> {way: "de"}. On a border the first has it."""
+    f = WORK / f"{name}.lands.pkl"; sig = json.dumps(frm)
+    if not f.exists() or pickle.loads(f.read_bytes())[0] != sig:
+        o = {}
+        for n, c in frm.items():
+            S = scan(n)
+            for id, t, *_ in S["main"] + S["bridge"]:
+                if t.get("bridge", "no") != "no" or t.get("tunnel", "no") != "no": o.setdefault(id, c)
+        f.write_bytes(pickle.dumps((sig, o), 5))
+    return pickle.loads(f.read_bytes())[1]
+
+
+def tiles(plan, main):
+    """What a plan needs. Cells it shares with other plans ("also") are made with what those need too, since a cell replaces the one that was there."""
+    full, far = choose(plan, main); C = lambda k: (k[0] * TILE // CELL, k[1] * TILE // CELL); mine = {C(k) for k in far}
+    for n in plan.get("also", []):
+        f = WORK / f"{n}.tiles.pkl"; q = json.loads((ROOT / "pipeline/atlas" / f"{n}.json").read_text("utf-8")); sig = json.dumps(q, sort_keys=True)
+        if not f.exists() or pickle.loads(f.read_bytes())[0] != sig: f.write_bytes(pickle.dumps((sig, *tiles(q, scan(q["pbf"])["main"])), 5))
+        _, a, b = pickle.loads(f.read_bytes()); a = {k for k in a if C(k) in mine}; b = {k for k in b if C(k) in mine}; say(len({C(k) for k in b}), "cells shared with", n); full |= a; far |= b
+    return full, far
+
+
 def choose(plan, main):
     """Tiles in full and tiles to be seen from them."""
     want = {r.replace(" ", "") for r in plan.get("refs", [])}; pick = set()
@@ -175,7 +202,7 @@ def spans(bridge, sail):
             if line.distance(q) < 90: d = np.maximum(0, np.abs(s - line.project(q)) - w / 2); z = np.maximum(z, np.minimum(h + 5 - .02 * d, np.minimum(za + .045 * s, zb + .045 * (L - s)))); up = 1
         if up or L > 2500: z = T.ndi.gaussian_filter1d(z, 4, mode="nearest"); z[0], z[-1] = za, zb
         say(f"  bridge {ways[chain[0]][1].get('name') or ways[chain[0]][1].get('bridge:name', '')} {ways[chain[0]][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.max():.0f} - {zb:.0f} m high")
-        tracks.append((line, s, z, max(R.width(ways[i][1]) for i in chain), CA.style("pier", min(chain), ways[chain[0]][1], COUNTRY)))
+        tracks.append((line, s, z, max(R.width(ways[i][1]) for i in chain), CA.style("pier", min(chain), ways[chain[0]][1], land(min(chain)))))
         for k, i in enumerate(chain):
             q = np.unique(np.concatenate([[o[k]], s[(s > o[k] + 1) & (s < o[k + 1] - 1)], [o[k + 1]]])); zz = np.interp(q, s, z); d = q - o[k]
             if rev[k]: d, zz = (Ls[k] - d)[::-1], zz[::-1]
@@ -208,7 +235,7 @@ def bores(main):
         for k, ((i, r), c) in enumerate(zip(chain, C)):
             l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0, k == len(chain) - 1); o += l
             if r: d, zz, ends = (l - d)[::-1], zz[::-1], ends[::-1]
-            out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], COUNTRY), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends)
+            out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], land(min(j for j, _ in chain))), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends)
     return out
 
 
@@ -446,7 +473,7 @@ def index():
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--workers", type=int, default=3); ap.add_argument("--cells", help="x_y,x_y: only these"); ap.add_argument("--keep", action="store_true"); ap.add_argument("--look", action="store_true", help="say what would be made"); a = ap.parse_args()
     if a.plan == "index": return index()
-    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; globals().update(COUNTRY=plan.get("country")); S = scan(plan["pbf"]); full, far = choose(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
+    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; globals().update(COUNTRY=lands(a.plan, plan["from"]) if "from" in plan else plan.get("country")); S = scan(plan["pbf"]); full, far = tiles(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
     for i, s in enumerate((full, far)):
         for k in s: by[k[0] * TILE // CELL, k[1] * TILE // CELL][i].add(k)
     only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None

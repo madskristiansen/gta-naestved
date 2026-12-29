@@ -4,7 +4,7 @@ country. Whole countries would not fit in the memory of the machine.
 
     python -m dkgeo.belt <plan>
 """
-import json, sys, time
+import gc, json, subprocess, sys, time
 import numpy as np
 from . import atlas as A, region as RG
 from .region import ROOT, TILE
@@ -50,20 +50,37 @@ def part(name, plan, mask, o):
     t.replace(p); A.say(name, n, "things,", p.stat().st_size >> 20, "MB,", round(time.time() - t0), "s"); return p
 
 
-def main(plan):
-    import osmium
-    P = json.loads((ROOT / "pipeline/atlas" / f"{plan}.json").read_text("utf-8")); RG.ZONE = P["zone"]; seen, roads = set(), []
+def mask_of(plan):
+    """The tiles the plan needs, and some around them. Only the larger roads are read for finding the way: a whole continent's small ones would fill the memory."""
+    P = json.loads((ROOT / "pipeline/atlas" / f"{plan}.json").read_text("utf-8")); RG.ZONE = P["zone"]; f = A.WORK / f"{plan}.mask.npz"; sig = json.dumps(P, sort_keys=True)
+    if f.exists() and str((d := np.load(f))["sig"]) == sig: return P, d["mask"], d["o"]
+    seen, roads = set(), []; tags = ("highway", "ref", "int_ref", "maxspeed", "oneway", "junction")
     for n in P["from"]:
-        for w in A.scan(n)["main"]:
-            if w[0] not in seen: seen.add(w[0]); roads.append(w)
-    full, far = A.choose(P, roads); k = np.array(sorted(far)); o = k.min(0) - EDGE; mask = np.zeros(k.max(0) - o + EDGE + 1, bool)
+        S = A.scan(n); k = 0
+        for id, t, ids, ll in S["main"]:
+            if id not in seen and t["highway"].split("_")[0] in ("motorway", "trunk", "primary"): seen.add(id); k += 1; roads.append((id, {a: t[a] for a in tags if a in t}, ids.copy(), ll.copy()))
+        A.say(n, k, "roads"); del S; gc.collect()
+    full, far = A.tiles(P, roads); k = np.array(sorted(far)); o = k.min(0) - EDGE; mask = np.zeros(k.max(0) - o + EDGE + 1, bool)
     for a in range(-EDGE, EDGE + 1):
         for b in range(-EDGE, EDGE + 1): mask[k[:, 0] - o[0] + a, k[:, 1] - o[1] + b] = True
-    A.say(P["name"], len(full), "tiles in full,", len(far) - len(full), "around them"); parts = [part(n, plan, mask, o) for n in P["from"]]
+    A.say(P["name"], len(full), "tiles in full,", len(far) - len(full), "around them"); np.savez_compressed(f, mask=mask, o=o, sig=sig); return P, mask, o
+
+
+def main(plan, only=None):
+    """Each country in a process of its own, so that its memory is given back."""
+    import osmium
+    if only: P, mask, o = mask_of(plan); part(only, plan, mask, o); return
+    lock = open(A.WORK / f"{plan}.lock", "w")   # two at a time would write the same files; the system lets go of it when we end
+    try:
+        if sys.platform == "win32": import msvcrt; msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else: import fcntl; fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: sys.exit(f"{plan} is being made already")
+    me = [sys.executable, "-u", "-m", "dkgeo.belt", plan]; subprocess.run([*me, "mask"], check=True); P = json.loads((ROOT / "pipeline/atlas" / f"{plan}.json").read_text("utf-8"))
+    for n in P["from"]: subprocess.run([*me, n], check=True)
     f = A.PBF / f"{plan}.osm.pbf"; t = f.with_suffix(".part.pbf"); t.unlink(missing_ok=True)
     with osmium.SimpleWriter(str(t)) as out:   # the same thing may be in two neighbours: once is enough
-        for e in osmium.zip_processors(*[osmium.FileProcessor(str(p)) for p in parts]): out.add(next(x for x in e if x is not None))
+        for e in osmium.zip_processors(*[osmium.FileProcessor(str(A.PBF / f"{plan}.{n}.pbf")) for n in P["from"]]): out.add(next(x for x in e if x is not None))
     t.replace(f); A.say(f.name, f.stat().st_size >> 20, "MB")
 
 
-if __name__ == "__main__": main(sys.argv[1])
+if __name__ == "__main__": mask_of(sys.argv[1]) if sys.argv[2:] == ["mask"] else main(*sys.argv[1:3])

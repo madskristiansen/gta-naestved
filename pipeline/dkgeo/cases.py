@@ -38,6 +38,7 @@ CASES = {
     "lanes": ("done", "Cars drove on the line between the lanes of a one-way road", "FDkEdge::Right in the game", "Halsskov", None),
     "map-end": ("done", "The road goes on where the map has not been made", "Horizon in the game brakes, the autopilot too", "Guldborgsund", None),
     "road-in-building": ("done", "A building stands across a main road or the mouth of a tunnel (found by geometry)", "build.prep cuts the road out of it; roofs on posts stay", "Storebælt, Limfjorden", None),
+    "placement": ("open", "The line of the map is not the middle of the road (placement=right_of:1, common in Germany)", "", "A 7 near Hannover: the two halves of the motorway lie too close", None),
     "island": ("partly", "Small roads at the edge of the map lead nowhere", "the autopilot says how far away the route begins; the road stays an island until more is made", "Slagelse", None),
     "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
     "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),

@@ -154,7 +154,7 @@ def nav_graph(roads, node_use, urban_of, hgt):
             if i == len(c) - 1 or node_use.get(r.nodes[i], 0) >= 2:
                 seg = c[start:i + 1]
                 one = r.t.get("oneway"); ow = 1 if one == "yes" or r.t.get("junction") in ("roundabout", "circular") or r.t["highway"].startswith("motorway") else (-1 if one == "-1" else 0)
-                edges.append(dict(a=nid(r.nodes[start], seg[0]), b=nid(r.nodes[i], seg[-1]), c=r.t["highway"], n=r.t.get("name", ""),
+                edges.append(dict(a=nid(r.nodes[start], seg[0]), b=nid(r.nodes[i], seg[-1]), c=r.t["highway"], n=r.t.get("name") or (r.t.get("ref", "").split(";")[0] if r.t["highway"] in ("motorway", "trunk", "primary", "secondary") else ""),
                                   v=int(speed(r.t, urban_of(r))), o=ow, w=round(width(r.t), 1), l=int(num(r.t.get("lanes"), 0) or 0),
                                   r=int(r.t.get("junction") == "roundabout"), car=int(CLASSES[r.t["highway"]][3] and r.t.get("access") not in ("no",) and r.t.get("motor_vehicle") != "no"),
                                   id=r.id, len=round(LineString(seg).length, 1), p=[[round(x, 2), round(y, 2)] for x, y, *_ in seg]))
