@@ -64,6 +64,14 @@ namespace
 	};
 }
 
+/** Under a bridge the laser met the deck, so the water level there swells up. Where water near a bridge lies higher than all of the same water 45 to 80 m away, it takes that level. */
+static void CalmWater(FDkTile& T)
+{
+	if (!T.WV.Num()) return; TArray<TPair<FVector2f, FVector2f>> B; for (const auto& v : T.Lin) { const auto& O = v->AsObject(); FString K; if (!O->TryGetStringField(TEXT("k"), K) || K != TEXT("bridge")) continue; const auto& P = O->GetArrayField(TEXT("p")); for (int32 i = 0; i + 1 < P.Num(); i++) { const auto &a = P[i]->AsArray(), &b = P[i + 1]->AsArray(); B.Emplace(FVector2f(a[0]->AsNumber(), a[1]->AsNumber()), FVector2f(b[0]->AsNumber(), b[1]->AsNumber())); } } if (!B.Num()) return;
+	TArray<float> D; D.SetNumUninitialized(T.WV.Num()); float lo = 1e9f, hi = -1e9f; for (int32 i = 0; i < D.Num(); i++) { D[i] = 1e9f; for (const auto& b : B) { const FVector2f d = b.Value - b.Key, q = T.WV[i] - b.Key; const float t = FMath::Clamp((q | d) / FMath::Max(d.SizeSquared(), .01f), 0.f, 1.f); D[i] = FMath::Min(D[i], (q - d * t).Size()); } if (D[i] < 80) { lo = FMath::Min(lo, T.WZ[i]); hi = FMath::Max(hi, T.WZ[i]); } } if (hi - lo < .3f) return;
+	TArray<int32> R; R.SetNumUninitialized(D.Num()); TMap<FIntPoint, int32> At; auto Root = [&](int32 i) { while (R[i] != i) i = R[i] = R[R[i]]; return i; }; for (int32 i = 0; i < R.Num(); i++) { const int32& k = At.FindOrAdd(FIntPoint(FMath::RoundToInt(T.WV[i].X * 100), FMath::RoundToInt(T.WV[i].Y * 100)), i); R[i] = k; } for (int32 i = 0; i + 2 < T.WI.Num(); i += 3) for (int32 k = 1; k < 3; k++) { const int32 a = Root(T.WI[i]), b = Root(T.WI[i + k]); if (a != b) R[a] = b; } // which water is one
+	TMap<int32, TArray<int32>> Ring; for (int32 i = 0; i < D.Num(); i++) if (D[i] >= 45 && D[i] < 80) Ring.FindOrAdd(Root(i)).Add(i); for (int32 i = 0; i < D.Num(); i++) if (D[i] < 45) if (const auto* Q = Ring.Find(Root(i))) { float m = -1e9f; for (int32 j : *Q) if (FVector2f::DistSquared(T.WV[i], T.WV[j]) < 14400) m = FMath::Max(m, T.WZ[j]); if (m > -1e8f && T.WZ[i] > m + .3f) T.WZ[i] = m; }
+}
 bool FDkTile::Load(int32 TX, int32 TY)
 {
 	X = TX; Y = TY; TArray64<uint8> B;
@@ -99,7 +107,7 @@ bool FDkTile::Load(int32 TX, int32 TY)
 			if (D == &Bld) { const auto& Pk = DkPark::Map(); if (Pk.J) { auto Id = [](const TSharedPtr<FJsonValue>& v) { double d = 0; v->AsObject()->TryGetNumberField(TEXT("id"), d); return int64(d); }; Bld.RemoveAll([&](const TSharedPtr<FJsonValue>& v) { return Pk.Hide.Contains(Id(v)); }); for (const auto& v : Bld) if (Pk.Open.Contains(Id(v))) v->AsObject()->SetBoolField(TEXT("open"), true); for (const auto& v : Bld) if (const auto* s = Pk.Style.Find(Id(v))) { const auto o = v->AsObject(); o->SetStringField(TEXT("wall"), s->Get<0>()); o->SetStringField(TEXT("rmat"), s->Get<1>()); if (s->Get<2>() > 0) o->SetNumberField(TEXT("eave"), s->Get<2>()); } } }
 		}
 	}
-	return N > 1 && C.Num() == N * N;
+	CalmWater(*this); return N > 1 && C.Num() == N * N;
 }
 
 float FDkTile::Height(float x, float y) const

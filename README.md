@@ -26,6 +26,7 @@ Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing o
 
 ## Ting, der sker. Store ting.
 - **Lygtepæle:** Du vælter en lygtepæl, og kommunen kommer med orange veste og rejser den igen. Hurtigt! Hvornår har du sidst set det?
+- **Mette Pan:** Et fantastisk skib. Hun henter sand. Meget sand. Når hun sejler, åbner svingbroen, og alle venter. Folk elsker at vente på hende.
 - **Tog:** De kører efter den rigtige køreplan. Og de kommer. Mange tror ikke på det, men de kommer.
 - **Pengene:** I skal tjene penge. Mange penge. Kør bud, taxa og bybus, eller flyv med turister. Så køber I byen, sted for sted. Paddehatten. Slottet. Rådhuset. Fantastiske ejendomme. Kirkerne vil ikke sælge. Meget uretfærdigt.
 - **Politiet:** Stærke folk, respekt for politiet. Rigtige bødetakster. Nu stiger de ud og løber efter jer. Du kan også stikke af. Trist, men man kan.

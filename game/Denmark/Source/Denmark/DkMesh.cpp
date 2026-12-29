@@ -1,5 +1,6 @@
 #include "DkMesh.h"
 #include "DkPark.h"
+#include "DkShip.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
@@ -299,6 +300,7 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 					const V3 e = en ? b : a, o = d * (en ? 1.f : -1.f); const float hw = Num(l, TEXT("w"), 6) / 2 + .5f; float s = 0; bool met = false; auto G = [&](const V3& c) { return T.Height(c.X, c.Y) + .05f; }; for (; s <= 18; s += .5f) { const V3 q = e + o * s; if (G(q) > e.Z - .14f && G(q - n * hw) > e.Z - .6f && G(q + n * hw) > e.Z - .6f) { met = true; break; } }
 					if (!met || s < .4f) continue; V3 f = e + o * (s + .3f), fl = f - n * hw, fr = f + n * hw; f.Z = FMath::Min(e.Z, G(f)); fl.Z = FMath::Min(e.Z, G(fl)); fr.Z = FMath::Min(e.Z, G(fr)); const V3 t = z * .5f, el = e - n * hw, er = e + n * hw; const uint32 Lq = (uint32)Num(l, TEXT("l")); for (FDkSection* Sc : { &O.M.FindOrAdd(LayerMat(Lq)), &O.Collision }) { Sc->Quad(el, fl, f, e, z, LayerCol(Lq)); Sc->Quad(e, f, fr, er, z, LayerCol(Lq)); } FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); C.Quad(el - t, fl - t, fr - t, er - t, -z, S(140, 138, 132)); C.Quad(el - t, fl - t, fl, el, -n, S(150, 148, 142)); C.Quad(er - t, fr - t, fr, er, n, S(150, 148, 142));
 				}
+				if (DkSwing::At(T.X * 500. + (a.X + b.X) / 2, T.Y * 500. + (a.Y + b.Y) / 2) >= 0) continue; // it turns: ADkShips makes it
 				const V3 up = V3::CrossProduct(b - a, n).GetSafeNormal() * 1.f; const V3 u = up.Z < 0 ? -up : up;
 				O.M.FindOrAdd(LayerMat(Ly)).Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, LayerCol(Ly)); O.Collision.Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, FColor::White); FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const V3 t = z * .8f;
 				C.Quad(a - n * w - t, b - n * w - t, b + n * w - t, a + n * w - t, -z, S(140, 138, 132));

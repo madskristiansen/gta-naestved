@@ -53,7 +53,7 @@ void FDkPilot::Drive(ADkPlayerController* PC, ADkCar* C, float Dt)
 	const double nose = C->Spec().HalfL / 100, half = C->Spec().HalfW / 100, reach = 14 + v * 3.4; Gap = 1e4f; double ahead = 0; bYield = bGate = false; bool fixed = false; const ADkTraffic* Tr = PC->Traffic; double room = 1e4; bool queue = false; /* what stands still before a closed barrier waits as we do */
 	if (Tr) for (const auto& t : Tr->Things)
 	{
-		if (t.A == C || FVector2D::DistSquared(t.P, P) > FMath::Square(reach + 40)) continue; const bool gate = !t.A && t.R > 2; const double sp = t.V.Size(), wide = t.R < 1 ? .55 : gate ? t.R : .95;
+		if (t.A == C || !t.Level(C->GetActorLocation().Z) || FVector2D::DistSquared(t.P, P) > FMath::Square(reach + 40)) continue; const bool gate = !t.A && t.R > 2; const double sp = t.V.Size(), wide = t.R < 1 ? .55 : gate ? t.R : .95;
 		for (double L = 0; L < reach + 30; L += 1.5)
 		{
 			FVector2D d; const FVector2D q = Way(L, off, &d); const double x = (t.P - q) | d; if (x < -.76 || x > .76) continue; const FVector2D n(-d.Y, d.X); const double y = (t.P - q) | n, along = t.V | d; const double g = L + x - nose - (gate ? .6 : t.R); if (L + x < nose * .5) break;
@@ -75,20 +75,23 @@ void FDkPilot::Drive(ADkPlayerController* PC, ADkCar* C, float Dt)
 	Ring -= v * Dt; if ((RingT -= Dt) < 0) { RingT = .3f; Ring = 1e4f; auto Is = [&](double L) { FVector2D d; const FVector2D q = Point(P, L, &d); const int32 r = W->Nav.Nearest(q, d, 3, true, false); return r >= 0 && W->Nav.Edges[r].bRoundabout; }; if (!Is(.01)) for (double L = 2; L < 45; L += 1.5) if (Is(L)) { Ring = L; break; } }
 	if (Ring < 45)
 	{
-		lim = FMath::Min(lim, FMath::Sqrt(16 + 2 * 2. * FMath::Max(0., Ring - nose - 3))); const double stop = Ring - nose - 3.2; if (Tr && stop > -1.8 && Creep <= 0) for (const auto& t : Tr->Things)
+		lim = FMath::Min(lim, FMath::Sqrt(16 + 2 * 2. * FMath::Max(0., Ring - nose - 3))); const double stop = Ring - nose - 3.2; if (Tr && stop > -1.8 && Creep <= 0) for (const auto& t : Tr->Things) if (t.Level(C->GetActorLocation().Z))
 		{
 			const double sp = t.V.Size(); if (!t.A || t.A == C || sp < 1 || ((t.P - P) | F) < 1) continue; const FVector2D q = Point(P, Ring + 2); const double d0 = (t.P - q).Size(); if (d0 > 32) continue; bool comes = false; for (double s = .3; s < 3.4 && !comes; s += .3) { const double r = (t.P + t.V * s - q).Size(); comes = r < 6 && r < d0; } if (comes && FMath::Max(0., stop) < Gap) { Gap = FMath::Max(0., stop) + 2.6; if (stop < .5) Gap = 1; ahead = 0; fixed = false; bYield = true; break; }
 		}
 	}
 	Creep -= Dt; if (bYield && v < .6) { if ((Waited += Dt) > (Ring < 45 ? 12 : 5)) { Waited = 0; Creep = 3; } } else if (!bYield) Waited = 0;
 	double want = lim; if (Gap < 200) want = FMath::Min(want, Gap < (fixed && AsideM <= 0 ? 4.6 : 1.8) ? 0 : FMath::Sqrt(ahead * ahead + 2 * 2.6 * FMath::Max(0., Gap - (fixed ? 5. : 2.6))));
+	{ // wedged between others: say so instead of standing there for good, but have patience in the queue for a barrier
+		bool bar = bGate; if (Tr) for (const auto& t : Tr->Things) bar |= !t.A && t.R > 2 && FVector2D::DistSquared(t.P, P) < 62500; Stand = v > 1 || bar ? 0 : Stand + Dt; if (Stand > 45) { Off(PC, TEXT("Autopiloten kan ikke komme videre her. Nu er det dig")); C->Drive(0, 0, 0, true); return; }
+	}
 	// something that does not move: round it when the other lane is free
-	if (Aside == 0 && fixed && Gap < 9 && v < 1 && !queue) { if ((Still += Dt) > 3 && Gap < 3) { bool behind = false; for (const auto& t : Tr->Things) if (t.A != C) { const FVector2D d = t.P - P; const double x = d | F; behind |= x < 0 && x > -nose - 4.5 - t.R && FMath::Abs(d.X * F.Y - d.Y * F.X) < half + t.R + .3; } if (!behind) { Still = 1.5f; Back = 1.8f; BackSteer = 0; Backs++; } } else if (Still > 3 && room > (PC->Limit > 60 ? 90 : 32)) { AsideM = Gap + 13; Still = 0; Passes++; UE_LOG(LogTemp, Display, TEXT("DK pilot goes round something %.0f m ahead"), Gap); } } else if (v > 1) Still = 0;
+	if (Aside == 0 && fixed && Gap < 9 && v < 1 && !queue) { if ((Still += Dt) > 3 && Gap < 3) { bool behind = false; for (const auto& t : Tr->Things) if (t.Level(C->GetActorLocation().Z) && (t.A != C)) { const FVector2D d = t.P - P; const double x = d | F; behind |= x < 0 && x > -nose - 4.5 - t.R && FMath::Abs(d.X * F.Y - d.Y * F.X) < half + t.R + .3; } if (!behind) { Still = 1.5f; Back = 1.8f; BackSteer = 0; Backs++; } } else if (Still > 3 && room > (PC->Limit > 60 ? 90 : 32)) { AsideM = Gap + 13; Still = 0; Passes++; UE_LOG(LogTemp, Display, TEXT("DK pilot goes round something %.0f m ahead"), Gap); } } else if (v > 1) Still = 0;
 	AsideM -= v * Dt; const float side = AsideM > 0 ? -(half * 2 + 1.5f) : 0; Aside = FMath::FInterpConstantTo(Aside, side, Dt, FMath::Max(.6f, float(v) * .7f)); if (AsideM > 0) { want = FMath::Min(want, 4.); if (Gap < 9 && fixed && FMath::Abs(Aside - side) > .3f) want = FMath::Max(want, 1.4); }
 	Want = want * 3.6f; const double look = FMath::Clamp(4.5 + v * .62, 5., 21.); const FVector2D T = Way(look, off) - P; FVector2D d0; const FVector2D c0 = Way(.01, off, &d0); const double err = (P - c0) | FVector2D(-d0.Y, d0.X); /* m to the left of where we should be */ const double ang = FMath::Atan2(-(F.X * T.Y - F.Y * T.X), F | T) + FMath::Clamp(err * .06, -.12, .12); Steer = FMath::FInterpConstantTo(Steer, float(FMath::Clamp(ang * 1.7, -1., 1.)), Dt, 4.f);
 	if (Back > 0)
 	{ // backwards, but not over anybody
-		Back -= Dt; bool free = true; if (Tr) for (const auto& t : Tr->Things) if (t.A != C) for (double s = 0; s < 1.3; s += .6) { const FVector2D d = t.P + t.V * s - P; const double x = d | F; if (x < 0 && x > -nose - 2.6 - t.R && FMath::Abs(d.X * F.Y - d.Y * F.X) < half + t.R + .5) free = false; } if (free) C->Drive(0, .6f, BackSteer, false); else C->Drive(0, 0, 0, true); return;
+		Back -= Dt; bool free = true; if (Tr) for (const auto& t : Tr->Things) if (t.Level(C->GetActorLocation().Z) && (t.A != C)) for (double s = 0; s < 1.3; s += .6) { const FVector2D d = t.P + t.V * s - P; const double x = d | F; if (x < 0 && x > -nose - 2.6 - t.R && FMath::Abs(d.X * F.Y - d.Y * F.X) < half + t.R + .5) free = false; } if (free) C->Drive(0, .6f, BackSteer, false); else C->Drive(0, 0, 0, true); return;
 	} if (FMath::Abs(ang) > 1) want = FMath::Min(want, 3.);
 	const double dv = want - v; if (Gap < v * v / 11 + .8 && v > 1.5) C->Drive(0, 1, Steer, false); /* everything on the brake */ else if (want < .3) C->Drive(0, kmh > 1 ? FMath::Clamp(v / 4, .3, 1.) : 0, Steer, v < .5); else C->Drive(dv > 0 ? FMath::Clamp(dv / 3.4, .12, .75) : 0, dv < -.4 && kmh > 2 ? FMath::Clamp(-dv / 2.4, .08, 1.) : 0, Steer, false);
 	Tried = want > 1.2 && v < .5 ? Tried + Dt : 0; if (Tried > 3) { Tried = 0; Backs++; if ((P - StuckAt).Size() > 20) { StuckAt = P; Stucks = 0; } if (++Stucks > 5) { Off(PC, TEXT("Autopiloten kan ikke komme videre her. Nu er det dig")); C->Drive(0, 0, 0, true); return; } if (Stucks % 3 == 0) { if (!PC->ToRoad()) C->Upright(); return; } Back = 2; BackSteer = -FMath::Sign(ang) * .8f; } // stands against something it does not know: back out like a driver

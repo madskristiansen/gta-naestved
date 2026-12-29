@@ -1,4 +1,5 @@
 #include "DkPeople.h"
+#include "DkShip.h"
 #include "DkPolice.h"
 #include "DkLife.h"
 #include "DkAnim.h"
@@ -85,7 +86,7 @@ void ADkPerson::Tick(float Dt)
 	else if (Pause > 0) { Pause -= Dt; Anim(Who % 2 ? TEXT("idle") : TEXT("idle2")); }
 	else
 	{
-		LookAt = FVector::ZeroVector; const float v = 1.15f + .05f * (Who % 5); S += v * Dt; if (S > W->Nav.Edges[Edge].Len) { NextEdge(); if (R.FRand() < .25f) Pause = R.FRandRange(4, 14); } Peek -= Dt; if (Peek < 0) { Peek = .35f; const float n = FMath::Min(S + .8f, W->Nav.Edges[Edge].Len); if (!Clear(n)) { if (!Free(DkGeo::ToEN(L))) bStuck = true; S = W->Nav.Edges[Edge].Len - S; bFwd = !bFwd; } } const FVector2D p = Point(S), e = DkGeo::ToEN(L); FVector2D d = p - e; const double far = d.Size(); if (far > 6) S -= v * Dt; const FVector2D st = far > .001 ? d / far * FMath::Min(far, double(v * 1.35f * Dt)) : FVector2D::ZeroVector; L += FVector(st.X, -st.Y, 0) * 100; if (st.Size() > .2 * v * Dt) want = FMath::RadiansToDegrees(FMath::Atan2(-st.Y, st.X)); Anim(TEXT("walk"), v / 1.25f);
+		LookAt = FVector::ZeroVector; float v = 1.15f + .05f * (Who % 5); if (const ADkShips* Sh = ADkShips::Get(this)) { const FVector2D me = DkGeo::ToEN(L); if (!Sh->Up(me, L.Z, 12)) {} else if (Sh->Closed(me, 4)) { if (Sh->Open(me)) bStuck = true; else v *= 2.3f; } /* hurry off the bridge */ else if (Sh->Closed(Point(FMath::Min(S + 2, W->Nav.Edges[Edge].Len)), 7)) v = 0; } S += v * Dt; if (S > W->Nav.Edges[Edge].Len) { NextEdge(); if (R.FRand() < .25f) Pause = R.FRandRange(4, 14); } Peek -= Dt; if (Peek < 0) { Peek = .35f; const float n = FMath::Min(S + .8f, W->Nav.Edges[Edge].Len); if (!Clear(n)) { if (!Free(DkGeo::ToEN(L))) bStuck = true; S = W->Nav.Edges[Edge].Len - S; bFwd = !bFwd; } } const FVector2D p = Point(S), e = DkGeo::ToEN(L); FVector2D d = p - e; const double far = d.Size(); if (far > 6) S -= v * Dt; const FVector2D st = far > .001 ? d / far * FMath::Min(far, double(v * 1.35f * Dt)) : FVector2D::ZeroVector; L += FVector(st.X, -st.Y, 0) * 100; if (st.Size() > .2 * v * Dt) want = FMath::RadiansToDegrees(FMath::Atan2(-st.Y, st.X)); Anim(TEXT("walk"), v / 1.25f);
 	}
 	double z = 0; if (!bPost && W->Ground(DkGeo::ToEN(L), z))
 	{ // paving lies up to a kerb's height over the bare terrain, so feel for the surface itself
