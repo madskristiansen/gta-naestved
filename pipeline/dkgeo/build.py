@@ -47,6 +47,7 @@ def prep(reg):
     wp = [f.g for f in feats if f.kind == "area" and (f.t.get("natural") == "water" or f.t.get("waterway") in ("riverbank", "dock"))]
     ws = [f.g.buffer({"river": 5, "stream": 1.6}[f.t["waterway"]]) for f in feats if f.kind == "line" and f.t.get("waterway") in ("river", "stream") and f.t.get("tunnel") in (None, "no")]
     wat = unary_union(wp + ws + ([sea] if sea is not None else []))
+    if reg.high: dtm = T.under_high(grid, dtm, [(r.g, reg.high[r.id]) for r in bridges if r.id in reg.high])
     wmask = grid.mask([wat]); lvl, bed = T.water(dtm, wmask); log(t0, f"water {wat.area/1e6:.2f} km2, sea {(sea.area if sea is not None else 0)/1e6:.2f} km2")
     vis = [r for r in ground if R.CLASSES[r.t["highway"]][3] or r.t["highway"] in ("pedestrian", "cycleway")]
     hgt = T.condition_roads(grid, bed, vis, R.width); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
@@ -54,9 +55,19 @@ def prep(reg):
     spans = bridges + [f for f in allrail if isb(f)]; decks = [(r.g, R.width(r.t) if "highway" in r.t else 3.6) for r in spans]; ends, inner = T.bridge_ends(grid, hgt, decks, reg.known)
     foot = ("footway", "path", "cycleway", "steps", "pedestrian", "bridleway"); high = T.lift_low(grid, hgt, decks, ends, [r.t.get("highway") in foot for r in spans], [(r.g, R.width(r.t)) for r in ground if r.t["highway"] not in foot]); high.update({i: reg.high[f.id] for i, f in enumerate(spans) if f.id in reg.high}); lay = [i for i in range(len(decks)) if i not in high]
     hgt, nu = T.clear_bridges(grid, hgt, [decks[i] for i in lay], [ends[i] for i in lay], inner, [(f.g, 2.4) for f in allrail if not isb(f)] + [(r.g, R.width(r.t) / 2 + .8) for r in ground]); hgt = np.where(wmask, np.minimum(hgt, bed), hgt); log(t0, len(decks), "bridge spans,", nu, "crossings kept level beneath them")
+    bore = {}; hole = None; way = {f.id: f for f in feats if f.kind == "line" and f.id in getattr(reg, "bore", {}) and "highway" in f.t}
+    if way:
+        for i, f in way.items():   # the floor meets the road outside
+            b = reg.bore[i]; d, z = np.array(b["hz"]).T; L = f.g.length; c = np.asarray(f.g.coords)[:, :2]
+            for e, (at, o, n) in enumerate(((0, c[0], c[1]), (L, c[-1], c[-2]))):
+                x, y = o + (o - n) / max(.1, math.dist(o, n)) * 3
+                if b["open"][e] and reg.e0 < x < reg.e1 and reg.n0 < y < reg.n1: z = z + (float(grid.sample(hgt, np.array([x]), np.array([y]))[0]) - (z[0] if e == 0 else z[-1])) * np.maximum(0, 1 - np.abs(d - at) / 60)
+            bore[i] = np.column_stack([d, z])
+        hgt, hole = T.dig(grid, hgt, [(f.g, R.width(f.t), bore[i], reg.bore[i]["open"]) for i, f in way.items()]); log(t0, len(way), "tunnels")
     deckp = [g.buffer(w / 2 + .5, cap_style="flat") for g, w in decks]
     cls = T.classes(grid, feats, sea, wmask)
     town = grid.mask([unary_union([r.g for r in roads if r.t["highway"] == "pedestrian" and r.g.length > 25]).buffer(70)]); cls[town & (cls == T.LAWN) & grid.mask([f.g for f in feats if f.kind == "area" and f.t.get("landuse") == "residential"]) & ~grid.mask([f.g for f in feats if f.kind == "area" and (f.t.get("leisure") or f.t.get("landuse") in ("grass", "cemetery"))])] = T.PAVED  # courtyards
+    if hole is not None: cls = np.where(hole, cls | 64, cls)   # no ground here: the mouth of a tunnel
     H = lambda x, y: grid.sample(hgt, x, y)
 
     # buildings
@@ -125,14 +136,20 @@ def prep(reg):
     if len(homes) > 200 and len(lin) < len(homes): raise SystemExit("garden boundaries missing: exclusion mask probably covers the town")
 
     # bridges: straight-graded decks between their ends
-    cut = _cutter(deckp + [r.g.buffer(R.width(r.t) / 2, cap_style="flat") for r in ground if R.layer_of(r.t) == R.ASPHALT]); n0 = len(lin); nl = []
+    cut = _cutter(deckp + [f.g.buffer(R.width(f.t) / 2 + 2, cap_style="square") for f in way.values()] + [r.g.buffer(R.width(r.t) / 2, cap_style="flat") for r in ground if R.layer_of(r.t) == R.ASPHALT]); n0 = len(lin); nl = []
     for l in lin: nl += [dict(l, g=m) for m in lines(cut(l["g"])) if m.length > .8]
+    one = lambda t: t.get("oneway") == "yes" or t["highway"].startswith("motorway"); paint = lambda r: dict(n=int(R.num(r.t.get("lanes"), 0) or (1 if one(r.t) and r.t["highway"] != "motorway" else 2))) if r.t.get("highway", "").replace("_link", "") in R.MAJOR else {}   # lanes to paint on the deck
     lin = nl; log(t0, "barriers cut at roads and bridges:", n0, "->", len(lin))
     for i, (r, (za, zb)) in enumerate(zip(spans, ends)):
         c = np.asarray(r.g.segmentize(5).coords)[:, :2]; d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); z = [za, zb]
         if i in high:
-            ks, kz = np.array(high[i]).T; d = np.unique(np.concatenate([d, ks])); c = np.array([r.g.interpolate(v).coords[0][:2] for v in d]); lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, ks, kz)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm")); continue
-        lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, d[[0, -1]], z)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm"))
+            ks, kz = np.array(high[i]).T; d = np.unique(np.concatenate([d, ks])); c = np.array([r.g.interpolate(v).coords[0][:2] for v in d]); lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, ks, kz)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm", **paint(r))); continue
+        lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, d[[0, -1]], z)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm", **paint(r)))
+    lin += getattr(reg, "extra", [])
+    for i, f in way.items():
+        m = reg.bore[i]["open"]; c = np.array([f.g.interpolate(v).coords[0][:2] for v in bore[i][:, 0]]); q = np.asarray(f.g.coords)[:, :2]; lin.append(dict(k="tunnel", c=reg.bore[i].get("look", 0), g=LineString(np.column_stack([c, bore[i][:, 1]])), h=0, w=R.width(f.t), s="osm", **(paint(f) or dict(n=1))))
+        for e, (o, n, z) in enumerate(((q[0], q[1], bore[i][0, 1]), (q[-1], q[-2], bore[i][-1, 1]))):   # the wall around the mouth: a short line pointing out of it
+            if m[e]: u = (o - n) / max(.1, math.dist(o, n)); lin.append(dict(k="portal", g=LineString([(*o, z), (*(o + u * .4), z)]), h=0, w=R.width(f.t), s="osm"))
     lin += [dict(k="rail", g=f.g, h=0, s="osm") for f in rails]
     lin += [dict(k="powerline", g=f.g, h=0, s="osm") for f in feats if f.kind == "line" and f.t.get("power") == "line"]
 
@@ -180,7 +197,11 @@ def prep(reg):
 
     # region-level outputs
     out = WORLD / "regions" / reg.name; out.mkdir(parents=True, exist_ok=True)
-    nu = Counter(n for r in roads for n in (r.nodes or [])) if reg.shared is None else dict.fromkeys(reg.shared, 2); nav = R.nav_graph(roads, nu, urban, H)
+    nu = Counter(n for r in roads for n in (r.nodes or [])) if reg.shared is None else dict.fromkeys(reg.shared, 2); urb.update((i, False) for i in way); nav = R.nav_graph(roads + list(way.values()), nu, urban, H)
+    prof = {**{r.id: (r.g, reg.high[r.id]) for r in bridges if r.id in reg.high}, **{i: (f.g, bore[i]) for i, f in way.items()}}
+    for e in nav["edges"]:   # how high the deck of a long bridge is along the street: [metres, height]
+        if e.get("id") in way: e["t"] = 1
+        if e.get("id") in prof: g, hz = prof[e["id"]]; a = g.project(Point(e["p"][0])); b = a + e["len"]; ks, kz = np.array(hz).T; q = np.concatenate([[a], ks[(ks > a + 1) & (ks < b - 1)][::2], [min(b, g.length)]]); e["dz"] = [[round(float(v - a), 1), round(float(np.interp(v, ks, kz)), 2)] for v in q]
     (out / "nav.json.gz").write_bytes(gzip.compress(json.dumps(nav, ensure_ascii=False, separators=(",", ":")).encode(), 6))
     A = defaultdict(list)
     for f, p in zip(addr, apts): A[f"{f.t['addr:street']}|{f.t.get('addr:postcode','')} {f.t.get('addr:city','')}"].append([f.t["addr:housenumber"], round(p.x, 1), round(p.y, 1)])
@@ -188,6 +209,11 @@ def prep(reg):
     (out / "search.json.gz").write_bytes(gzip.compress(json.dumps(dict(addresses=A, places=places), ensure_ascii=False).encode(), 6))
     log(t0, "nav", len(nav["nodes"]), "nodes", len(nav["edges"]), "edges;", sum(map(len, A.values())), "addresses")
     c = reg.cache; np.save(c / "hgt.npy", hgt); np.save(c / "lvl.npy", lvl); np.save(c / "cls.npy", cls)
+    if way:   # the paving ends at the mouth of a tunnel, or it would climb onto the ground above
+        z = []
+        for i, f in way.items():
+            q = np.asarray(f.g.coords)[:, :2]; z += [LineString([o, o - (o - n) / max(.1, math.dist(o, n)) * 9]).buffer(R.width(f.t) / 2 + 1.8, cap_style="flat") for m, o, n in ((reg.bore[i]["open"][0], q[0], q[1]), (reg.bore[i]["open"][1], q[-1], q[-2])) if m]
+        z = unary_union(z); shapely.prepare(z); surf = [[g.difference(z) if z.intersects(g) else g for g in l] for l in surf]
     pickle.dump(dict(surf=surf, wat=polys(wat.buffer(1.5).intersection(bx)), blds=blds, lin=lin, props=props, marks=marks), open(c / "prep.pkl", "wb"), protocol=5)
     log(t0, "prep done")
 

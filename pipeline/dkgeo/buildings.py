@@ -70,7 +70,7 @@ HALL = {"industrial", "warehouse", "retail", "supermarket", "commercial", "barn"
 
 def classify(feats, core, addr_pts):
     """Returns the list of semantic buildings (dicts) with global coordinates."""
-    B = [f for f in feats if f.kind == "area" and f.t.get("building") not in (None, "no", "bridge", "bunker", "staircase", "construction") and f.g.area > 4]
+    B = [f for f in feats if f.kind == "area" and f.t.get("building") not in (None, "no", "bridge", "bunker", "staircase", "construction") and "bridge:support" not in f.t and f.g.area > 4]
     zones = [f for f in feats if f.kind == "area" and f.t.get("landuse") in ("residential", "industrial", "commercial", "retail", "farmyard", "farmland", "allotments")]
     zt = STRtree([z.g for z in zones]); at = STRtree(addr_pts); bt = STRtree([b.g for b in B]); out = []
     for bi, f in enumerate(B):

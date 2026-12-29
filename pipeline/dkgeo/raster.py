@@ -78,6 +78,42 @@ def terrain(grid):
     return out
 
 
+def dig(grid, hgt, tubes):
+    """Ground over road tunnels is brought up to cover the tube, and a hole left where it would stand across the mouth.
+    tubes: [(line, width, [(metres, floor)], (mouth at the start, at the end))]. Returns the ground and the holes."""
+    out = hgt.copy(); hole = np.zeros(hgt.shape, bool)
+    for line, w, hz, ends in tubes:
+        ks, kz = np.array(hz).T; L = line.length
+        for a in np.arange(0, L, 400):
+            seg = shapely.ops.substring(line, a, min(L, a + 400)); x0, y0, x1, y1 = seg.buffer(w / 2 + 9).bounds; (cx0, cx1), (cy0, cy1) = [np.sort(v) for v in grid.px(np.array([x0, x1]), np.array([y0, y1]))]
+            i0, i1, j0, j1 = max(0, int(cy0)), min(grid.h, int(cy1) + 2), max(0, int(cx0)), min(grid.w, int(cx1) + 2)
+            if i1 <= i0 or j1 <= j0: continue
+            X, Y = np.meshgrid(grid.x0 + np.arange(j0, j1) * RES, grid.y0 + np.arange(i0, i1) * RES); P = shapely.points(X, Y); d = shapely.distance(P, seg); s = shapely.line_locate_point(line, P); z = np.interp(s, ks, kz)
+            lid = (d < w / 2 + 2.6) & ((s > 5) | (not ends[0])) & ((s < L - 5) | (not ends[1])); v = out[i0:i1, j0:j1]; out[i0:i1, j0:j1] = np.where(lid, np.maximum(v, z + 6.3), v)
+            hole[i0:i1, j0:j1] |= (d < w / 2 + 1.2) & ((s < 7) & ends[0] | (s > L - 7) & ends[1]) & (s > .5) & (s < L - .5)
+    for line, w, _, ends in tubes:   # nothing is piled up in front of a mouth, by the tube beside it either
+        q = np.asarray(line.coords)[:, :2]
+        for m, o, n in ((ends[0], q[0], q[1]), (ends[1], q[-1], q[-2])):
+            u = (o - n) / max(.1, math.dist(o, n)); m and (lambda f: out.__setitem__(f, np.minimum(out, hgt)[f]))(grid.mask([shapely.LineString([o + u * 40, o - u * 4]).buffer(w / 2 + 1.6, cap_style="flat")]))
+    return out, hole
+
+
+def under_high(grid, dtm, decks, reach=70, room=5):
+    """The elevation model keeps parts of long bridges as a ridge, on land and in the sea. Takes away what is narrower than
+    100 m within reach of a deck, where that is well above the ground. decks: [(line, [(distance, height)])]."""
+    out = dtm.copy(); q = 4
+    for line, hz in decks:
+        ks, kz = np.array(hz).T; L = line.length
+        for a in np.arange(0, L, 600):   # in pieces: a long bridge crosses the whole grid
+            seg = shapely.ops.substring(line, a, min(L, a + 600)); x0, y0, x1, y1 = seg.buffer(reach + 160).bounds; (cx0, cx1), (cy0, cy1) = [np.sort(v) for v in grid.px(np.array([x0, x1]), np.array([y0, y1]))]
+            i0, i1, j0, j1 = max(0, int(cy0)), min(grid.h, int(cy1)), max(0, int(cx0)), min(grid.w, int(cx1))
+            if i1 - i0 < 40 or j1 - j0 < 40: continue
+            w = out[i0:i1, j0:j1]; n = int(100 / (RES * q)) | 1; low = ndi.grey_opening(ndi.minimum_filter(w, q)[::q, ::q], (n, n), mode="nearest"); low = ndi.zoom(low, q, order=1, mode="nearest", grid_mode=True); low = np.pad(low, ((0, max(0, w.shape[0] - low.shape[0])), (0, max(0, w.shape[1] - low.shape[1]))), mode="edge")[:w.shape[0], :w.shape[1]]
+            X, Y = np.meshgrid(grid.x0 + np.arange(j0, j1) * RES, grid.y0 + np.arange(i0, i1) * RES); P = shapely.points(X, Y); shapely.prepare(seg); near = shapely.dwithin(P, seg, reach); z = np.zeros(w.shape, np.float32); z[near] = np.interp(a + shapely.line_locate_point(seg, P[near]), ks, kz); k = near & (z > low + room)
+            out[i0:i1, j0:j1] = np.where(k, np.minimum(w, low), w)
+    return out
+
+
 def water(dtm, mask):
     """Water level = heavily smoothed LiDAR water return; bed is carved below it."""
     f = mask.astype(np.float32); s = 10

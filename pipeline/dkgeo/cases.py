@@ -1,0 +1,105 @@
+"""The register of special cases: what the map of the world contains that the ordinary rules get wrong, how each is known
+from the data, and what is done about it. Every cell that is built is looked through (look), and what is found is gathered in
+data/atlas/cases.json, so that a case is solved once, by a rule, and not again at every place where it turns up.
+A new one: add a line to CASES, with the place where it was first seen. `python -m dkgeo.cases` writes docs/EDGE_CASES.md;
+`python -m dkgeo.cases found` says where the open ones are."""
+import json, math, sys
+from collections import Counter, defaultdict
+from pathlib import Path
+import numpy as np
+import shapely
+from shapely import STRtree
+from . import roads as R
+
+ROOT = Path(__file__).resolve().parents[2]
+yes = lambda t, k: t.get(k) not in (None, "no")
+big = lambda t: t.get("highway", "").replace("_link", "") in R.MAJOR | {"motorway", "trunk"}
+
+# id: (state, what is special, how it is handled, first seen, rule on the tags or None when it is found by geometry)
+CASES = {
+    "pylon": ("done", "The outline of a pylon lies across the road it carries", "carriers in atlas.py: the road is cut out, legs, beams and cables are left", "Storebælt", lambda t: t.get("bridge:support") == "pylon"),
+    "pier": ("done", "Piers of a bridge are areas, or missing", "carriers: mapped ones used, others added at even distances, never on a road", "Storebælt", lambda t: t.get("bridge:support") == "pier"),
+    "suspension": ("done", "Bridges that hang in cables", "carriers: cables and hangers between pylons", "Storebælt", lambda t: t.get("bridge:structure") == "suspension" and yes(t, "man_made")),
+    "cable-stayed": ("partly", "Bridges with slanting cables", "carriers: made, but not yet looked at in the game", "Øresund", lambda t: t.get("bridge:structure") == "cable-stayed"),
+    "arch": ("open", "Arch and truss bridges get a flat deck and piers", "", "", lambda t: t.get("bridge:structure") in ("arch", "truss", "humpback") and (yes(t, "man_made") or yes(t, "bridge"))),
+    "movable": ("open", "Bridges that open; only the one in Næstved does (DkShip)", "", "Næstved", lambda t: t.get("bridge") == "movable" or yes(t, "bridge:movable")),
+    "bridge-height": ("done", "Nothing says how high a long bridge is", "spans in atlas.py: clearance from the sea chart, else from bank to bank", "Storebælt", None),
+    "bridge-ridge": ("done", "The elevation model has a long bridge as a ridge, which also lifts the sea", "raster.under_high", "Storebælt", None),
+    "road-tunnel": ("done", "Main roads in tunnels", "bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water", "Guldborgsund", lambda t: t.get("tunnel") == "yes" and big(t)),
+    "small-tunnel": ("open", "Minor roads and paths in tunnels are left out: a gap in the street", "", "", lambda t: t.get("tunnel") == "yes" and yes(t, "highway") and not big(t) and t.get("highway") != "steps"),
+    "covered": ("open", "Roads through or under buildings", "", "", lambda t: yes(t, "highway") and (t.get("tunnel") in ("building_passage", "avalanche_protector") or yes(t, "covered"))),
+    "toll": ("open", "Toll plazas: the lanes fan out, their markings cross, no booths", "", "Halsskov", lambda t: t.get("barrier") == "toll_booth"),
+    "ferry": ("open", "The way goes by ferry", "", "", lambda t: t.get("route") == "ferry"),
+    "ford": ("open", "Roads through water", "", "", lambda t: yes(t, "ford") and yes(t, "highway")),
+    "left-hand": ("open", "Countries that drive on the left", "", "", lambda t: t.get("driving_side") == "left"),
+    "no-walking": ("done", "People walked on the motorway", "FDkEdge::Fast in the game", "Halsskov", None),
+    "lanes": ("done", "Cars drove on the line between the lanes of a one-way road", "FDkEdge::Right in the game", "Halsskov", None),
+    "map-end": ("done", "The road goes on where the map has not been made", "Horizon in the game brakes, the autopilot too", "Guldborgsund", None),
+    "road-in-building": ("open", "A building stands across a main road (found by geometry)", "", "Storebælt", None),
+    "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
+    "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),
+}
+KNOWN = {"bridge": {"yes", "no", "viaduct", "movable", "boardwalk", "aqueduct", "cantilever", "covered", "trestle", "low_water_crossing"}, "tunnel": {"yes", "no", "building_passage", "culvert", "covered", "avalanche_protector", "flooded"},
+         "bridge:structure": {"beam", "suspension", "cable-stayed", "arch", "truss", "humpback", "simple-suspension", "floating"}}
+
+
+def look(els, prep, nav, grid_z, inside):
+    """What is special in a cell: {case: [how many, [up to 5 places as x, y, OSM id]]}. inside(x, y): whether it is this cell's."""
+    from .region import TO_UTM
+    n, at = Counter(), defaultdict(list)
+
+    def add(k, x, y, id):
+        if not inside(x, y): return
+        n[k] += 1
+        if len(at[k]) < 5: at[k].append([round(x), round(y), id])
+    for e in els:
+        t = e["tags"]; hit = [k for k, c in CASES.items() if c[4] and c[4](t)] + (["unknown"] if any(k in t and t[k] not in v for k, v in KNOWN.items()) else [])
+        if not hit: continue
+        g = (e["lon"], e["lat"]) if e["type"] == "node" else (e["geometry"] if e["type"] == "way" else e["members"][0]["geometry"])[0]; x, y = TO_UTM.transform(*g[:2])
+        for k in hit: add(k, x, y, e["id"])
+    B = [b["p"] for b in prep["blds"]]; tr = STRtree(B)
+    for e in nav["edges"]:
+        if not e["car"] or not big(dict(highway=e["c"])): continue
+        l = shapely.LineString(e["p"])
+        if not e.get("t") and not e.get("dz"):
+            for i in tr.query(l, "intersects"):
+                x = l.intersection(B[i])
+                if x.length > 3: add("road-in-building", x.centroid.x, x.centroid.y, e["id"])
+            s = np.arange(0, l.length, 6.); P = shapely.get_coordinates(shapely.line_interpolate_point(l, s))
+            if len(P) > 1:
+                z = grid_z(P[:, 0], P[:, 1]); k = int(np.argmax(np.abs(np.diff(z))))
+                if abs(z[k + 1] - z[k]) > .14 * 6: add("road-step", *P[k], e["id"])
+    return {k: [n[k], at[k]] for k in n}
+
+
+def gather(work, out):
+    """One list of all cells, for `found` and for whoever wants to solve the next one."""
+    S = {}
+    for p in sorted(work.glob("cases_*.json")):
+        for k, (n, at) in json.loads(p.read_text("utf-8")).items(): s = S.setdefault(k, [0, []]); s[0] += n; s[1] = (s[1] + [[p.stem[6:].split("_")[0], *a] for a in at])[:40]
+    out.write_text(json.dumps(S, separators=(",", ":")), "utf-8"); return S
+
+
+def document():
+    L = ["# Special cases", "", "Made by `python -m dkgeo.cases` from the register in `pipeline/dkgeo/cases.py`; change it there.", "",
+         "The world is made from data by rules. Where a rule goes wrong, the case goes into the register with a way to find it in the data, and is solved by a rule for all places at once. Every cell is looked through when it is built; `python -m dkgeo.cases found` says where the open ones are.", "", "| Case | State | What is special | What is done | First seen |", "|---|---|---|---|---|"]
+    L += [f"| `{k}` | {c[0]} | {c[1]} | {c[2] or '-'} | {c[3] or '-'} |" for k, c in sorted(CASES.items(), key=lambda i: ("open", "partly", "done").index(i[1][0]))]
+    (ROOT / "docs/EDGE_CASES.md").write_text("\n".join(L) + "\n", "utf-8", newline="\n")
+
+
+# ------------------------------------------------------------------ looks
+# Not every bridge and tunnel is to look like the first one that was made. What the map says comes first, then the ways of
+# the country, then a choice that is always the same for the same structure.
+LOOK = {"dk": dict(pier=("wall", "wall", "twin"), lining=(0, 0, 1, 2)), "de": dict(pier=("twin", "wall", "round"), lining=(1, 0, 3)), "fr": dict(pier=("round", "wall"), lining=(3, 1)), "es": dict(pier=("twin", "round"), lining=(3, 2)), None: dict(pier=("wall", "twin", "round"), lining=(0, 1, 2, 3))}
+
+
+def style(what, id, tags, country=None):
+    c = LOOK.get(country) or LOOK[None]; m = tags.get("bridge:support:shape") or tags.get("material")
+    if what == "pier" and m in ("steel", "metal"): return "twin"
+    return c[what][(int(id) * 2654435761 >> 7) % len(c[what])]
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["found"]:
+        for k, (n, at) in sorted(json.loads((ROOT / "data/atlas/cases.json").read_text("utf-8")).items(), key=lambda i: -i[1][0]): print(f"{CASES[k][0]:7}{n:7} {k:18}", *(f"{z}:{x},{y}" for z, x, y, _ in at[:3]))
+    else: document()

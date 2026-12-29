@@ -68,7 +68,7 @@ void ADkPerson::Say(const FString& K, int32 Pick)
 }
 void ADkPerson::NextEdge()
 {
-	const FDkNav& N = ADkWorld::Get(this)->Nav; const FDkEdge& E = N.Edges[Edge]; const int32 n = bFwd ? E.B : E.A; TArray<int32> C; if (N.Out.IsValidIndex(n)) for (int32 e : N.Out[n]) if (N.Edges.IsValidIndex(e) && e != Edge && !N.Edges[e].bRoundabout && N.Edges[e].Speed <= 60 && N.Edges[e].Len > 4) C.Add(e); S = 0; if (!C.Num() || R.FRand() < .1f) { bFwd = !bFwd; return; } const int32 e = C[R.RandRange(0, C.Num() - 1)]; bFwd = N.Edges[e].A == n; Edge = e;
+	const FDkNav& N = ADkWorld::Get(this)->Nav; const FDkEdge& E = N.Edges[Edge]; const int32 n = bFwd ? E.B : E.A; TArray<int32> C; if (N.Out.IsValidIndex(n)) for (int32 e : N.Out[n]) if (N.Edges.IsValidIndex(e) && e != Edge && !N.Edges[e].bRoundabout && N.Edges[e].Speed <= 60 && !N.Edges[e].Fast() && N.Edges[e].Len > 4) C.Add(e); S = 0; if (!C.Num() || R.FRand() < .1f) { bFwd = !bFwd; return; } const int32 e = C[R.RandRange(0, C.Num() - 1)]; bFwd = N.Edges[e].A == n; Edge = e;
 }
 void ADkPerson::Dodge(const FVector& From, const FVector& V)
 {
@@ -136,7 +136,7 @@ void ADkPeople::Tick(float Dt)
 	int32 up = 0; for (const ADkPerson* A : All) up += A && !A->bDown; if (up >= 14 || All.Num() > 40) return; TArray<int32> E; W->Nav.EdgesNear(C, 110, E); if (!E.Num()) return;
 	for (int32 k = 0; k < 6; k++)
 	{
-		const int32 e = E[FMath::RandRange(0, E.Num() - 1)]; const FDkEdge& G = W->Nav.Edges[e]; if (G.Name.IsEmpty() || G.Len < 8 || G.Speed > 60 || G.bRoundabout || G.P.Num() < 2) continue; const float s = FMath::FRandRange(0, G.Len); const double d = FVector2D::Distance(FMath::Lerp(G.P[0], G.P.Last(), s / G.Len), C); if (d > 120 || d < (bFirst ? 9 : 45)) continue;
+		const int32 e = E[FMath::RandRange(0, E.Num() - 1)]; const FDkEdge& G = W->Nav.Edges[e]; if (G.Name.IsEmpty() || G.Len < 8 || G.Speed > 60 || G.Fast() || G.bRoundabout || G.P.Num() < 2) continue; const float s = FMath::FRandRange(0, G.Len); const double d = FVector2D::Distance(FMath::Lerp(G.P[0], G.P.Last(), s / G.Len), C); if (d > 120 || d < (bFirst ? 9 : 45)) continue;
 		ADkPerson* A = GetWorld()->SpawnActor<ADkPerson>(); A->Setup(Next, Next, e, s, FMath::RandBool()); if (A->bStuck) { A->Destroy(); continue; } Next++; All.Add(A); if (All.Num() >= 14) { if (bFirst) UE_LOG(LogTemp, Display, TEXT("DK people: %d out walking"), All.Num()); bFirst = false; } return;
 	}
 }

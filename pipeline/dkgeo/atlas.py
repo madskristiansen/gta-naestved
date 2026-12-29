@@ -18,6 +18,7 @@ import numpy as np, shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, box
 from . import build as B, fetch, region as RG, roads as R, raster as T
+from . import cases as CA
 from .region import DATA, ROOT, TILE, Region, TO_LL, TO_UTM
 
 BLOCK, CELL, MARGIN = 5000, 10000, 500
@@ -25,6 +26,9 @@ OUT, PBF, WORK = DATA / "atlas", fetch.CACHE / "pbf", fetch.CACHE / "atlas"
 MAIN = {f"{c}{l}" for c in ("motorway", "trunk", "primary", "secondary") for l in ("", "_link")}
 TOWN = {"city": 3200, "town": 2600, "village": 1100, "hamlet": 450}   # how far a name is taken to reach, as in sites.py
 HOME = (32, 670500, 6119000, 694500, 6131000)   # comes with the game
+
+
+COUNTRY = "dk"   # whose ways of building apply, from the plan
 
 
 def say(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
@@ -61,8 +65,9 @@ def scan(name):
     for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("seamark:bridge:clearance_height", "seamark:bridge:clearance_height_fixed")):
         t = o.tags; h = R.num(t.get("seamark:bridge:clearance_height") or t.get("seamark:bridge:clearance_height_fixed"))
         if h and h < 120: sail.append((o.location.lon, o.location.lat, h, R.num(t.get("seamark:bridge:clearance_width")) or 200))
+    hold = [(dict(w.tags), coords(w)) for w in files(name, osmium.osm.WAY, "bridge:support", "bridge:structure") if len(w.nodes) > 3]   # pylons, piers and the outlines of large bridges
     town = [(o.tags["name"], o.location.lon, o.location.lat, o.tags["place"]) for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place")) if o.tags["place"] in TOWN and "name" in o.tags]
-    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, town=town, shared=n[c > 1])
+    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, town=town, hold=hold, shared=n[c > 1])
     WORK.mkdir(parents=True, exist_ok=True); p.write_bytes(pickle.dumps(d, 5)); say(name, len(main), "main roads,", len(bridge), "bridges,", len(coast), "coast lines,", len(d["shared"]), "junctions"); return d
 
 
@@ -145,7 +150,7 @@ def dem_at(ll, cache={}):
 def spans(bridge, sail):
     """Heights along bridges of several ways or more than one cell: {end point: z}, {way: [(metres, z)]}. High enough for the
     ships where the sea chart says how high they may be, otherwise even from bank to bank."""
-    ways = {w[0]: w for w in bridge if len(w[2]) == len(w[3]) > 1 and w[1].get("highway") in MAIN}; at = defaultdict(list); known, high = {}, {}; seen = set(); marks = [(Point(*en(np.array([m[:2]]))[0]), m[2], m[3]) for m in sail]
+    ways = {w[0]: w for w in bridge if len(w[2]) == len(w[3]) > 1 and w[1].get("highway") in MAIN}; at = defaultdict(list); known, high = {}, {}; tracks = []; seen = set(); marks = [(Point(*en(np.array([m[:2]]))[0]), m[2], m[3]) for m in sail]
     for id, t, n, ll in ways.values(): at[int(n[0])].append(id); at[int(n[-1])].append(id)
     for id0 in ways:
         if id0 in seen: continue
@@ -170,12 +175,89 @@ def spans(bridge, sail):
             if line.distance(q) < 90: d = np.maximum(0, np.abs(s - line.project(q)) - w / 2); z = np.maximum(z, np.minimum(h + 5 - .02 * d, np.minimum(za + .045 * s, zb + .045 * (L - s)))); up = 1
         if up or L > 2500: z = T.ndi.gaussian_filter1d(z, 4, mode="nearest"); z[0], z[-1] = za, zb
         say(f"  bridge {ways[chain[0]][1].get('name') or ways[chain[0]][1].get('bridge:name', '')} {ways[chain[0]][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.max():.0f} - {zb:.0f} m high")
+        tracks.append((line, s, z, max(R.width(ways[i][1]) for i in chain), CA.style("pier", min(chain), ways[chain[0]][1], COUNTRY)))
         for k, i in enumerate(chain):
             q = np.unique(np.concatenate([[o[k]], s[(s > o[k] + 1) & (s < o[k + 1] - 1)], [o[k + 1]]])); zz = np.interp(q, s, z); d = q - o[k]
             if rev[k]: d, zz = (Ls[k] - d)[::-1], zz[::-1]
             high[i] = [(float(a), float(b)) for a, b in zip(d, zz)]
             for c, v in ((XY[i][0], zz[0]), (XY[i][-1], zz[-1])): known[round(c[0], 1), round(c[1], 1)] = float(v)
-    return known, high
+    return known, high, tracks
+
+
+def bores(main):
+    """Floors of the tunnels on main roads: {way: dict(hz=[(metres, height)], open=(portal at the start, at the end))}. Down
+    from the ground at the portals, at most 5.5 %, until there is room for the tube under the ground or the bottom of the sea."""
+    ways = {w[0]: w for w in main if len(w[2]) == len(w[3]) > 1 and w[1].get("tunnel") == "yes"}; at = defaultdict(list); out = {}; seen = set()
+    for id, t, n, ll in ways.values(): at[int(n[0])].append(id); at[int(n[-1])].append(id)
+    for id0 in ways:
+        if id0 in seen: continue
+        chain = [(id0, False)]; seen.add(id0)
+        for side in (0, -1):
+            cur, node = id0, int(ways[id0][2][side])
+            while True:
+                nx = [i for i in at[node] if i != cur and i not in seen]
+                if len(nx) != 1 or len(at[node]) != 2: break
+                cur = nx[0]; seen.add(cur); a, b = int(ways[cur][2][0]), int(ways[cur][2][-1]); far = b if a == node else a
+                if side == 0: chain.insert(0, (cur, b != node)); node = far
+                else: chain.append((cur, a != node)); node = far
+        C = [en(ways[i][3])[::-1] if r else en(ways[i][3]) for i, r in chain]; line = LineString(np.concatenate(C)); L = line.length
+        if L < 60: continue
+        p = lambda q: (lambda c: dem_at(TO_LL.transform(c.x, c.y)))(line.interpolate(q)); za, zb = min(p(0), p(1)), min(p(L), p(L - 1)); s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s])
+        room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - .055 * s, zb - .055 * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb; o = 0
+        say(f"  tunnel {ways[id0][1].get('name', '')} {ways[id0][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.min():.0f} - {zb:.0f} m")
+        for k, ((i, r), c) in enumerate(zip(chain, C)):
+            l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0, k == len(chain) - 1); o += l
+            if r: d, zz, ends = (l - d)[::-1], zz[::-1], ends[::-1]
+            out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], COUNTRY), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends)
+    return out
+
+
+def carriers(tracks, hold, roads):
+    """What holds the long bridges up, as lines with heights: legs and beams of pylons, cables, piers."""
+    out = []; put = lambda k, w, *p: out.append(dict(k=k, g=LineString([(float(x), float(y), float(z)) for x, y, z in p]), h=0, w=round(float(w), 2), s="inferred"))
+    H = [(t, shapely.Polygon(en(c)).buffer(0)) for t, c in hold]; road = STRtree(roads) if roads else None
+    for p, (line, s, z, w, look) in enumerate(tracks):   # piers, except under the part that hangs
+        zt = lambda q: float(np.interp(q, s, z)); hang = [g.buffer(8) for t, g in H if t.get("bridge:structure") in ("suspension", "cable-stayed") and g.intersects(line)]; L = line.length; gap = 190 if z.max() > 45 else 80 if L > 1500 else 45; n = max(1, round(L / gap))
+        for q in [L * k / n for k in range(1, n)] + [line.project(g.centroid) for t, g in H if t.get("bridge:support") == "pier" and g.distance(line) < 5]:
+            c, d = line.interpolate(q), line.interpolate(min(L, q + 1)); u = np.array([d.x - c.x, d.y - c.y]); u /= max(1e-6, np.hypot(*u)); v = np.array([-u[1], u[0]]) * w * .36
+            if any(g.contains(c) for g in hang) or any(o is not line and o.length > 1 and o.distance(c) < 8 + w / 2 and not o.buffer(12).contains(line.interpolate(max(0, q - 40))) for o in ([roads[i] for i in road.query(c.buffer(30))] if road else [])): continue
+            if zt(q) - dem_at(TO_LL.transform(c.x, c.y)) <= 5: continue
+            t_ = 5 if zt(q) > 30 else 2; h = zt(q) - .8; e = v / np.hypot(*v) * t_ * .45
+            if look == "wall": put("pier", t_, (c.x - v[0], c.y - v[1], h), (c.x + v[0], c.y + v[1], h)); continue
+            for sg in (-1, 1) if look == "twin" else (0,): o = np.array([c.x, c.y]) + v * sg * .8; put("pier", t_ * .9, (*(o - e), h - 1), (*(o + e), h - 1))   # two legs, or one, with a beam across
+            put("cable", min(2, t_ * .6), (c.x - v[0] * 1.2, c.y - v[1] * 1.2, h - .9), (c.x + v[0] * 1.2, c.y + v[1] * 1.2, h - .9))
+    done = []
+    for line, s, z, w, _ in tracks:
+        zt = lambda q: float(np.interp(q, s, z)); py = []
+        for t, g in H:
+            if t.get("bridge:support") != "pylon" or g.distance(line) > 30 or g.length < 8: continue
+            near = [k for k in tracks if k[0].distance(g) < 30]
+            if near[0][0] is not line: continue   # the other carriageway has made it
+            q = line.project(g.centroid); a, b = line.interpolate(max(0, q - 5)), line.interpolate(q + 5); u = np.array([b.x - a.x, b.y - a.y]) / math.hypot(b.x - a.x, b.y - a.y); v = np.array([-u[1], u[0]]); o = np.array([line.interpolate(q).x, line.interpolate(q).y])
+            free = g.difference(shapely.union_all([k[0].buffer(k[3] / 2 + 1.2) for k in near])); legs = sorted(((float((np.array(m.centroid.coords[0]) - o) @ v), m) for m in getattr(free, "geoms", [free]) if m.area > 6), key=lambda x: x[0]); legs = [legs[0], legs[-1]] if len(legs) > 1 else legs; top = R.num(t.get("height")) or zt(q) + 90; C = []
+            if not legs: e = max(abs((np.array(k[0].interpolate(k[0].project(g.centroid)).coords[0]) - o) @ v) + k[3] / 2 for k in near) + 3; legs = [(-e, Point(o - v * e).buffer(2.5)), (e, Point(o + v * e).buffer(2.5))]
+            for _, m in legs: m = np.asarray(m.minimum_rotated_rectangle.exterior.coords); e = [m[1] - m[0], m[2] - m[1]]; k = int(np.hypot(*e[1]) > np.hypot(*e[0])); c = m[:4].mean(0); put("pier", np.hypot(*e[1 - k]), (*(c - e[k] / 2), top), (*(c + e[k] / 2), top)); C.append(c)
+            if len(C) == 2:
+                for f in (.52, .985): put("cable", 6, (*C[0], zt(q) + (top - zt(q)) * f - 3), (*C[1], zt(q) + (top - zt(q)) * f - 3))
+                put("cable", 5, (*C[0], zt(q) - 6), (*C[1], zt(q) - 6))
+            py.append((q, top, C, u))
+        py.sort(key=lambda x: x[0]); stay = any(t.get("bridge:structure") == "cable-stayed" and g.intersects(line) for t, g in H); sus = any(t.get("bridge:structure") == "suspension" and g.intersects(line) for t, g in H)
+        for (qa, ta, A, _), (qb, tb, B, _) in zip(py, py[1:]):
+            S_ = qb - qa
+            if not (stay or sus) or len(A) != len(B) or not 100 < S_ < 2500: continue
+            for a, b in zip(A, B):
+                step = S_ / max(4, round(S_ / 24)); along = lambda f, a=a, b=b: a + (b - a) * f
+                if stay:
+                    for e, t_, sg in ((a, ta, 1), (b, tb, -1), (a, ta, -1), (b, tb, 1)):
+                        for k in range(2, int(S_ * .48 / 20)): f = k * 20 * sg / S_; x = e + (b - a) * f; q = (qa if e is a else qb) + k * 20 * sg; put("cable", .25, (*e, t_ - (t_ - zt(q)) * .45 * (1 - k * 20 / (S_ * .48))), (*x, zt(q)))
+                    continue
+                low = zt((qa + qb) / 2) + 4; fs = np.linspace(0, 1, round(S_ / step) + 1); curve = [(*along(f), low + ((ta if f < .5 else tb) - 2 - low) * (2 * f - 1) ** 2) for f in fs]
+                side = S_ * .33; m = max(3, round(side / 24))
+                for e, t_, q0, sg in ((a, ta, qa, -1), (b, tb, qb, 1)):
+                    c = [(*(e + (b - a) / S_ * sg * side * f), (t_ - 2) + (zt(q0 + sg * side) - t_ + 2) * f - 4 * f * (1 - f) * side * .05) for f in np.linspace(0, 1, m + 1)]
+                    for i, (x, y) in enumerate(zip(c, c[1:])): put("cable", .9, x, y); y[2] - zt(q0 + sg * side * (i + 1) / m) > 3 and put("cable", .14, y, (y[0] + .3, y[1] + .3, zt(q0 + sg * side * (i + 1) / m)))
+                for i, (x, y) in enumerate(zip(curve, curve[1:])): put("cable", .9, x, y); i + 2 < len(curve) and put("cable", .14, y, (y[0] + .3, y[1] + .3, zt(qa + S_ * fs[i + 1])))
+    return out
 
 
 # ------------------------------------------------------------------ cutting out the cells
@@ -261,7 +343,7 @@ def pack(ch, far):
         elif tag == b"WAT ":
             nv, nt = struct.unpack("<2I", d[:8]); v = np.frombuffer(d, "<u2", nv * 2, 8).reshape(-1, 2); z = np.frombuffer(d, "<f4", nv, 8 + nv * 4); t = np.frombuffer(d, "<u4", nt * 3, 8 + nv * 8); b = float(z.min()); out.append((b"WAD ", struct.pack("<2If", nv, nt, b) + delta16(v) + delta16(np.clip(np.rint((z - b) * 100), 0, 65535).reshape(-1, 1)) + delta32(t)))
         elif far and tag == b"MRK ": out.append((tag, struct.pack("<I", 0)))
-        elif far and tag in (b"LIN ", b"PRP "): keep = ("bridge", "railbridge", "rail", "powerline", "tree", "pylon", "mast", "chimney", "tower", "water_tower"); out.append((tag, json.dumps([o for o in json.loads(d) if o["k"] in keep], ensure_ascii=False, separators=(",", ":")).encode()))
+        elif far and tag in (b"LIN ", b"PRP "): keep = ("pier", "cable", "tunnel", "bridge", "railbridge", "rail", "powerline", "tree", "pylon", "mast", "chimney", "tower", "water_tower"); out.append((tag, json.dumps([o for o in json.loads(d) if o["k"] in keep], ensure_ascii=False, separators=(",", ":")).encode()))
         else: out.append((tag, d))
     raw = b"DKT1" + struct.pack("<I", len(out)) + b"".join(t + struct.pack("<I", len(d)) + d for t, d in out); return struct.pack("<I", len(raw)) + zlib.compress(raw, 9)
 
@@ -271,7 +353,7 @@ def gz(o): return gzip.compress(json.dumps(o, ensure_ascii=False, separators=(",
 
 def cell(job):
     """One cell: all its blocks."""
-    zone, c, full, far, extra, keep = job; RG.ZONE = zone; r = cell_region(c); t0 = time.time(); r.known, r.high, sh = extra
+    zone, c, full, far, extra, keep = job; RG.ZONE = zone; r = cell_region(c); t0 = time.time(); r.known, r.high, r.extra, r.bore, sh = extra
     try:
         fetch.fetch_dem(r); els = fetch.load_osm(r); ids = {n for e in els if e["type"] == "way" and "highway" in e["tags"] for n in e["nodes"]}; a = np.fromiter(ids, np.int64, len(ids)); r.shared = a[np.isin(a, sh, assume_unique=True)].tolist() if len(a) else []
         import contextlib, io; log = io.StringIO()
@@ -279,6 +361,7 @@ def cell(job):
         reg = B.WORLD / "regions" / r.name; nav, find = (json.loads(gzip.decompress((reg / f).read_bytes())) for f in ("nav.json.gz", "search.json.gz")); shutil.rmtree(reg)
         d = pickle.load(open(r.cache / "prep.pkl", "rb")); B.G.clear(); start(r, d); blocks = defaultdict(dict)
         for k in sorted(far): blocks[k[0] * TILE // BLOCK, k[1] * TILE // BLOCK][k] = pack(B.chunks(k)[0], k not in full)
+        x0, y0 = c[0] * CELL, c[1] * CELL; (WORK / f"cases_{zone}_{c[0]}_{c[1]}.json").write_text(json.dumps(CA.look(els, d, nav, lambda x, y: B.G["grid"].sample(B.G["hgt"], x, y), lambda x, y: x0 <= x < x0 + CELL and y0 <= y < y0 + CELL and (int(x // TILE), int(y // TILE)) in far)), "utf-8")
         towns = [[e["tags"]["name"], *[round(v, 1) for v in TO_UTM.transform(e["lon"], e["lat"])], TOWN[e["tags"]["place"]]] for e in els if e["type"] == "node" and e["tags"].get("place") in TOWN and e["tags"].get("name")]
         size = sum(write(zone, b, tiles, nav, find, towns, far) for b, tiles in blocks.items())
         if not keep: shutil.rmtree(r.cache, ignore_errors=True)
@@ -335,6 +418,7 @@ def simple(xy, a, b):
 
 
 def index():
+    F = CA.gather(WORK, OUT / "cases.json"); say("special cases:", ", ".join(f"{k} {v[0]}" for k, v in sorted(F.items(), key=lambda i: -i[1][0]) if CA.CASES[k][0] != "done") or "none open")
     """What there is: {"zone/x_y": [bytes, sha1]}."""
     b = {}
     for p in sorted(OUT.glob("*/*.dkb")): d = p.read_bytes(); b[f"{p.parent.name}/{p.stem}"] = [len(d), hashlib.sha1(d).hexdigest()]
@@ -355,7 +439,7 @@ def index():
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--workers", type=int, default=3); ap.add_argument("--cells", help="x_y,x_y: only these"); ap.add_argument("--keep", action="store_true"); ap.add_argument("--look", action="store_true", help="say what would be made"); a = ap.parse_args()
     if a.plan == "index": return index()
-    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; S = scan(plan["pbf"]); full, far = choose(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
+    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; globals().update(COUNTRY=plan.get("country")); S = scan(plan["pbf"]); full, far = choose(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
     for i, s in enumerate((full, far)):
         for k in s: by[k[0] * TILE // CELL, k[1] * TILE // CELL][i].add(k)
     only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None
@@ -364,11 +448,11 @@ def main():
     if a.look: return
     mainfile(a.plan, S, far)
     if not todo: return index()
-    known, high = spans(S["bridge"], S["sail"]); lost = 0
+    known, high, tracks = spans(S["bridge"], S["sail"]); hold = carriers(tracks, S["hold"], [LineString(en(m[3])) for m in S["main"] if len(m[3]) > 1 and m[1].get("bridge") in (None, "no")]); bore = bores(S["main"]); lost = 0; say(len(tracks), "long bridges,", len(hold), "parts that hold them up")
     for i in range(0, len(todo), 80):
         part = todo[i:i + 80]; cut(plan["pbf"], part, S)
         with Pool(a.workers, maxtasksperchild=4) as ex:
-            for c, nf, nn, size, t, err in ex.imap_unordered(cell, [(RG.ZONE, c, by[c][0], by[c][1], (known, high, S["shared"]), a.keep) for c in part]):
+            for c, nf, nn, size, t, err in ex.imap_unordered(cell, [(RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), a.keep) for c in part]):
                 if err: lost += 1; say("cell", c, "FAILED", err); continue
                 have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
     index()

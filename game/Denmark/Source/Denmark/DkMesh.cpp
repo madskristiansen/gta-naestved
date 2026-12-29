@@ -88,7 +88,7 @@ static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O)
 		const float z = T.H[gj * T.N + gi] - (St == 1 ? Sk[gj * T.N + gi] : Edge ? 0 : RenderDrop(T, gi, gj, St, Drop));
 		O.Vert(V3(x, y, z), T.Normal(x, y), V2(x, -y), ClassColor(T.C[gj * T.N + gi] & 63));
 	}
-	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; O.TriUp(a, b, d); O.TriUp(a, d, c); }
+	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; if (((T.C[(j * T.N + i) * St] | T.C[(j * T.N + i + 1) * St] | T.C[((j + 1) * T.N + i) * St] | T.C[((j + 1) * T.N + i + 1) * St]) & 64) && St == 1) continue; /* the mouth of a tunnel */ O.TriUp(a, b, d); O.TriUp(a, d, c); }
 	for (int32 s = 0; s < 4; s++) for (int32 k = 0; k + 1 < M; k++) // border skirts hide cracks between detail levels
 	{
 		auto G = [&](int32 q) { return s == 0 ? q : s == 1 ? (M - 1) * M + q : s == 2 ? q * M : q * M + M - 1; }; const int32 a = Base + G(k), b = Base + G(k + 1);
@@ -288,7 +288,32 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 	for (const auto& lv : T.Lin)
 	{
 		const auto& l = lv->AsObject(); const FString K = Str(l, TEXT("k")); const auto& p = l->GetArrayField(TEXT("p")); float h = Num(l, TEXT("h"), 1.2);
-		const bool bridge = K.EndsWith(TEXT("bridge")); if (Lod == 2 && !bridge) continue; if (Lod == 1 && (K == TEXT("rail") || K == TEXT("fence"))) continue; if (K == TEXT("powerline")) continue;
+		const bool bridge = K.EndsWith(TEXT("bridge"));
+		if (K == TEXT("pier") || K == TEXT("cable"))
+		{ // what holds a long bridge up: a pier stands on the ground (or the bottom of the sea) with its top at the height given, a cable or beam goes from point to point
+			const float w = Num(l, TEXT("w"), 1) / 2; const bool pier = K == TEXT("pier"); if (w < .1f && Lod > 0) continue; for (int32 i = 0; i + 1 < p.Num(); i++)
+			{
+				const V3 a = Pt(p[i]), b = Pt(p[i + 1]); V3 c[8]; if (pier) { const V3 d = V3(b.X - a.X, b.Y - a.Y, 0).GetSafeNormal(), n(-d.Y * w, d.X * w, 0); const float g = FMath::Min(T.Height(a.X, a.Y), T.Height(b.X, b.Y)) - 1.5f; const V3 q[4] = { a - n, b - n, b + n, a + n }; for (int32 k = 0; k < 4; k++) { c[k] = V3(q[k].X, q[k].Y, g); c[k + 4] = q[k]; } }
+				else { const V3 d = (b - a).GetSafeNormal(); V3 n = V3::CrossProduct(V3(0, 0, 1), d); n = (n.Size() < .05f ? V3(1, 0, 0) : n.GetSafeNormal()) * w; const V3 u = V3::CrossProduct(d, n.GetSafeNormal()) * w; c[0] = a - n - u; c[1] = a + n - u; c[2] = a + n + u; c[3] = a - n + u; for (int32 k = 0; k < 4; k++) c[k + 4] = c[k] + (b - a); }
+				const V3 m = [&] { V3 s(0, 0, 0); for (const V3& x : c) s += x / 8; return s; }(); static const int32 F[6][4] = { { 0, 1, 5, 4 }, { 1, 2, 6, 5 }, { 2, 3, 7, 6 }, { 3, 0, 4, 7 }, { 4, 5, 6, 7 }, { 0, 1, 2, 3 } }; FDkSection& M = O.M.FindOrAdd(w > .6f ? EDkMat::Concrete : EDkMat::Metal);
+				for (const auto& f : F) { const V3 o = (c[f[0]] + c[f[1]] + c[f[2]] + c[f[3]]) / 4 - m; V3 n = V3::CrossProduct(c[f[1]] - c[f[0]], c[f[3]] - c[f[0]]).GetSafeNormal(); if ((n | o) < 0) n = -n; M.Quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], n, w > .6f ? S(168, 167, 162) : S(150, 154, 156)); if (w > .6f) O.Collision.Quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], n, FColor::White); }
+			}
+			continue;
+		}
+		if (K == TEXT("tunnel") || K == TEXT("portal"))
+		{ // a tube of concrete with a road in it, and the wall around its mouth
+			if (Lod > (K == TEXT("portal") ? 1 : 0)) continue; const float w = Num(l, TEXT("w"), 8) / 2 + .7f, H = 5.4f; const int32 nl = FMath::Max(1, (int32)Num(l, TEXT("n"), 1)), lk = (int32)Num(l, TEXT("c"), 0) & 3; const FColor Li[4] = { S(196, 194, 186), S(150, 152, 150), S(206, 190, 152), S(176, 160, 142) }; /* the lining differs from tunnel to tunnel (cases.py) */ auto Q = [&](EDkMat M, const V3& a, const V3& b, const V3& c, const V3& d, const V3& n, const FColor& C, bool bSolid = true) { O.M.FindOrAdd(M).Quad(a, b, c, d, n, C); if (bSolid) O.Collision.Quad(a, b, c, d, n, FColor::White); };
+			for (int32 i = 0; i + 1 < p.Num(); i++)
+			{
+				const V3 a = Pt(p[i]) + V3(0, 0, .04f), b = Pt(p[i + 1]) + V3(0, 0, .04f), z(0, 0, 1); const V3 d = V3(b.X - a.X, b.Y - a.Y, 0).GetSafeNormal(), n(-d.Y, d.X, 0); const float L0 = V2(b.X - a.X, b.Y - a.Y).Size(); if (L0 < .05f) continue;
+				if (K == TEXT("portal")) { const V3 lo = z * -2.f, hi = z * (H + 2.2f), e = z * H; const float W = w + 5; const V3 g = n * (w + 3) - z * .03f, k = n * -(w + 3) - z * .03f; Q(EDkMat::Asphalt, a + k + d * 3, a + g + d * 3, a + g - d * 9, a + k - d * 9, z, S(70, 70, 72)); /* floor, where the ground has a hole */ for (int32 s = -1; s <= 1; s += 2) { Q(EDkMat::Concrete, a + n * (s * w) + lo, a + n * (s * W) + lo, a + n * (s * W) + hi, a + n * (s * w) + hi, d, S(158, 156, 150)); Q(EDkMat::Concrete, a + n * (s * w) + lo - d * .5f, a + n * (s * W) + lo - d * .5f, a + n * (s * W) + hi - d * .5f, a + n * (s * w) + hi - d * .5f, -d, S(158, 156, 150)); } Q(EDkMat::Concrete, a - n * w + e, a + n * w + e, a + n * w + hi, a - n * w + hi, d, S(158, 156, 150)); Q(EDkMat::Concrete, a - n * W + hi, a + n * W + hi, a + n * W + hi - d * .5f, a - n * W + hi - d * .5f, z, S(158, 156, 150)); continue; }
+				Q(EDkMat::Asphalt, a - n * w, b - n * w, b + n * w, a + n * w, z, S(70, 70, 72)); Q(EDkMat::Concrete, a - n * w + z * H, b - n * w + z * H, b + n * w + z * H, a + n * w + z * H, -z, S(120, 120, 118));
+				for (int32 s = -1; s <= 1; s += 2) { const V3 e = n * (s * w); Q(EDkMat::Concrete, a + e - z * .3f, b + e - z * .3f, b + e + z * H, a + e + z * H, n * -s, Li[lk]); const V3 m = n * (s * (w - 1)), t = n * .1f, up = z * .02f; Q(EDkMat::Marking, a + m - t + up, b + m - t + up, b + m + t + up, a + m + t + up, z, S(214, 212, 204), false); const V3 g = n * (s * w * .45f) + z * (H - .05f), hw = n * .14f; for (float q = 0; q + 3 < L0; q += 6) { const V3 u = FMath::Lerp(a, b, q / L0), v = FMath::Lerp(a, b, (q + 3) / L0); Q(EDkMat::Marking, u + g - hw, v + g - hw, v + g + hw, u + g + hw, -z, FColor::White, false); } }
+				for (int32 k = 1; k < nl; k++) if (i % 2 == 0) { const V3 m = n * ((k - nl * .5f) * (2 * w - 2) / nl) + z * .02f, t = n * .06f; Q(EDkMat::Marking, a + m - t, b + m - t, b + m + t, a + m + t, z, S(214, 212, 204), false); }
+			}
+			continue;
+		}
+		if (Lod == 2 && !bridge) continue; if (Lod == 1 && (K == TEXT("rail") || K == TEXT("fence"))) continue; if (K == TEXT("powerline")) continue;
 		for (int32 i = 0; i + 1 < p.Num(); i++)
 		{
 			V3 a = Pt(p[i]), b = Pt(p[i + 1]); const float L0 = V2(b.X - a.X, b.Y - a.Y).Size(); if (L0 < .05f) continue; const V3 d((b.X - a.X) / L0, (b.Y - a.Y) / L0, 0), n(-d.Y, d.X, 0), z(0, 0, 1); const float A = FMath::Atan2(d.Y, d.X);
@@ -302,7 +327,9 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 				}
 				if (DkSwing::At(T.X * 500. + (a.X + b.X) / 2, T.Y * 500. + (a.Y + b.Y) / 2) >= 0) continue; // it turns: ADkShips makes it
 				const V3 up = V3::CrossProduct(b - a, n).GetSafeNormal() * 1.f; const V3 u = up.Z < 0 ? -up : up;
-				O.M.FindOrAdd(LayerMat(Ly)).Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, LayerCol(Ly)); O.Collision.Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, FColor::White); FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const V3 t = z * .8f;
+				O.M.FindOrAdd(LayerMat(Ly)).Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, LayerCol(Ly)); O.Collision.Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, FColor::White);
+				if (const int32 nl = (int32)Num(l, TEXT("n"), 0); nl > 0 && Lod < 2) { FDkSection& Mk = O.M.FindOrAdd(EDkMat::Marking); const float in = w - .8f, la = (2 * w - 1.8f) / nl; for (int32 k = 0; k <= nl; k++) { const bool edge = k == 0 || k == nl; if (!edge && i % 3) continue; const float o = edge ? (k ? in : -in) : (k - nl * .5f) * la, hw = edge ? .12f : .06f; const V3 q = n * o + z * .025f, t2 = n * hw; Mk.Quad(a + q - t2, b + q - t2, b + q + t2, a + q + t2, u, S(214, 212, 204)); } }
+				FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const V3 t = z * .8f;
 				C.Quad(a - n * w - t, b - n * w - t, b + n * w - t, a + n * w - t, -z, S(140, 138, 132));
 				for (int32 s = -1; s <= 1; s += 2) { const V3 e = n * (s * w); C.Quad(a + e - t, b + e - t, b + e + z * .15f, a + e + z * .15f, n * s, S(150, 148, 142)); if (Lod < 2) { FDkSection& M = O.M.FindOrAdd(EDkMat::Metal); const V3 r = e + z * 1.05f; for (int32 f = -1; f <= 1; f += 2) M.Quad(a + r - z * .04f, b + r - z * .04f, b + r + z * .04f, a + r + z * .04f, n * f, S(110, 114, 116)); for (float q = 0; q < L0; q += 1.5f) M.Box(FMath::Lerp(a, b, q / L0) + e + z * .5f, V3(.03f, .03f, .55f), A, S(110, 114, 116)); O.Collision.Quad(a + e, b + e, b + r, a + r, n * -s, FColor::White); } }
 				continue;
