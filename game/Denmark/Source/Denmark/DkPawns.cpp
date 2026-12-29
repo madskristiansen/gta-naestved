@@ -156,7 +156,7 @@ ADkCharacter::ADkCharacter()
 }
 void ADkCharacter::Tick(float Dt)
 {
-	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = Fat; A->Sit = Chair.IsValid() ? 1.f : 0.f; A->Swim = Swim; A->Stroke = Stroke; if (Swim > 0) { A->Twist = 0; A->Play(TEXT("idle"), Dt, .5f); return; } if (Chair.IsValid()) { A->Knee = Cast<ADkPlane>(Chair->GetOwner()) ? 22 : 74; A->Twist = 0; A->Play(TEXT("idle"), Dt); if (const ADkCar* C = Cast<ADkCar>(Chair->GetOwner()); C && !IsHidden()) DkDuck(GetMesh(), Chair.Get(), C->Spec().High, Size); return; } if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D() / Size, Dt, bBack); A->Twist = -Hip * .75f;
+	Super::Tick(Dt); AirT = GetCharacterMovement()->IsFalling() ? AirT + Dt : 0; UDkAnim* A = UDkAnim::On(GetMesh()); if (!A) return; A->Belly = Fat; A->Sit = Chair.IsValid() ? 1.f : 0.f; A->Swim = Swim; A->Stroke = Stroke; if (Swim > 0) { A->Twist = 0; A->Play(TEXT("idle"), Dt, .5f); return; } if (Chair.IsValid()) { if (!Cast<ADkCar>(Chair->GetOwner())) { A->Lift = 0; A->Knee = Cast<ADkPlane>(Chair->GetOwner()) ? 22 : 74; } A->Twist = 0; A->Play(TEXT("idle"), Dt); if (const ADkCar* C = Cast<ADkCar>(Chair->GetOwner()); C && !IsHidden()) { DkFeet(GetMesh(), Chair.Get(), C->Spec().High, Dt); DkDuck(GetMesh(), Chair.Get(), C->Spec().High, Size); } return; } if (AirT > .22f) A->Play(TEXT("run"), Dt, .12f); /* a kerb is not a jump */ else if (bIsCrouched) A->Play(TEXT("crouch"), Dt); else A->Gait(GetVelocity().Size2D() / Size, Dt, bBack); A->Twist = -Hip * .75f;
 }
 void ADkCharacter::Wear(const FDkLook& L)
 {

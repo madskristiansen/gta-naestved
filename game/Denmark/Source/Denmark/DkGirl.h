@@ -10,6 +10,7 @@ struct FDkLook
 	static constexpr int32 Bodies = 7, Mates = 9; bool Good() const { return (Body < Bodies || Body == 255) && Tall <= 100 && Belly <= 100 && (Mate & 127) < Mates; } float Size() const { return .92f + .0016f * Tall; } static class USkeletalMesh* Model(int32 I); static FDkLook Load(); void Save() const;
 };
 
+/** Bends the knees of somebody who sits in a car until the soles rest on its floor rather than under it. */ void DkFeet(class USkeletalMeshComponent* M, class USceneComponent* Car, float High, float Dt);
 /** Lowers somebody who sits in a car until the head is under the roof. */ void DkDuck(class USkeletalMeshComponent* M, class USceneComponent* Car, float High, float Size);
 
 /** Somebody who walks in a player's footsteps and cannot come to harm. This class is the companion of another player. */
