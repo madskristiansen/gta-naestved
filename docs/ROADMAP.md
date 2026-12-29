@@ -180,3 +180,9 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 
 ### Feet in the car (2026-12-29)
 - The feet of driver and passenger went through the floor of the CLA, 13 cm under the ground. The knees now come up and bend until the soles rest on the floor (`DkFeet`). Measured (`-DkSeats`): soles 26 and 31 cm over the ground, in the bus 78; seen from below with both in the car (`-DkSit`). Other figures than the usual two were not looked at.
+
+### The world map, step 1: places anywhere on earth (2026-12-29)
+- Game and pipeline work in any UTM zone (`DkGeo`, `region.py`); the two agree to 0.1 mm at 13 places from Spitsbergen to Tierra del Fuego (`-DkGeo`). `-DkOrigin=E,N` moves Unreal's zero, `-DkRegion=` and `-DkData=` choose a map, `DK_WORLD` is where the pipeline writes.
+- Seen: the town with its zero 5000 km away, by day, by night and four trips with the autopilot; the square of Naestved built in zone 33 and entered; a server that hears the same place wherever the zero is.
+- Found on the way: the eastern part of the map had no shadows in the sun.
+- Missing: crossing from one zone to the next while playing. The landmarks with a shape of their own (`buildings.py`) are placed in zone 32 only.

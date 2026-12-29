@@ -1,16 +1,20 @@
 #pragma once
 #include "CoreMinimal.h"
 
-/** Authoritative coordinates are EPSG:25832 metres (E, N, height). Unreal: X = east, Y = south, Z = up, cm. */
+/** Authoritative coordinates are metres (E, N, height) in the UTM zone the map is made in (zone 32, EPSG:25832, for all of Denmark). A place on earth is a zone + E, N; a tile is a zone + floor(E/500), floor(N/500). Unreal: X = east, Y = south, Z = up, cm, counted from Frame(): always go through ToWorld and ToEN. */
 namespace DkGeo
 {
-	constexpr double OriginE = 676000.0, OriginN = 6126000.0;
+	/** Where Unreal's zero is: near the start of the map in use, the same from start to end of the program. South of the equator Zone is negative. -DkOrigin=E,N puts it elsewhere, to test what distance does. */
+	struct FFrame { int32 Zone = 32; double E = 676000, N = 6126000, SpawnE = 675406.4, SpawnN = 6123925.6; }; const FFrame& Frame();
 	constexpr double Tile = 500.0;
-	inline FVector ToWorld(double E, double N, double Z) { return FVector((E - OriginE) * 100.0, -(N - OriginN) * 100.0, Z * 100.0); }
-	inline FVector2D ToEN(const FVector& W) { return FVector2D(W.X / 100.0 + OriginE, -W.Y / 100.0 + OriginN); }
+	inline FVector ToWorld(double E, double N, double Z) { return FVector((E - Frame().E) * 100.0, -(N - Frame().N) * 100.0, Z * 100.0); }
+	inline FVector2D ToEN(const FVector& W) { return FVector2D(W.X / 100.0 + Frame().E, -W.Y / 100.0 + Frame().N); }
+	/** Degrees (X = latitude, Y = longitude) to metres in a zone and back, to the millimetre also far outside the zone; pipeline/dkgeo/region.py does the same with PROJ. */ FVector2D FromLatLon(const FVector2D& LL, int32 Zone); FVector2D ToLatLon(const FVector2D& EN, int32 Zone);
+	/** The zone a place belongs to: six degrees each, but all of Denmark is in 32. */ int32 HomeZone(const FVector2D& LL); /** Degrees from true north to the north of the zone's grid, clockwise. */ double GridNorth(const FVector2D& LL, int32 Zone);
+	/** File of a tile, from DataDir(). */ FString TileFile(int32 Zone, int32 TX, int32 TY); /** Projections against known points. */ bool SelfTest();
 	FString DataDir(); /** The largest area whose data is there; its name is Region(). */ FString RegionDir(); FString Region(); /** Nearest town or village to a point. */ FString Town(const FVector2D& EN);
 	bool LoadGzJson(const FString& Path, TSharedPtr<class FJsonObject>& Out);
-	/** Sun elevation/azimuth in degrees (azimuth from grid north, clockwise). */
+	/** Sun elevation/azimuth in degrees (azimuth from the north of the frame's grid, clockwise). */
 	void Sun(double Lat, double Lon, const FDateTime& Utc, double& Elev, double& Azim);
 }
 

@@ -13,7 +13,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box, MultiPoint
 from shapely.ops import unary_union
 import mapbox_earcut as earcut
-from .region import Region, TILE, WORLD, CRS
+from .region import Region, TILE, WORLD, crs, tile_file
 from . import fetch, features, roads as R, raster as T, buildings as BLD
 from .features import polys, lines
 from .buildings import h01
@@ -333,8 +333,8 @@ def tile(key):
     Pp = [{**p, "x": round(p["x"] - x0, 2), "y": round(p["y"] - y0, 2)} for p in G["pp"].get(key, [])]
     for tag, o in ((b"BLD ", B), (b"LIN ", Ln), (b"PRP ", Pp)): ch.append((tag, json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode()))
     raw = b"DKT1" + struct.pack("<I", len(ch)) + b"".join(t + struct.pack("<I", len(d)) + d for t, d in ch)
-    f = WORLD / "tiles" / f"{tx}_{ty}.dkt"; tmp = f.with_suffix(".part"); tmp.write_bytes(struct.pack("<I", len(raw)) + zlib.compress(raw, 6)); tmp.replace(f)
-    return dict(id=f"{tx}_{ty}", kb=f.stat().st_size // 1024, tris=tris, blds=len(B), props=len(Pp), region=reg.name)
+    f = WORLD / "tiles" / f"{tile_file(tx, ty)}.dkt"; f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_suffix(".part"); tmp.write_bytes(struct.pack("<I", len(raw)) + zlib.compress(raw, 6)); tmp.replace(f)
+    return dict(id=tile_file(tx, ty), kb=f.stat().st_size // 1024, tris=tris, blds=len(B), props=len(Pp), region=reg.name)
 
 
 def main():
@@ -351,8 +351,8 @@ def main():
                 for r in ex.map(tile, keys, chunksize=4):
                     res.append(r)
                     if len(res) % 80 == 0: log(t0, len(res), "/", len(keys), "tiles")
-        mf = WORLD / "manifest.json"; m = json.loads(mf.read_text("utf-8")) if mf.exists() else dict(format="DKT1", crs=CRS, tile_size=TILE, regions={}, tiles={})
-        m["tiles"].update({r.pop("id"): r for r in res}); m["regions"][reg.name] = dict(bounds=[reg.e0, reg.n0, reg.e1, reg.n1], spawn=reg.spawn); mf.write_text(json.dumps(m, indent=1), "utf-8")
+        mf = WORLD / "manifest.json"; m = json.loads(mf.read_text("utf-8")) if mf.exists() else dict(format="DKT1", crs=crs(32), tile_size=TILE, regions={}, tiles={})
+        m["tiles"].update({r.pop("id"): r for r in res}); m["regions"][reg.name] = dict(bounds=[reg.e0, reg.n0, reg.e1, reg.n1], spawn=reg.spawn, zone=reg.zone); mf.write_text(json.dumps(m, indent=1), "utf-8")
         log(t0, f"{len(res)} tiles, {sum(r['kb'] for r in res)/1024:.1f} MB, {sum(r['tris'] for r in res)/1e6:.2f} M surface tris, {sum(r['blds'] for r in res)} buildings")
 
 

@@ -10,10 +10,63 @@ FString DkGeo::Region()
 { // the area with the most tiles, if several have been built
 	static const FString R = []
 	{
+		if (FString w; FParse::Value(FCommandLine::Get(), TEXT("DkRegion="), w)) return w;
 		FString best; double most = 0; TSharedPtr<FJsonObject> J; FString T; const TSharedPtr<FJsonObject>* G = nullptr; if (FFileHelper::LoadFileToString(T, *(DataDir() / TEXT("manifest.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J) && J && J->TryGetObjectField(TEXT("regions"), G))
 			for (const auto& r : (*G)->Values) { const FString n(*r.Key); const TArray<TSharedPtr<FJsonValue>>* B = nullptr; const TSharedPtr<FJsonObject>* O = nullptr; if (!r.Value->TryGetObject(O) || !(*O)->TryGetArrayField(TEXT("bounds"), B) || B->Num() < 4 || !FPaths::FileExists(DataDir() / TEXT("regions") / n / TEXT("nav.json.gz"))) continue; const double a = ((*B)[2]->AsNumber() - (*B)[0]->AsNumber()) * ((*B)[3]->AsNumber() - (*B)[1]->AsNumber()); if (a > most) { most = a; best = n; } }
 		return best.IsEmpty() ? FString(TEXT("naestved")) : best;
 	}(); return R;
+}
+const DkGeo::FFrame& DkGeo::Frame()
+{
+	static const FFrame F = []
+	{
+		FFrame f; TSharedPtr<FJsonObject> J; FString T; const TSharedPtr<FJsonObject>*G = nullptr, *O = nullptr, *S = nullptr; if (FFileHelper::LoadFileToString(T, *(DataDir() / TEXT("manifest.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(T), J) && J && J->TryGetObjectField(TEXT("regions"), G) && (*G)->TryGetObjectField(Region(), O))
+		{ (*O)->TryGetNumberField(TEXT("zone"), f.Zone); double e = 0, n = 0; if ((*O)->TryGetObjectField(TEXT("spawn"), S) && (*S)->TryGetNumberField(TEXT("e"), e) && (*S)->TryGetNumberField(TEXT("n"), n)) { f.SpawnE = e; f.SpawnN = n; f.E = FMath::RoundToDouble(e / 2000) * 2000; f.N = FMath::RoundToDouble(n / 2000) * 2000; } }
+		FString o, x, y; if (FParse::Value(FCommandLine::Get(), TEXT("DkOrigin="), o, false) && o.Split(TEXT(","), &x, &y)) { f.E = FCString::Atod(*x); f.N = FCString::Atod(*y); }
+		UE_LOG(LogTemp, Display, TEXT("DK frame: zone %d, origin %.0f,%.0f, region %s"), f.Zone, f.E, f.N, *Region()); return f;
+	}(); return F;
+}
+// Transverse Mercator after Krueger, to the fourth power of the flattening (GRS80, which for this purpose is WGS84)
+namespace { constexpr double UtmF = 1 / 298.257222101, UtmN = UtmF / (2 - UtmF), UtmN2 = UtmN * UtmN, UtmN3 = UtmN2 * UtmN, UtmN4 = UtmN2 * UtmN2, UtmA = 6378137.0 / (1 + UtmN) * (1 + UtmN2 / 4 + UtmN4 / 64) * .9996; double UtmMid(int32 Zone) { return (FMath::Abs(Zone) * 6 - 183) * UE_DOUBLE_PI / 180; } }
+FVector2D DkGeo::FromLatLon(const FVector2D& LL, int32 Zone)
+{
+	static const double A[4] = { UtmN / 2 - UtmN2 * 2 / 3 + UtmN3 * 5 / 16 + UtmN4 * 41 / 180, UtmN2 * 13 / 48 - UtmN3 * 3 / 5 + UtmN4 * 557 / 1440, UtmN3 * 61 / 240 - UtmN4 * 103 / 140, UtmN4 * 49561 / 161280 };
+	const double la = LL.X * UE_DOUBLE_PI / 180, dl = LL.Y * UE_DOUBLE_PI / 180 - UtmMid(Zone), e = 2 * sqrt(UtmN) / (1 + UtmN), t = sinh(atanh(sin(la)) - e * atanh(e * sin(la))), x = atan2(t, cos(dl)), y = asinh(sin(dl) / sqrt(t * t + cos(dl) * cos(dl))); double X = x, Y = y;
+	for (int32 i = 0; i < 4; i++) { const double k = 2 * (i + 1); X += A[i] * sin(k * x) * cosh(k * y); Y += A[i] * cos(k * x) * sinh(k * y); } return FVector2D(500000 + UtmA * Y, UtmA * X + (Zone < 0 ? 1e7 : 0));
+}
+FVector2D DkGeo::ToLatLon(const FVector2D& EN, int32 Zone)
+{
+	static const double B[4] = { UtmN / 2 - UtmN2 * 2 / 3 + UtmN3 * 37 / 96 - UtmN4 / 360, UtmN2 / 48 + UtmN3 / 15 - UtmN4 * 437 / 1440, UtmN3 * 17 / 480 - UtmN4 * 37 / 840, UtmN4 * 4397 / 161280 };
+	const double x = (EN.Y - (Zone < 0 ? 1e7 : 0)) / UtmA, y = (EN.X - 500000) / UtmA, e = 2 * sqrt(UtmN) / (1 + UtmN); double X = x, Y = y; for (int32 i = 0; i < 4; i++) { const double k = 2 * (i + 1); X -= B[i] * sin(k * x) * cosh(k * y); Y -= B[i] * cos(k * x) * sinh(k * y); }
+	const double q = atanh(sin(X) / cosh(Y)); double s = tanh(q); for (int32 i = 0; i < 8; i++) s = tanh(q + e * atanh(e * s)); return FVector2D(asin(s) * 180 / UE_DOUBLE_PI, (atan2(sinh(Y), cos(X)) + UtmMid(Zone)) * 180 / UE_DOUBLE_PI);
+}
+int32 DkGeo::HomeZone(const FVector2D& P)
+{
+	if (P.X > 54.5 && P.X < 57.8 && P.Y > 8 && P.Y < 15.25 && !(P.Y > 12.75 && P.X > 55.3)) return 32; // Denmark with Bornholm, as its own maps have it; Scania goes to 33
+	const int32 z = FMath::Clamp(int32(FMath::FloorToDouble((P.Y + 180) / 6)) + 1, 1, 60); return P.X < 0 ? -z : z;
+}
+double DkGeo::GridNorth(const FVector2D& P, int32 Zone) { const FVector2D a = FromLatLon(P, Zone), b = FromLatLon(P + FVector2D(.001, 0), Zone); return -FMath::RadiansToDegrees(atan2(b.X - a.X, b.Y - a.Y)); }
+FString DkGeo::TileFile(int32 Zone, int32 TX, int32 TY) { return Zone == 32 ? FString::Printf(TEXT("tiles/%d_%d.dkt"), TX, TY) : FString::Printf(TEXT("tiles/%d/%d_%d.dkt"), Zone, TX, TY); } // the first map had no zones in its names
+bool DkGeo::SelfTest()
+{ // zone, latitude, longitude, E, N by PROJ (pipeline/dkgeo/region.py prints them)
+	static const double K[][5] = {
+		{ 32, 55.23, 11.76, 675518.0736, 6123859.8180 },
+		{ 32, 55.68, 12.57, 724436.4150, 6176243.2550 },
+		{ 32, 55.1, 14.9, 876244.7793, 6121830.5584 },
+		{ 33, 55.23, 11.76, 293967.5798, 6125173.4762 },
+		{ 33, 55.6, 13, 373988.3716, 6163377.1163 },
+		{ 31, 41.39, 2.17, 430608.4966, 4582384.5609 },
+		{ 32, 41.39, 2.17, -71184.5304, 4604618.8900 },
+		{ 37, 55.75, 37.62, 413380.7203, 6179118.1466 },
+		{ 1, 65, -179.9, 363283.2171, 7211591.2520 },
+		{ -34, -33.9, 18.4, 259583.2217, 6245888.0455 },
+		{ -19, -54.8, -68.3, 545000.0534, 3927239.3814 },
+		{ 33, 78.2, 15.6, 513696.9454, 8680760.0531 },
+		{ 30, 0, -3, 500000.0000, 0.0000 },
+	};
+	double most = 0, back = 0; for (const auto& k : K) { const FVector2D p(k[1], k[2]), q(k[3], k[4]); most = FMath::Max(most, FVector2D::Distance(FromLatLon(p, int32(k[0])), q)); const FVector2D r = ToLatLon(q, int32(k[0])); back = FMath::Max(back, FMath::Max(FMath::Abs(r.X - p.X), FMath::Abs(r.Y - p.Y)) * 111000); }
+	const bool ok = most < .002 && back < .002 && HomeZone(FVector2D(55.23, 11.76)) == 32 && HomeZone(FVector2D(55.68, 12.57)) == 32 && HomeZone(FVector2D(55.1, 14.9)) == 32 && HomeZone(FVector2D(55.6, 13)) == 33 && HomeZone(FVector2D(41.39, 2.17)) == 31 && HomeZone(FVector2D(55.75, 37.62)) == 37 && HomeZone(FVector2D(-33.9, 18.4)) == -34;
+	UE_LOG(LogTemp, Display, TEXT("DK geo test %s: %d places, %.2f mm there, %.2f mm back, grid north here %.2f"), ok ? TEXT("ok") : TEXT("FAILED"), int32(UE_ARRAY_COUNT(K)), most * 1000, back * 1000, GridNorth(FVector2D(55.23, 11.76), 32)); return ok;
 }
 FString DkGeo::RegionDir() { return DataDir() / TEXT("regions") / Region(); }
 FString DkGeo::Town(const FVector2D& P)
@@ -51,7 +104,7 @@ void DkGeo::Sun(double Lat, double Lon, const FDateTime& Utc, double& Elev, doub
 	const double HA = (280.46061837 + 360.98564736629 * D + Lon) * R - RA, P = Lat * R;
 	Elev = FMath::Asin(FMath::Sin(P) * FMath::Sin(Dec) + FMath::Cos(P) * FMath::Cos(Dec) * FMath::Cos(HA)) / R;
 	Azim = FMath::Atan2(-FMath::Sin(HA) * FMath::Cos(Dec), FMath::Sin(Dec) * FMath::Cos(P) - FMath::Cos(Dec) * FMath::Sin(P) * FMath::Cos(HA)) / R;
-	Azim = FMath::Fmod(Azim - (Lon - 9.0) * FMath::Sin(P) + 720.0, 360.0); // true north -> UTM32 grid north
+	Azim = FMath::Fmod(Azim - GridNorth(FVector2D(Lat, Lon), Frame().Zone) + 720.0, 360.0);
 }
 
 namespace
@@ -75,7 +128,7 @@ static void CalmWater(FDkTile& T)
 bool FDkTile::Load(int32 TX, int32 TY)
 {
 	X = TX; Y = TY; TArray64<uint8> B;
-	if (!FFileHelper::LoadFileToArray(B, *(DkGeo::DataDir() / FString::Printf(TEXT("tiles/%d_%d.dkt"), TX, TY)), FILEREAD_Silent) || B.Num() < 8) return false;
+	if (!FFileHelper::LoadFileToArray(B, *(DkGeo::DataDir() / DkGeo::TileFile(DkGeo::Frame().Zone, TX, TY)), FILEREAD_Silent) || B.Num() < 8) return false;
 	const uint32 Size = *reinterpret_cast<const uint32*>(B.GetData()); TArray64<uint8> R; R.SetNumUninitialized(Size);
 	if (!FCompression::UncompressMemory(NAME_Zlib, R.GetData(), (int64)Size, B.GetData() + 4, (int64)B.Num() - 4)) return false;
 	FCur M{ R.GetData(), R.GetData() + Size }; if (M.Get<uint32>() != 0x31544B44u) return false; // 'DKT1'

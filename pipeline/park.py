@@ -6,18 +6,17 @@ From published figures (docs/SOURCES.md): heights, lengths and top speeds of the
 Assumed: how the height runs along each track (OSM has none), which way trains go, sizes of rides without published figures.
 Speeds are not assumed: they follow from gravity, rolling and air resistance along the track, plus lifts and brakes."""
 import sys, json, gzip, math, numpy as np
-from pyproj import Transformer
 from scipy.interpolate import PchipInterpolator, CubicSpline
 from scipy.ndimage import gaussian_filter1d
 from shapely.geometry import LineString, Polygon, Point, box
 from shapely.affinity import rotate
 from shapely.ops import linemerge
-from dkgeo.region import Region
+from dkgeo.region import Region, TO_UTM
 from dkgeo.raster import Grid
 from dkgeo.fetch import load_osm
 from dkgeo.build import WORLD
 
-r = Region.load(sys.argv[1]); T = Transformer.from_crs(4326, 25832, always_xy=True); O = {(e["type"], e["id"]): e for e in load_osm(r)}
+r = Region.load(sys.argv[1]); T = TO_UTM; O = {(e["type"], e["id"]): e for e in load_osm(r)}
 gr = Grid(r); hg = np.load(r.cache / "hgt.npy"); H = lambda x, y: gr.sample(hg, np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float)))
 G9 = 9.81; DS = .5
 def geo(i): return np.array([T.transform(p["lon"], p["lat"]) for p in O["way", i]["geometry"] if p])

@@ -184,14 +184,14 @@ bool ADkPlayerController::Newcomer(FDkState& S) const
 	for (int32 n = 0; n < 60 && Near.Num(); n++)
 	{ // somewhere else each time, so that people do not begin inside each other
 		const FVector2D Pl = W->Nav.Places[Near[FMath::RandHelper(Near.Num())]].EN; FVector2D Sn; const int32 e = W->Nav.Nearest(Pl, FVector2D::ZeroVector, 40, true, true, &Sn); if (e < 0) continue; const FDkEdge& E = W->Nav.Edges[e]; FVector2D d(1, 0); double b = 1e18; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const FVector2D m = (E.P[k] + E.P[k + 1]) / 2; if ((m - Sn).Size() < b) { b = (m - Sn).Size(); d = (E.P[k + 1] - E.P[k]).GetSafeNormal(); } }
-		FVector2D rt(d.Y, -d.X); if (FVector2D::DotProduct(rt, Pl - Sn) < 0) { d = -d; rt = -rt; } const FVector2D c = Sn + rt * (E.Width / 2 - 1.05), p = Sn + rt * (E.Width / 2 + 1.1) - d * 3.5; double zc = 0, zp = 0; if (!W->Ground(c, zc) || !W->Ground(p, zp)) continue; const float yaw = FMath::RadiansToDegrees(FMath::Atan2(-d.Y, d.X)); const FVector C = DkGeo::ToWorld(c.X, c.Y, zc + .25), M = DkGeo::ToWorld(p.X, p.Y, zp + 1.25);
-		S.Kind = 0; for (int32 k = 0; k < 3; k++) { S.Car[k] = C[k]; S.P[k] = M[k]; S.CarR[k] = k == 1 ? yaw : 0; } S.Yaw = yaw; return true;
+		FVector2D rt(d.Y, -d.X); if (FVector2D::DotProduct(rt, Pl - Sn) < 0) { d = -d; rt = -rt; } const FVector2D c = Sn + rt * (E.Width / 2 - 1.05), p = Sn + rt * (E.Width / 2 + 1.1) - d * 3.5; double zc = 0, zp = 0; if (!W->Ground(c, zc) || !W->Ground(p, zp)) continue; const float yaw = FMath::RadiansToDegrees(FMath::Atan2(-d.Y, d.X)); const FVector C = DkGeo::ToWorld(c.X, c.Y, zc + .25), M = DkGeo::ToWorld(p.X, p.Y, zp + 1.25); DkWire::Set(S.Car, C); DkWire::Set(S.P, M);
+		S.Kind = 0; for (int32 k = 0; k < 3; k++) S.CarR[k] = k == 1 ? yaw : 0; S.Yaw = yaw; return true;
 	}
 	return false;
 }
 void ADkPlayerController::Restore(const FDkState& S)
 {
-	if (!Me || !MyCar || InCraft()) return; if (InCar()) { MyCar->Drive(0, 0, 0, true); Possess(Me); } auto X = [](const float* p, const FRotator& r) { return FTransform(r, FVector(p[0], p[1], p[2])); }; RCar = X(S.Car, FRotator(S.CarR[0], S.CarR[1], S.CarR[2])); bRDrive = S.Kind != 0; RMan = bRDrive ? RCar : X(S.P, FRotator(0, S.Yaw, 0)); RModel = S.Model; RCol = FLinearColor(FColor(S.Col[0], S.Col[1], S.Col[2])); double z; ADkWorld* W = ADkWorld::Get(this);
+	if (!Me || !MyCar || InCraft()) return; if (InCar()) { MyCar->Drive(0, 0, 0, true); Possess(Me); } auto X = [](const float* p, const FRotator& r) { return FTransform(r, DkWire::Pos(p)); }; RCar = X(S.Car, FRotator(S.CarR[0], S.CarR[1], S.CarR[2])); bRDrive = S.Kind != 0; RMan = bRDrive ? RCar : X(S.P, FRotator(0, S.Yaw, 0)); RModel = S.Model; RCol = FLinearColor(FColor(S.Col[0], S.Col[1], S.Col[2])); double z; ADkWorld* W = ADkWorld::Get(this);
 	for (FTransform* T : { &RCar, &RMan }) { const FVector2D p = DkGeo::ToEN(T->GetLocation()); if (!W->Ground(p, z)) { UE_LOG(LogTemp, Display, TEXT("DK restore: that place is not on this map")); return; } const double g = DkGeo::ToWorld(p.X, p.Y, z).Z; FVector L = T->GetLocation(); L.Z = FMath::Clamp(L.Z, g - 50, g + 30000); T->SetLocation(L); }
 	Me->GetCharacterMovement()->DisableMovement(); Me->SetActorHiddenInGame(true); Me->SetActorEnableCollision(false); if (MyCar->Model != RModel || RModel != FDkModel::Own) MyCar->Dress(RModel, RCol); bRestore = true; RestoreT = 0; Toast = TEXT("Finder din plads i verden..."); ToastT = 40; RestoreTick(0);
 }

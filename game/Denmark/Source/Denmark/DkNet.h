@@ -1,10 +1,13 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "DkGeo.h"
 #include "GameFramework/Actor.h"
 #include "DkBreak.h"
 #include "DkGirl.h"
 #include "DkNet.generated.h"
 
+/** Places in packets are floats in cm from a point that all games and the server share (zone 32), whatever Unreal's zero is in this game. Good to a few mm within 40 km of it; a larger world needs packets with a tile in them. */
+namespace DkWire { constexpr double E = 676000, N = 6126000; inline FVector Zero() { return FVector((E - DkGeo::Frame().E) * 100, -(N - DkGeo::Frame().N) * 100, 0); } inline FVector Pos(const float* p) { return FVector(p[0], p[1], p[2]) + Zero(); } inline void Set(float* p, const FVector& w) { const FVector v = w - Zero(); p[0] = v.X; p[1] = v.Y; p[2] = v.Z; } }
 #pragma pack(push, 1)
 /** What one player tells the others, 20 times a second. Unreal axes, cm. */
 struct FDkState { uint8 Kind = 0 /*0 on foot, 1 car, 2 plane or boat*/, Flags = 0 /*1 in the air, 2 crouching, 4 headlights 8 away: only the parked car*/, CraftType = 0 /*0 plane 1 motor 2 sail 3 dinghy*/; int16 Craft = -1; float Car[3], CarR[3], CarV[3], Steer = 0, P[3], PV[3], Yaw = 0, C[3], CR[3], CV[3]; uint8 Model = 4, Col[3] = {}; FDkLook Look; uint8 Plate[8] = {}; };

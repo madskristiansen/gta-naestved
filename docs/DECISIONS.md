@@ -4,7 +4,7 @@
    (Epic recommends 32) and an RTX 4060 Laptop 8 GB: keep editor sessions small and C++ builds low-parallel.
 2. **Semantic tiles, geometry in the engine.** The Python pipeline writes compact engine-neutral 500 m tiles (`.dkt`);
    the engine builds meshes from them. Small enough to scale to all of Denmark.
-3. **Authoritative coordinates: EPSG:25832** (ETRS89 / UTM 32N), metres. Tile id = floor(E/500)_floor(N/500).
+3. **Coordinates: a UTM zone and metres.** A place is zone + E, N; a tile zone + floor(E/500), floor(N/500). All of Denmark is in zone 32 (EPSG:25832), elsewhere the zone is that of the longitude, negative south of the equator. A map in one projection for the whole world would be bent; zones are true to 1 in 1000 and what was made for zone 32 stays valid. Unreal's zero (`DkGeo::Frame`) is near the start of the map in use and stays put while the game runs: measured at 5000 km, pictures, shadows, physics and frame rate are the same, once the planet of the sky follows the player and `r.Shadow.UseOctreeForCulling` is off (without that nothing beyond 10.5 km had a sun shadow, the east end of our own map included). Places in packets still count from one fixed point; that must change before two players can be far away.
 4. **No GDAL/PostGIS yet**: PROJ (pyproj), shapely and numpy cover the current needs without a server or native install.
 5. **Roads are flattened into the terrain**, and terrain is lowered under hard surfaces so it cannot poke through.
 

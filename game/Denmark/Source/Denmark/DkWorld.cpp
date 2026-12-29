@@ -33,7 +33,7 @@ ADkWorld::ADkWorld()
 {
 	PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SunL = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun")); SunL->SetupAttachment(RootComponent); SunL->SetMobility(EComponentMobility::Movable); SunL->Intensity = 9; SunL->bAtmosphereSunLight = true; SunL->LightSourceAngle = .53f; SunL->DynamicShadowDistanceMovableLight = 30000; SunL->DynamicShadowCascades = 4; SunL->CascadeDistributionExponent = 3; SunL->bCastCloudShadows = false;
-	Atmo = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere")); Atmo->SetupAttachment(RootComponent);
+	Atmo = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere")); Atmo->SetupAttachment(RootComponent); Atmo->TransformMode = ESkyAtmosphereTransformMode::PlanetTopAtComponentTransform; // the top of the planet comes with us: its surface curves, our map does not
 	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky")); Sky->SetupAttachment(RootComponent); Sky->SetMobility(EComponentMobility::Movable); Sky->bRealTimeCapture = true; Sky->bLowerHemisphereIsBlack = false; Sky->Intensity = 1.5f; Sky->LightColor = FColor(255, 246, 232);
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog")); Fog->SetupAttachment(RootComponent); Fog->FogDensity = .006f; Fog->FogMaxOpacity = .75f; Fog->StartDistance = 15000; Fog->FogHeightFalloff = .02f; Fog->FogInscatteringLuminance = FLinearColor(.50f, .64f, .82f); Fog->bEnableVolumetricFog = false;
 	Cloud = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Clouds")); Cloud->SetupAttachment(RootComponent);
@@ -43,7 +43,8 @@ ADkWorld::ADkWorld()
 void ADkWorld::BeginPlay()
 {
 	if (IConsoleVariable* G = IConsoleManager::Get().FindConsoleVariable(TEXT("gc.TimeBetweenPurgingPendingKillObjects"))) G->Set(30.f); // old tiles are large: do not let a minute of fast driving pile up
-	Super::BeginPlay(); GAreScreenMessagesEnabled = false; Alive = MakeShared<bool>(true); const double t = FPlatformTime::Seconds(); const bool ok = Nav.Load(DkGeo::Region()); UE_LOG(LogTemp, Display, TEXT("DK nav loaded=%d edges=%d places=%d in %.2fs"), ok, Nav.Edges.Num(), Nav.Places.Num(), FPlatformTime::Seconds() - t);
+	if (IConsoleVariable* G = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.UseOctreeForCulling"))) G->Set(0); // that tree ends 10.5 km from Unreal's zero, and nothing beyond has a shadow in the sun
+	Super::BeginPlay(); GAreScreenMessagesEnabled = false; if (FParse::Param(FCommandLine::Get(), TEXT("DkGeo"))) DkGeo::SelfTest(); Alive = MakeShared<bool>(true); const double t = FPlatformTime::Seconds(); const bool ok = Nav.Load(DkGeo::Region()); UE_LOG(LogTemp, Display, TEXT("DK nav loaded=%d edges=%d places=%d in %.2fs"), ok, Nav.Edges.Num(), Nav.Places.Num(), FPlatformTime::Seconds() - t);
 	{ // a player's own start place, kept outside the game folder so that it is neither shared nor lost in an update
 		const FString Own = FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")); FString S; double e = 0, n = 0; if (FFileHelper::LoadFileToString(S, *Own, FFileHelper::EHashOptions::None, FILEREAD_Silent) && FParse::Value(*S, TEXT("StartE="), e) && FParse::Value(*S, TEXT("StartN="), n) && Nav.Nearest(FVector2D(e, n), FVector2D::ZeroVector, 300, true, true) >= 0) { SpawnEN = FVector2D(e, n); View = DkGeo::ToWorld(e, n, 30); } if (FParse::Value(FCommandLine::Get(), TEXT("DkFrom="), S, false)) { FString x, y; S.Split(TEXT(","), &x, &y); SpawnEN = FVector2D(FCString::Atod(*x), FCString::Atod(*y)); View = DkGeo::ToWorld(SpawnEN.X, SpawnEN.Y, 30); }
 	}
@@ -57,7 +58,7 @@ void ADkWorld::EndPlay(const EEndPlayReason::Type R) { if (Alive) *Alive = false
 
 void ADkWorld::SetTime(double H)
 {
-	Hour = FMath::Fmod(H + 24, 24.0); double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); // Danish summer time
+	Hour = FMath::Fmod(H + 24, 24.0); { const FVector2D g = DkGeo::ToLatLon(DkGeo::ToEN(View), DkGeo::Frame().Zone); Lat = g.X; Lon = g.Y; } if (const FVector q(View.X, View.Y, 0); Atmo && FVector::Dist2D(Atmo->GetComponentLocation(), q) > 500000) Atmo->SetWorldLocation(q); double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); // Danish summer time
 	const double E = FMath::DegreesToRadians(e), A = FMath::DegreesToRadians(a); const FVector S(FMath::Cos(E) * FMath::Sin(A), -FMath::Cos(E) * FMath::Cos(A), FMath::Sin(E)); SunL->SetWorldRotation((-S).Rotation()); SunL->SetIntensity(e > -1 ? 9 * SunK : 0);
 }
 float ADkWorld::Daylight() const { double e, a; DkGeo::Sun(Lat, Lon, Date + FTimespan::FromHours(Hour - UtcOff), e, a); return FMath::SmoothStep(-6.f, 22.f, float(e)) * (1 - .35f * SkyC); }

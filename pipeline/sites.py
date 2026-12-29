@@ -2,16 +2,15 @@
 Run: .venv/Scripts/python.exe sites.py naestved  ->  data/world/regions/<name>/sites.json.gz. Mapped: runways, hangars, piers, marinas. Inferred: which boat lies where, plane spots."""
 import sys, json, gzip, math, pickle, numpy as np
 from collections import Counter
-from pyproj import Transformer
 from shapely.geometry import LineString, Polygon, Point
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from shapely import prepare
 from dkgeo.raster import Grid
-from dkgeo.region import Region
+from dkgeo.region import Region, TO_UTM
 from dkgeo.fetch import load_osm
 from dkgeo.build import WORLD
-r = Region.load(sys.argv[1]); T = Transformer.from_crs(4326, 25832, always_xy=True); d = pickle.load(open(r.cache / "prep.pkl", "rb")); W = unary_union(d["wat"]); prepare(W); lvl = np.load(r.cache / "lvl.npy")
+r = Region.load(sys.argv[1]); T = TO_UTM; d = pickle.load(open(r.cache / "prep.pkl", "rb")); W = unary_union(d["wat"]); prepare(W); lvl = np.load(r.cache / "lvl.npy")
 inside = lambda p: r.e0 + 5 < p[0] < r.e1 - 5 and r.n0 + 5 < p[1] < r.n1 - 5
 level = lambda x, y: float(lvl[int((y - r.n0) / 2), int((x - r.e0) / 2)])
 air, hang, piers, mar = [], [], [], []

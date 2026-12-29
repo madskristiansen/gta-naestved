@@ -29,7 +29,8 @@ void ADkWeather::BeginPlay()
 }
 void ADkWeather::Fetch()
 { // asks only for the town's position, nothing about the player
-	Ask = 900; const ADkWorld* W = ADkWorld::Get(this); auto R = FHttpModule::Get().CreateRequest(); R->SetURL(FString::Printf(TEXT("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,snow_depth&wind_speed_unit=ms&timezone=Europe%%2FCopenhagen"), W ? W->Lat : 55.23, W ? W->Lon : 11.76)); R->SetVerb(TEXT("GET")); R->SetTimeout(15); TWeakObjectPtr<ADkWeather> Me(this);
+	// a tenth of a degree is the town, not where in it the player is
+	Ask = 900; const ADkWorld* W = ADkWorld::Get(this); auto R = FHttpModule::Get().CreateRequest(); R->SetURL(FString::Printf(TEXT("https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=temperature_2m,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,snow_depth&wind_speed_unit=ms&timezone=Europe%%2FCopenhagen"), W ? W->Lat : 55.23, W ? W->Lon : 11.76)); R->SetVerb(TEXT("GET")); R->SetTimeout(15); TWeakObjectPtr<ADkWeather> Me(this);
 	R->OnProcessRequestComplete().BindLambda([Me](FHttpRequestPtr, FHttpResponsePtr A, bool ok)
 	{
 		if (!Me.IsValid()) return; ADkWeather& T = *Me; TSharedPtr<FJsonObject> J; const TSharedPtr<FJsonObject>* C = nullptr; if (!ok || !A || A->GetResponseCode() != 200 || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(A->GetContentAsString()), J) || !J->TryGetObjectField(TEXT("current"), C)) { T.Ask = 120; UE_LOG(LogTemp, Display, TEXT("DK weather: no answer, code %d; trying again in 2 minutes"), A ? A->GetResponseCode() : 0); return; }

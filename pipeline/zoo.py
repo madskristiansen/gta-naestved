@@ -1,13 +1,12 @@
 """The zoo of a region -> data/world/regions/<name>/zoo.json.gz        Run: .venv/Scripts/python.exe zoo.py sydsj
 From OpenStreetMap: outline, meadows, footpaths, buildings. Assumed: which animals live where, fences, small pens. Invented: everything that goes on there."""
 import sys, json, gzip, math, numpy as np
-from pyproj import Transformer
 from shapely.geometry import Polygon, Point, LineString
 from shapely.ops import unary_union
-from dkgeo.region import Region
+from dkgeo.region import Region, TO_UTM
 from dkgeo.fetch import load_osm
 from dkgeo.build import WORLD
-r = Region.load(sys.argv[1]); T = Transformer.from_crs(4326, 25832, always_xy=True); O = {(e["type"], e["id"]): e for e in load_osm(r)}; R = np.random.default_rng(4)
+r = Region.load(sys.argv[1]); T = TO_UTM; O = {(e["type"], e["id"]): e for e in load_osm(r)}; R = np.random.default_rng(4)
 geo = lambda i: np.array([T.transform(p["lon"], p["lat"]) for p in O["way", i]["geometry"] if p])
 Z = Polygon(geo(227295861)); X0 = np.array([672994., 6122720.]); near = Z.buffer(12)
 B = {i: Polygon(geo(i)) for (t, i), e in O.items() if t == "way" and (e.get("tags") or {}).get("building") and len(e["geometry"]) > 3 and near.contains(Point(*geo(i).mean(0)))}; houses = unary_union([b.buffer(0) for b in B.values()])

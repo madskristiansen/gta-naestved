@@ -4,12 +4,11 @@ Mapped: tracks, stations, crossings, times. Inferred: which platform a train use
 import sys, json, gzip, math, pickle, csv, io, zipfile, heapq, datetime as dt, numpy as np
 from collections import defaultdict
 from shapely.geometry import LineString, Point
-from pyproj import Transformer
 from dkgeo.raster import Grid
-from dkgeo.region import Region
+from dkgeo.region import Region, TO_UTM
 from dkgeo.fetch import load_osm
 from dkgeo.build import WORLD
-r = Region.load(sys.argv[1]); TR = Transformer.from_crs(4326, 25832, always_xy=True); gr = Grid(r); hg = np.load(r.cache / "hgt.npy", mmap_mode="r"); H = lambda x, y: float(gr.sample(hg, np.array([x]), np.array([y]))[0]); inside = lambda p, m=0: r.e0 + m < p[0] < r.e1 - m and r.n0 + m < p[1] < r.n1 - m
+r = Region.load(sys.argv[1]); TR = TO_UTM; gr = Grid(r); hg = np.load(r.cache / "hgt.npy", mmap_mode="r"); H = lambda x, y: float(gr.sample(hg, np.array([x]), np.array([y]))[0]); inside = lambda p, m=0: r.e0 + m < p[0] < r.e1 - m and r.n0 + m < p[1] < r.n1 - m
 xy = lambda a: tuple(round(v, 2) for v in TR.transform(a["lon"], a["lat"]))
 
 # ---- tracks as a graph of nodes, walked edge by edge so a train cannot turn sharply
