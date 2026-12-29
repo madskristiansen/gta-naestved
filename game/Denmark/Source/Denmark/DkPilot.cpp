@@ -11,6 +11,11 @@ void FDkPilot::Off(ADkPlayerController* PC, const FString& Why) { if (!bOn) retu
 void FDkPilot::Toggle(ADkPlayerController* PC)
 {
 	if (bOn) { bEnd = false; Off(PC, TEXT("Autopilot fra. Du k\u00f8rer selv")); return; } const int32 b = Backs, p = Passes; *this = FDkPilot(); Backs = b; Passes = p; bRoute = PC->Route.Num() > 1; if (!bRoute && !Join(PC)) { PC->Toast = TEXT("Autopilot: k\u00f8r ud p\u00e5 en vej f\u00f8rst"); PC->ToastT = 4; return; }
+	if (bRoute && PC->Route.Num() > 1)
+	{ // a road that is not joined to the rest of the map (its ends have not been fetched or made): the route begins on another road, and between here and there may be a farm
+		double far = 1e18; const FVector2D me = PC->EN(); for (int32 i = 0; i + 1 < PC->Route.Num(); i++) far = FMath::Min(far, FVector2D::Distance(me, FMath::ClosestPointOnSegment2D(me, PC->Route[i], PC->Route[i + 1])));
+		if (far > 45) { PC->Toast = FString::Printf(TEXT("Ruten begynder %.0f m herfra. K\u00f8r derhen, s\u00e5 tager autopiloten over"), far); PC->ToastT = 6; UE_LOG(LogTemp, Display, TEXT("DK pilot: the route begins %.0f m away, not switched on"), far); return; }
+	}
 	bOn = true; Last = PC->EN(); PC->Toast = bRoute ? TEXT("Autopilot til: ") + PC->DestName : FString(TEXT("Autopilot til. Den f\u00f8lger vejen. V\u00e6lg et sted med T eller M, s\u00e5 k\u00f8rer den derhen")); PC->ToastT = 5; UE_LOG(LogTemp, Display, TEXT("DK pilot on, %s"), bRoute ? TEXT("with a route") : TEXT("along the road"));
 }
 bool FDkPilot::Join(ADkPlayerController* PC)
