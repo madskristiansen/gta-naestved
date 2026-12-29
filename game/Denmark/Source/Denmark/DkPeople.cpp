@@ -115,6 +115,7 @@ void ADkPerson::Wear(USceneComponent* C)
 { // hangs on the upper body and follows it
 	FName b; for (const TCHAR* N : { TEXT("Spine1"), TEXT("Spine2"), TEXT("Spine") }) { for (int32 i = 0; i < Mesh->GetNumBones() && b.IsNone(); i++) if (Mesh->GetBoneName(i).ToString().EndsWith(N)) b = Mesh->GetBoneName(i); if (!b.IsNone()) break; } C->AttachToComponent(Mesh, FAttachmentTransformRules::KeepWorldTransform, b); UE_LOG(LogTemp, Display, TEXT("DK works: vest on bone %s"), *b.ToString());
 }
+TArray<TPair<FVector, FVector>> ADkPeople::Walkers() const { TArray<TPair<FVector, FVector>> R; for (const ADkPerson* A : All) if (A && !A->bDown && !A->bPost) R.Emplace(A->GetActorLocation(), A->Vel); return R; }
 TArray<FVector> ADkPeople::Places() const { TArray<FVector> R; for (const ADkPerson* A : All) if (A && !A->bDown && !A->bPost) R.Add(A->GetActorLocation()); return R; }
 ADkPeople::ADkPeople() { PrimaryActorTick.bCanEverTick = true; }
 ADkPeople* ADkPeople::Get(const UObject* O) { for (TActorIterator<ADkPeople> I(O->GetWorld()); I; ++I) return *I; return nullptr; }
@@ -123,7 +124,8 @@ ADkPerson* ADkPeople::Speaker(const FVector& P) const { ADkPerson* B = nullptr; 
 void ADkPeople::Crash(const FVector& P) { const double t = GetWorld()->GetTimeSeconds(); if (t < CrashAt + 6) return; ADkPerson* A = Near(P, 7000); if (!A || A->Talking()) return; CrashAt = t; A->LookAt = P; A->Say(TEXT("crash")); }
 void ADkPeople::Tick(float Dt)
 {
-	Super::Tick(Dt); ADkWorld* W = ADkWorld::Get(this); APlayerController* PC = GetWorld()->GetFirstPlayerController(); if (!W || !PC || !PC->GetPawn() || W->Busy() > 6) return; const FVector P = PC->GetPawn()->GetActorLocation(); const FVector2D C = DkGeo::ToEN(P);
+	Super::Tick(Dt); for (ADkPerson* A : All) if (A && Dt > .001f) { const FVector L = A->GetActorLocation(), d = L - A->Was; A->Was = L; A->Vel = d.Size() > 100 ? FVector::ZeroVector : FMath::Lerp(A->Vel, d / Dt, FMath::Min(1.f, Dt * 6)); }
+	ADkWorld* W = ADkWorld::Get(this); APlayerController* PC = GetWorld()->GetFirstPlayerController(); if (!W || !PC || !PC->GetPawn() || W->Busy() > 6) return; const FVector P = PC->GetPawn()->GetActorLocation(); const FVector2D C = DkGeo::ToEN(P);
 	for (int32 i = All.Num() - 1; i >= 0; i--) if (!All[i] || (All[i]->bStuck && !All[i]->bChat) || FVector::Dist2D(All[i]->GetActorLocation(), P) > 15000) { if (All[i]) All[i]->Destroy(); All.RemoveAt(i); }
 	if (const ADkCar* Car = Cast<ADkCar>(PC->GetPawn())) { const FVector V = Car->GetVelocity(); const double v = V.Size2D(); const FTransform X = Car->GetActorTransform(); if (v > 150) for (ADkPerson* A : All) if (!A->bPost && !A->bDown)
 		{ // under the bumper?

@@ -46,6 +46,6 @@ Alle må være med, og deres agenter må også. Lav en fork, lad agenten læse [
 - `installer/` og `release/` får det ud til folket
 - `docs/` har kilder, licenser, beslutninger og status
 
-Modeller, teksturer og lyde ligger ikke her. [docs/SOURCES.md](docs/SOURCES.md) fortæller, hvem der har lavet dem, og med hvilken licens. Dygtige folk. De skal have æren.
+Koden er [MIT](LICENSE): tag den, brug den, giv den videre. Modeller, teksturer og lyde ligger ikke her. [docs/SOURCES.md](docs/SOURCES.md) fortæller, hvem der har lavet dem, og med hvilken licens. Dygtige folk. De skal have æren.
 
 *Teksten er en parodi, og ingen præsident har været involveret. Vi har heller ingen forbindelse til mærkerne, butikkerne, forlystelsesparken, kommunen eller andre spil. Billederne er fra spillet. Tak for opmærksomheden i denne sag!*

@@ -293,7 +293,13 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 			V3 a = Pt(p[i]), b = Pt(p[i + 1]); const float L0 = V2(b.X - a.X, b.Y - a.Y).Size(); if (L0 < .05f) continue; const V3 d((b.X - a.X) / L0, (b.Y - a.Y) / L0, 0), n(-d.Y, d.X, 0), z(0, 0, 1); const float A = FMath::Atan2(d.Y, d.X);
 			if (bridge)
 			{
-				const float w = Num(l, TEXT("w"), 6) / 2 + .5f; const uint32 Ly = (uint32)Num(l, TEXT("l")); a.Z += .06f; b.Z += .06f; const V3 up = V3::CrossProduct(b - a, n).GetSafeNormal() * 1.f; const V3 u = up.Z < 0 ? -up : up;
+				const float w = Num(l, TEXT("w"), 6) / 2 + .5f; const uint32 Ly = (uint32)Num(l, TEXT("l")); a.Z += .06f; b.Z += .06f;
+				if (K == TEXT("bridge")) for (int32 en = 0; en < 2; en++) if (en ? i + 2 == p.Num() : i == 0)
+				{ // the ground at the end of a deck is often dug away for the road below: carry the deck on until it meets the ground again
+					const V3 e = en ? b : a, o = d * (en ? 1.f : -1.f); const float hw = Num(l, TEXT("w"), 6) / 2 + .5f; float s = 0; bool met = false; auto G = [&](const V3& c) { return T.Height(c.X, c.Y) + .05f; }; for (; s <= 18; s += .5f) { const V3 q = e + o * s; if (G(q) > e.Z - .14f && G(q - n * hw) > e.Z - .6f && G(q + n * hw) > e.Z - .6f) { met = true; break; } }
+					if (!met || s < .4f) continue; V3 f = e + o * (s + .3f), fl = f - n * hw, fr = f + n * hw; f.Z = FMath::Min(e.Z, G(f)); fl.Z = FMath::Min(e.Z, G(fl)); fr.Z = FMath::Min(e.Z, G(fr)); const V3 t = z * .5f, el = e - n * hw, er = e + n * hw; const uint32 Lq = (uint32)Num(l, TEXT("l")); for (FDkSection* Sc : { &O.M.FindOrAdd(LayerMat(Lq)), &O.Collision }) { Sc->Quad(el, fl, f, e, z, LayerCol(Lq)); Sc->Quad(e, f, fr, er, z, LayerCol(Lq)); } FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); C.Quad(el - t, fl - t, fr - t, er - t, -z, S(140, 138, 132)); C.Quad(el - t, fl - t, fl, el, -n, S(150, 148, 142)); C.Quad(er - t, fr - t, fr, er, n, S(150, 148, 142));
+				}
+				const V3 up = V3::CrossProduct(b - a, n).GetSafeNormal() * 1.f; const V3 u = up.Z < 0 ? -up : up;
 				O.M.FindOrAdd(LayerMat(Ly)).Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, LayerCol(Ly)); O.Collision.Quad(a - n * w, b - n * w, b + n * w, a + n * w, u, FColor::White); FDkSection& C = O.M.FindOrAdd(EDkMat::Concrete); const V3 t = z * .8f;
 				C.Quad(a - n * w - t, b - n * w - t, b + n * w - t, a + n * w - t, -z, S(140, 138, 132));
 				for (int32 s = -1; s <= 1; s += 2) { const V3 e = n * (s * w); C.Quad(a + e - t, b + e - t, b + e + z * .15f, a + e + z * .15f, n * s, S(150, 148, 142)); if (Lod < 2) { FDkSection& M = O.M.FindOrAdd(EDkMat::Metal); const V3 r = e + z * 1.05f; for (int32 f = -1; f <= 1; f += 2) M.Quad(a + r - z * .04f, b + r - z * .04f, b + r + z * .04f, a + r + z * .04f, n * f, S(110, 114, 116)); for (float q = 0; q < L0; q += 1.5f) M.Box(FMath::Lerp(a, b, q / L0) + e + z * .5f, V3(.03f, .03f, .55f), A, S(110, 114, 116)); O.Collision.Quad(a + e, b + e, b + r, a + r, n * -s, FColor::White); } }
@@ -336,6 +342,7 @@ static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 	if (Lod < 2) for (float y = 0; y < 500; y += st) for (float x = 0; x < 500; x += st)
 	{
 		const uint32 h = HashCombine(GetTypeHash(FIntPoint(T.X, T.Y)), GetTypeHash(FIntPoint(x, y))); const float px = FMath::Min(499.f, x + (h % 100) / 100.f * st), py = FMath::Min(499.f, y + (h / 100 % 100) / 100.f * st); const uint8 c = T.Class(px, py); if ((c == 3 || c == 12) && DkPark::Cleared(T.X * 500. + px, T.Y * 500. + py)) continue;
+		if (c == 3 || c == 12) { bool road = false; for (int32 k = 0; k < 8 && !road; k++) road = T.Class(px + 1.8f * FMath::Cos(k * PI / 4), py + 1.8f * FMath::Sin(k * PI / 4)) >= 128; if (road) continue; } // no trunk in the roadway: 128 marks what is paved
 		if (c == 3) { const FString N = h / 7 % 9 == 0 ? TEXT("tree_conifer") : FString::Printf(TEXT("tree_broad%d"), h / 11 % 3); Put(N, px, py, (h % 628) / 100.f, 1.15f + (h / 13 % 70) / 100.f, .18f); } else if (c == 12 && h % 2) Put(TEXT("tree_fruit"), px, py, (h % 628) / 100.f, .8f + (h / 13 % 60) / 100.f);
 	}
 	else

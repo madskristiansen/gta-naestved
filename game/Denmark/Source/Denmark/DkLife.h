@@ -14,11 +14,13 @@ private:
 };
 
 /** One of the other road users. Follows its lane until something hits it, and is an ordinary loose object after that. */
+/** Height of a street at a place At metres along it: the ground, or the deck when it is a bridge. */
+double DkStreetZ(const UObject* O, int32 Edge, double At, const FVector2D& P);
 UCLASS() class ADkRoadCar : public AActor
 {
 	GENERATED_BODY()
 public:
-	bool bHold = false; /* waits at closed barriers */ bool bOut = false; /* a patrol car whose crew is on foot */
+	bool bRound = false, bAround = false, bHold = false; /* waits at closed barriers */ bool bOut = false; /* a patrol car whose crew is on foot */
 	bool bPolice = false, bChase = false, bFree = false, bYield = false, White = false; /* bFree: leaves the lane and goes straight for Goal; bYield: pulls over for the blue lights */ FVector2D Goal = FVector2D::ZeroVector, GoalV = FVector2D::ZeroVector; bool bWork = false, bThere = false; /* the council's truck: drives to Goal and stays there */ TOptional<FLinearColor> Tint; float Block = 0, Aside = 0; void FreeRun(bool b); void Hunt(const FVector2D& G); float Think = 0; UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> BlueM; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> BlueL; UPROPERTY() TObjectPtr<class UDkSiren> Siren;
 	ADkRoadCar(); void Build(int32 K, const FLinearColor& C); /** Where it stands on the ground. */ FTransform Under() const; FLinearColor Colour = FLinearColor::White; float Mid = 60; void Setup(int32 Kind, uint32 Seed, int32 E, bool bF, float At); virtual void Tick(float Dt) override; void Loosen(); bool bLoose = false; float V = 0, Limit = 0, Half = 230, Wide = 90, Old = 0; FVector2D EN, Dir; UPROPERTY() TObjectPtr<class UBoxComponent> Box; bool bGone = false; UPROPERTY() TObjectPtr<class UDkEngineSound> Engine; int32 Kind = 0; int32 Edge = -1; float Ahead = 1e4f, AheadV = 0;
 private:
@@ -28,7 +30,7 @@ UCLASS() class ADkTraffic : public AActor
 {
 	GENERATED_BODY()
 public:
-	ADkTraffic() { PrimaryActorTick.bCanEverTick = true; } virtual void Tick(float Dt) override; UPROPERTY() TArray<TObjectPtr<ADkRoadCar>> Cars; int32 Hits = 0; float HitV = 0; /* our speed at the last one, m/s */ ADkRoadCar* Near(const AActor* P) const; void Park(int32 K, const FLinearColor& C, const FTransform& Ground); static constexpr int32 Want = 16;
+	ADkTraffic() { PrimaryActorTick.bCanEverTick = true; } virtual void Tick(float Dt) override; UPROPERTY() TArray<TObjectPtr<ADkRoadCar>> Cars; int32 Hits = 0; struct FThing { FVector2D P, V; float R; const AActor* A; }; /** Everything on and beside the roads that somebody could run into, as of this frame; closed barriers have no actor and R > 2. */ TArray<FThing> Things; float HitV = 0; /* our speed at the last one, m/s */ ADkRoadCar* Near(const AActor* P) const; void Park(int32 K, const FLinearColor& C, const FTransform& Ground); static constexpr int32 Want = 16;
 private:
 	uint32 Seed = 1; float T = 0;
 };

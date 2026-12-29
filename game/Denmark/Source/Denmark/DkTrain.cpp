@@ -76,6 +76,7 @@ void ADkTrains::Gates(double t, float Dt, const FVector& View)
 	{
 		const FVector w = DkGeo::ToWorld(C.P.X, C.P.Y, C.Z); if (FVector::Dist2D(w, View) > 150000) continue; bool shut = false; double a = 0, b = 0;
 		for (const FRun& R : L) { if (t + 35 < R.K[0].Y || t > R.K.Last().Z) continue; for (const FIntPoint& o : C.On) if (o.X == R.Path) { const float h = Paths[R.Path].Units * UNIT / 200 + 4, x = o.Y / 100.f; if (Where(R, FMath::Max(t, double(R.K[0].Y)), a)) { if (!Where(R, t + 32, b)) b = a; if (a - h < x && b + h > x) shut = true; } } }
+		static const bool bHold = FParse::Param(FCommandLine::Get(), TEXT("DkShut")); if (bHold) { shut |= GetWorld()->GetTimeSeconds() < 75; if (!C.bMade) UE_LOG(LogTemp, Display, TEXT("DK crossing at %.0f,%.0f, road direction %.2f,%.2f"), C.P.X, C.P.Y, C.D.X, C.D.Y); } // a test: closed for the first while
 		if (!C.bMade)
 		{ // a post on the right of each side of the road, its boom across that half; the narrow roads get one across it all
 			C.bMade = true; ADkWorld* W = ADkWorld::Get(this); for (int32 s = -1; s <= 1; s += 2)

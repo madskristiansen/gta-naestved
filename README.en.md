@@ -46,6 +46,6 @@ Everybody may, and so may their agents: fork, let it read [AGENTS.md](AGENTS.md)
 - `installer/` and `release/` get it to people
 - `docs/` sources and licences, decisions, status
 
-Models, textures and sounds are not here; [docs/SOURCES.md](docs/SOURCES.md) says who made them and under which licence. They deserve the credit.
+The code is [MIT](LICENSE): take it, use it, pass it on. Models, textures and sounds are not here; [docs/SOURCES.md](docs/SOURCES.md) says who made them and under which licence. They deserve the credit.
 
 Not affiliated with any brand, shop, amusement park, council or game series. The pictures are from the game. The commit messages are like that on purpose.

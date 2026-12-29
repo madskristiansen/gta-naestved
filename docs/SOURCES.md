@@ -42,3 +42,4 @@ Google Street View is not used: its terms do not allow its pictures to be copied
 - **Animals**: own models (`pipeline/animals.py`), proportions judged by eye. Their voices: the same CC0 Danish voice, altered (`pipeline/zoo_voices.py`).
 - **Birds and the things on the bottom**: own models (`pipeline/birds.py`, `DkDive.cpp`), calls synthesised by the same script. What lies in the water, and how deep it is, is invented.
 - **Start picture**: made with an image generator by the project's owner; title added by `pipeline/make_splash.py`. Its houses, church and car are not real ones.
+- **The code of this repository**: MIT, see `LICENSE`. It does not cover the models, sounds and map data above, which keep their own licences.
