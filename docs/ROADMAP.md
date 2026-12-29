@@ -186,3 +186,13 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Seen: the town with its zero 5000 km away, by day, by night and four trips with the autopilot; the square of Naestved built in zone 33 and entered; a server that hears the same place wherever the zero is.
 - Found on the way: the eastern part of the map had no shadows in the sun.
 - Missing: crossing from one zone to the next while playing. The landmarks with a shape of their own (`buildings.py`) are placed in zone 32 only.
+
+### The world map, step 2: the map comes over the net (2026-12-29)
+- Outside the area that comes with the game, blocks of 5 x 5 km are fetched as one drives (`DkAtlas`), checked by their sum, kept on the disk, and joined to the roads that are there. A small file with the main roads and towns of the whole map (`main.json.gz`) lets the big map, the search and the route reach beyond what has been fetched.
+- `pipeline/dkgeo/atlas.py` builds the blocks from a plan (`pipeline/atlas/*.json`: which roads, how far to each side); `release/map.py` publishes them as releases of their own (`map-1`...), many blocks in a file, of which the game asks for its part.
+- Seen, against a map server on the same machine: from Naestved over the edge of the old map towards Slagelse without a seam; a start far from home; no net (one stays at home and is told so); a part of a pack. Where the map ends the car is stopped.
+
+### The world map, step 3: long bridges, tunnels, motorways (2026-12-29)
+- Storebaelt has its pylons, cables and piers, Guldborgsund its tunnel with light; both from the map data, by rules that hold for other places. The autopilot has driven through the tunnel at 83 km/h without a hit.
+- Special cases have a register: `pipeline/dkgeo/cases.py`, printed in `EDGE_CASES.md`. It finds them in the data by itself when a cell is built.
+- Not done: ferries, movable bridges outside Naestved, toll plazas, small tunnels.

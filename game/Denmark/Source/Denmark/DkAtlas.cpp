@@ -37,7 +37,7 @@ void FDkAtlas::Index(const FString& S, bool bKeep)
 {
 	TSharedPtr<FJsonObject> J; const TSharedPtr<FJsonObject>* B = nullptr; FString u; if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(S), J) || !J || !J->TryGetObjectField(TEXT("blocks"), B)) return;
 	const FString Mine = FString::FromInt(DkGeo::Frame().Zone); FWriteScopeLock L(Lock); if (J->TryGetStringField(TEXT("url"), u)) Url = u; Known.Empty();
-	for (const auto& e : (*B)->Values) { FString z, r, x, y; if (!FString(*e.Key).Split(TEXT("/"), &z, &r) || z != Mine || !r.Split(TEXT("_"), &x, &y)) continue; const auto& a = e.Value->AsArray(); if (a.Num() < 2) continue; FEntry E; E.Size = int64(a[0]->AsNumber()); E.Sha = a[1]->AsString(); if (a.Num() > 2) E.Tag = a[2]->AsString(); Known.Add(FIntPoint(FCString::Atoi(*x), FCString::Atoi(*y)), E); }
+	for (const auto& e : (*B)->Values) { FString z, r, x, y; if (!FString(*e.Key).Split(TEXT("/"), &z, &r) || z != Mine || !r.Split(TEXT("_"), &x, &y)) continue; const auto& a = e.Value->AsArray(); if (a.Num() < 2) continue; FEntry E; E.Size = int64(a[0]->AsNumber()); E.Sha = a[1]->AsString(); if (a.Num() > 2) E.Tag = a[2]->AsString(); if (a.Num() > 4) { E.Pack = a[3]->AsString(); E.At = int64(a[4]->AsNumber()); } Known.Add(FIntPoint(FCString::Atoi(*x), FCString::Atoi(*y)), E); }
 	if (const TArray<TSharedPtr<FJsonValue>>* m = nullptr; J->TryGetArrayField(TEXT("main"), m) && m->Num() > 1) { Main.Size = int64((*m)[0]->AsNumber()); Main.Sha = (*m)[1]->AsString(); if (m->Num() > 2) Main.Tag = (*m)[2]->AsString(); }
 	if (bKeep) FFileHelper::SaveStringToFile(S, *(Dir() / TEXT("index.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d blocks known in zone %s"), Known.Num(), *Mine);
 }
@@ -65,11 +65,11 @@ void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ah
 void FDkAtlas::Fetch(const FIntPoint& B, TWeakObjectPtr<ADkWorld> W)
 {
 	const FEntry E = Known[B]; const FString F = FileOf(B, E); Busy.Add(B); if (IFileManager::Get().FileSize(*F) == E.Size) { IFileManager::Get().SetTimeStamp(*F, FDateTime::UtcNow()); Open(B, F, W); return; }
-	auto R = FHttpModule::Get().CreateRequest(); R->SetURL(Url / E.Tag / FString::Printf(TEXT("%d_%d_%d.dkb"), DkGeo::Frame().Zone, B.X, B.Y)); R->SetVerb(TEXT("GET")); R->SetTimeout(180); const double t0 = FPlatformTime::Seconds();
+	auto R = FHttpModule::Get().CreateRequest(); R->SetURL(Url / E.Tag / (E.Pack.IsEmpty() ? FString::Printf(TEXT("%d_%d_%d.dkb"), DkGeo::Frame().Zone, B.X, B.Y) : E.Pack)); R->SetVerb(TEXT("GET")); if (!E.Pack.IsEmpty()) R->SetHeader(TEXT("Range"), FString::Printf(TEXT("bytes=%lld-%lld"), E.At, E.At + E.Size - 1)); R->SetTimeout(180); const double t0 = FPlatformTime::Seconds();
 	R->OnProcessRequestComplete().BindLambda([this, A = Alive, B, E, F, W, t0](FHttpRequestPtr, FHttpResponsePtr Q, bool ok)
 	{
-		if (!*A) return; const int32 code = Q ? Q->GetResponseCode() : 0; auto Bad = [this, B, code](const TCHAR* Why) { Failed++; Busy.Remove(B); Later.Add(B, FPlatformTime::Seconds() + 30); UE_LOG(LogTemp, Display, TEXT("DK atlas: block %d_%d %s, code %d"), B.X, B.Y, Why, code); }; if (!ok || code != 200) { Bad(TEXT("not there")); return; }
-		TSharedPtr<TArray<uint8>> D = MakeShared<TArray<uint8>>(Q->GetContent()); Fetched++; Bytes += D->Num(); UE_LOG(LogTemp, Display, TEXT("DK atlas: block %d_%d, %.1f MB in %.1f s"), B.X, B.Y, D->Num() / 1048576.0, FPlatformTime::Seconds() - t0);
+		if (!*A) return; const int32 code = Q ? Q->GetResponseCode() : 0; auto Bad = [this, B, code](const TCHAR* Why) { Failed++; Busy.Remove(B); Later.Add(B, FPlatformTime::Seconds() + 30); UE_LOG(LogTemp, Display, TEXT("DK atlas: block %d_%d %s, code %d"), B.X, B.Y, Why, code); }; if (!ok || code != 200 && code != 206) { Bad(TEXT("not there")); return; }
+		TSharedPtr<TArray<uint8>> D = MakeShared<TArray<uint8>>(); { const TArray<uint8>& c = Q->GetContent(); if (code == 200 && c.Num() >= E.At + E.Size && c.Num() > E.Size) D->Append(c.GetData() + E.At, int32(E.Size)); /* sent all of it */ else *D = c; } Fetched++; Bytes += D->Num(); UE_LOG(LogTemp, Display, TEXT("DK atlas: block %d_%d, %.1f MB in %.1f s"), B.X, B.Y, D->Num() / 1048576.0, FPlatformTime::Seconds() - t0);
 		Async(EAsyncExecution::ThreadPool, [this, A, B, E, F, W, D, Bad]
 		{
 			uint8 h[20]; FSHA1::HashBuffer(D->GetData(), D->Num(), h); const bool good = BytesToHex(h, 20).Equals(E.Sha, ESearchCase::IgnoreCase) && FFileHelper::SaveArrayToFile(*D, *(F + TEXT(".part"))) && IFileManager::Get().Move(*F, *(F + TEXT(".part")));

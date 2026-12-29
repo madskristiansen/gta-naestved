@@ -16,3 +16,8 @@
 - Bridges: decks run bank to bank, ways below keep an even grade, ground is cut clear of the deck (`raster.clear_bridges`). The elevation data leaves humps there.
 - Street furniture is kept out of carriageways (`build._clear_roads`): inferred posts are dropped, mapped ones move to the kerb. Bollards and gates stay.
 - Routes start and end on the connected part of the road network (`FDkNav::bMain`).
+
+## Added 2026-12-29: the world map
+- **The large map is static files, not a map server.** A block is made once and is the same for all; the server of the shared world only knows players and changes. Files cost nothing to serve and are kept by the player. `release/atlas.json` on the main branch says where every block is, so new territory needs no new game.
+- **Main roads first.** A full country at 1:1 is some tens of gigabytes; a belt of 750 m along the main roads with a coarse view to 4.5 km beyond it is well under one. More roads are added to the same plan.
+- **Special cases are solved by rule, not by place** (`cases.py`), and what a rule makes may look different from country to country and from structure to structure (`style`).

@@ -1,0 +1,20 @@
+# Turns an "upload-map/<tag>" branch (packs of map blocks from release/map.py) into a release, then removes the branch.
+name: map
+on: { push: { branches: ["upload-map/**"] } }
+permissions: { contents: write }
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check and publish, never as the latest release
+        run: |
+          set -euo pipefail
+          T="${GITHUB_REF_NAME#upload-map/}"; sha256sum -c sums.txt
+          gh release delete "$T" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$T" --repo "$REPO" --target main --title "Kort: $T" --notes "Kortblokke til spillet. De hentes af sig selv undervejs. Map data © OpenStreetMap contributors (ODbL)." --draft packs/*
+          gh release edit "$T" --repo "$REPO" --draft=false --latest=false
+      - name: Remove the upload branch
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/$GITHUB_REF_NAME"
