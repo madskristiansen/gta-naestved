@@ -77,6 +77,17 @@ def prep(reg):
     apts = [f.g if f.kind == "point" else f.g.representative_point() for f in addr]
     feats_b = [f for f in feats if f.id != 325152683]   # the water tower on Østre Ringvej is a model of its own (sites.py)
     blds = BLD.classify(feats_b, core, apts); log(t0, len(blds), "buildings", dict(Counter(b["use"] for b in blds)), "roofs", dict(Counter(b["roof"] for b in blds)))
+    # a main road and the mouth of a tunnel are kept free: what stands across them is cut, except roofs on posts
+    clear = [r.g.buffer(R.width(r.t) / 2 + 1.2, cap_style="flat") for r in ground if r.t["highway"].split("_")[0] in ("motorway", "trunk", "primary", "secondary") and r.id not in way]
+    for i, f in way.items():
+        q = np.asarray(f.g.coords)[:, :2]; clear += [LineString([o + (o - n) / max(.1, math.dist(o, n)) * 25, o - (o - n) / max(.1, math.dist(o, n)) * 6]).buffer(R.width(f.t) / 2 + 2.5, cap_style="flat") for m, o, n in ((bore[i]["open"][0], q[0], q[1]), (bore[i]["open"][1], q[-1], q[-2])) if m]
+    if clear:
+        ct = STRtree(clear); left = []; cut_ = 0
+        for b in blds:
+            near = [clear[k] for k in ct.query(b["p"], "intersects")] if not b["open"] else []
+            if not near or b["p"].intersection(u := unary_union(near)).area < 2: left.append(b); continue
+            cut_ += 1; left += [{**b, "p": g, "roof": "flat", "rects": None, "inset": None, "tower": None} for g in polys(b["p"].difference(u).buffer(-.4, join_style="mitre").buffer(.4, join_style="mitre")) if g.area > 12]
+        blds = left; log(t0, cut_, "buildings cut free of main roads")
     for b in blds:
         c = np.asarray(b["p"].exterior.coords); z = H(c[:, 0], c[:, 1]); b["z"] = round(float(np.percentile(z, 70)), 2); b["zmin"] = round(float(z.min()), 2)
     btree = STRtree([b["p"] for b in blds])

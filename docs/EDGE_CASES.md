@@ -14,16 +14,19 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `ferry` | open | The way goes by ferry | - | - |
 | `ford` | open | Roads through water | - | - |
 | `left-hand` | open | Countries that drive on the left | - | - |
-| `road-in-building` | open | A building stands across a main road (found by geometry) | - | Storebælt |
 | `road-step` | open | A main road changes height more steeply than 14 % (found by geometry) | - | - |
 | `unknown` | open | A value of bridge, tunnel, bridge:structure or highway that no rule knows | - | - |
 | `cable-stayed` | partly | Bridges with slanting cables | carriers: made, but not yet looked at in the game | Øresund |
+| `island` | partly | Small roads at the edge of the map lead nowhere | the autopilot says how far away the route begins; the road stays an island until more is made | Slagelse |
 | `pylon` | done | The outline of a pylon lies across the road it carries | carriers in atlas.py: the road is cut out, legs, beams and cables are left | Storebælt |
 | `pier` | done | Piers of a bridge are areas, or missing | carriers: mapped ones used, others added at even distances, never on a road | Storebælt |
 | `suspension` | done | Bridges that hang in cables | carriers: cables and hangers between pylons | Storebælt |
 | `bridge-height` | done | Nothing says how high a long bridge is | spans in atlas.py: clearance from the sea chart, else from bank to bank | Storebælt |
 | `bridge-ridge` | done | The elevation model has a long bridge as a ridge, which also lifts the sea | raster.under_high | Storebælt |
+| `bridge-bank` | done | The bank up to a long bridge was taken for a ridge under it: the deck hung in the air | raster.under_high keeps it; check_decks.py measures all ends | Lillebælt |
+| `nameless` | done | Motorways often have no name: the game started beside or under them | ADkPlayerController::Begin | Storebælt |
 | `road-tunnel` | done | Main roads in tunnels | bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water | Guldborgsund |
 | `no-walking` | done | People walked on the motorway | FDkEdge::Fast in the game | Halsskov |
 | `lanes` | done | Cars drove on the line between the lanes of a one-way road | FDkEdge::Right in the game | Halsskov |
 | `map-end` | done | The road goes on where the map has not been made | Horizon in the game brakes, the autopilot too | Guldborgsund |
+| `road-in-building` | done | A building stands across a main road or the mouth of a tunnel (found by geometry) | build.prep cuts the road out of it; roofs on posts stay | Storebælt, Limfjorden |

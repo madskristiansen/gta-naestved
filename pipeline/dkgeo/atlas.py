@@ -215,9 +215,9 @@ def bores(main):
 def carriers(tracks, hold, roads):
     """What holds the long bridges up, as lines with heights: legs and beams of pylons, cables, piers."""
     out = []; put = lambda k, w, *p: out.append(dict(k=k, g=LineString([(float(x), float(y), float(z)) for x, y, z in p]), h=0, w=round(float(w), 2), s="inferred"))
-    H = [(t, shapely.Polygon(en(c)).buffer(0)) for t, c in hold]; road = STRtree(roads) if roads else None
+    kind = lambda t: set(t.get("bridge:structure", "").split(";")); H = [(t, shapely.Polygon(en(c)).buffer(0) if (c[0] == c[-1]).all() else LineString(en(c)).buffer(12, cap_style="flat")) for t, c in hold]; road = STRtree(roads) if roads else None
     for p, (line, s, z, w, look) in enumerate(tracks):   # piers, except under the part that hangs
-        zt = lambda q: float(np.interp(q, s, z)); hang = [g.buffer(8) for t, g in H if t.get("bridge:structure") in ("suspension", "cable-stayed") and g.intersects(line)]; L = line.length; gap = 190 if z.max() > 45 else 80 if L > 1500 else 45; n = max(1, round(L / gap))
+        zt = lambda q: float(np.interp(q, s, z)); hang = [g.buffer(8) for t, g in H if kind(t) & {"suspension", "cable-stayed"} and g.intersects(line)]; L = line.length; gap = 190 if z.max() > 45 else 80 if L > 1500 else 45; n = max(1, round(L / gap))
         for q in [L * k / n for k in range(1, n)] + [line.project(g.centroid) for t, g in H if t.get("bridge:support") == "pier" and g.distance(line) < 5]:
             c, d = line.interpolate(q), line.interpolate(min(L, q + 1)); u = np.array([d.x - c.x, d.y - c.y]); u /= max(1e-6, np.hypot(*u)); v = np.array([-u[1], u[0]]) * w * .36
             if any(g.contains(c) for g in hang) or any(o is not line and o.length > 1 and o.distance(c) < 8 + w / 2 and not o.buffer(12).contains(line.interpolate(max(0, q - 40))) for o in ([roads[i] for i in road.query(c.buffer(30))] if road else [])): continue
@@ -241,7 +241,7 @@ def carriers(tracks, hold, roads):
                 for f in (.52, .985): put("cable", 6, (*C[0], zt(q) + (top - zt(q)) * f - 3), (*C[1], zt(q) + (top - zt(q)) * f - 3))
                 put("cable", 5, (*C[0], zt(q) - 6), (*C[1], zt(q) - 6))
             py.append((q, top, C, u))
-        py.sort(key=lambda x: x[0]); stay = any(t.get("bridge:structure") == "cable-stayed" and g.intersects(line) for t, g in H); sus = any(t.get("bridge:structure") == "suspension" and g.intersects(line) for t, g in H)
+        py.sort(key=lambda x: x[0]); stay = any("cable-stayed" in kind(t) and g.intersects(line) for t, g in H); sus = any("suspension" in kind(t) and g.intersects(line) for t, g in H)
         for (qa, ta, A, _), (qb, tb, B, _) in zip(py, py[1:]):
             S_ = qb - qa
             if not (stay or sus) or len(A) != len(B) or not 100 < S_ < 2500: continue
@@ -417,9 +417,16 @@ def simple(xy, a, b):
     return [a, b] if e[k] < 4 else simple(xy, a, a + 1 + k)[:-1] + simple(xy, a + 1 + k, b)
 
 
+def sweep(dirs):
+    """Working files of finished cells: Windows keeps them as long as the worker has them open, so they go a little later."""
+    for d in list(dirs):
+        shutil.rmtree(d, ignore_errors=True)
+        if not d.exists(): dirs.remove(d)
+
+
 def index():
-    F = CA.gather(WORK, OUT / "cases.json"); say("special cases:", ", ".join(f"{k} {v[0]}" for k, v in sorted(F.items(), key=lambda i: -i[1][0]) if CA.CASES[k][0] != "done") or "none open")
     """What there is: {"zone/x_y": [bytes, sha1]}."""
+    F = CA.gather(WORK, OUT / "cases.json"); say("special cases:", ", ".join(f"{k} {v[0]}" for k, v in sorted(F.items(), key=lambda i: -i[1][0]) if CA.CASES[k][0] != "done") or "none open")
     b = {}
     for p in sorted(OUT.glob("*/*.dkb")): d = p.read_bytes(); b[f"{p.parent.name}/{p.stem}"] = [len(d), hashlib.sha1(d).hexdigest()]
     ids, names, N, E, W = {}, {}, [], [], {}; had = set(); cl = sorted(MAIN)   # the plans' main roads in one file
@@ -449,13 +456,14 @@ def main():
     mainfile(a.plan, S, far)
     if not todo: return index()
     known, high, tracks = spans(S["bridge"], S["sail"]); hold = carriers(tracks, S["hold"], [LineString(en(m[3])) for m in S["main"] if len(m[3]) > 1 and m[1].get("bridge") in (None, "no")]); bore = bores(S["main"]); lost = 0; say(len(tracks), "long bridges,", len(hold), "parts that hold them up")
+    over = []
     for i in range(0, len(todo), 80):
         part = todo[i:i + 80]; cut(plan["pbf"], part, S)
         with Pool(a.workers, maxtasksperchild=4) as ex:
             for c, nf, nn, size, t, err in ex.imap_unordered(cell, [(RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), a.keep) for c in part]):
                 if err: lost += 1; say("cell", c, "FAILED", err); continue
-                have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
-    index()
+                over += [] if a.keep else [fetch.CACHE / "regions" / f"cell_{RG.ZONE}_{c[0]}_{c[1]}"]; sweep(over); have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
+    sweep(over); index()
     if lost: raise SystemExit(f"{lost} cells failed")
 
 

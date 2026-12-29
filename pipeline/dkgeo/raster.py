@@ -100,16 +100,20 @@ def dig(grid, hgt, tubes):
 
 def under_high(grid, dtm, decks, reach=70, room=5):
     """The elevation model keeps parts of long bridges as a ridge, on land and in the sea. Takes away what is narrower than
-    100 m within reach of a deck, where that is well above the ground. decks: [(line, [(distance, height)])]."""
-    out = dtm.copy(); q = 4
+    100 m within reach of a deck, where that is well above the ground. decks: [(line, [(distance, height)])]. The bank a road
+    climbs to its bridge is such a ridge too: past the ends all stays, and towards them the ground may rise to the deck."""
+    out = dtm.copy(); q = 4; E = [shapely.Point(l.coords[i]) for l, _ in decks for i in (0, -1)]
     for line, hz in decks:
-        ks, kz = np.array(hz).T; L = line.length
+        ks, kz = np.array(hz).T; L = line.length; free = [(shapely.Point(line.coords[i]), at, float(kz[i])) for i, at in ((0, 0.), (-1, L)) if sum(o.distance(shapely.Point(line.coords[i])) < 1 for o in E) < 2]   # ends where no other deck goes on
         for a in np.arange(0, L, 600):   # in pieces: a long bridge crosses the whole grid
             seg = shapely.ops.substring(line, a, min(L, a + 600)); x0, y0, x1, y1 = seg.buffer(reach + 160).bounds; (cx0, cx1), (cy0, cy1) = [np.sort(v) for v in grid.px(np.array([x0, x1]), np.array([y0, y1]))]
             i0, i1, j0, j1 = max(0, int(cy0)), min(grid.h, int(cy1)), max(0, int(cx0)), min(grid.w, int(cx1))
             if i1 - i0 < 40 or j1 - j0 < 40: continue
             w = out[i0:i1, j0:j1]; n = int(100 / (RES * q)) | 1; low = ndi.grey_opening(ndi.minimum_filter(w, q)[::q, ::q], (n, n), mode="nearest"); low = ndi.zoom(low, q, order=1, mode="nearest", grid_mode=True); low = np.pad(low, ((0, max(0, w.shape[0] - low.shape[0])), (0, max(0, w.shape[1] - low.shape[1]))), mode="edge")[:w.shape[0], :w.shape[1]]
             X, Y = np.meshgrid(grid.x0 + np.arange(j0, j1) * RES, grid.y0 + np.arange(i0, i1) * RES); P = shapely.points(X, Y); shapely.prepare(seg); near = shapely.dwithin(P, seg, reach); z = np.zeros(w.shape, np.float32); z[near] = np.interp(a + shapely.line_locate_point(seg, P[near]), ks, kz); k = near & (z > low + room)
+            for e, at, ze in free:
+                if seg.distance(e) > 250: continue   # the end may lie in the next piece
+                s_ = shapely.line_locate_point(line, P[near]); bank = np.where(np.abs(s_ - at) < .5, 1e9, ze + 1 - .45 * np.maximum(0, shapely.distance(P[near], e) - 14)); low[near] = np.maximum(low[near], np.minimum(w[near], bank))
             out[i0:i1, j0:j1] = np.where(k, np.minimum(w, low), w)
     return out
 

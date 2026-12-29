@@ -20,11 +20,13 @@ CASES = {
     "pylon": ("done", "The outline of a pylon lies across the road it carries", "carriers in atlas.py: the road is cut out, legs, beams and cables are left", "Storebælt", lambda t: t.get("bridge:support") == "pylon"),
     "pier": ("done", "Piers of a bridge are areas, or missing", "carriers: mapped ones used, others added at even distances, never on a road", "Storebælt", lambda t: t.get("bridge:support") == "pier"),
     "suspension": ("done", "Bridges that hang in cables", "carriers: cables and hangers between pylons", "Storebælt", lambda t: t.get("bridge:structure") == "suspension" and yes(t, "man_made")),
-    "cable-stayed": ("partly", "Bridges with slanting cables", "carriers: made, but not yet looked at in the game", "Øresund", lambda t: t.get("bridge:structure") == "cable-stayed"),
+    "cable-stayed": ("partly", "Bridges with slanting cables", "carriers: made, but not yet looked at in the game", "Øresund", lambda t: "cable-stayed" in t.get("bridge:structure", "")),
     "arch": ("open", "Arch and truss bridges get a flat deck and piers", "", "", lambda t: t.get("bridge:structure") in ("arch", "truss", "humpback") and (yes(t, "man_made") or yes(t, "bridge"))),
     "movable": ("open", "Bridges that open; only the one in Næstved does (DkShip)", "", "Næstved", lambda t: t.get("bridge") == "movable" or yes(t, "bridge:movable")),
     "bridge-height": ("done", "Nothing says how high a long bridge is", "spans in atlas.py: clearance from the sea chart, else from bank to bank", "Storebælt", None),
     "bridge-ridge": ("done", "The elevation model has a long bridge as a ridge, which also lifts the sea", "raster.under_high", "Storebælt", None),
+    "bridge-bank": ("done", "The bank up to a long bridge was taken for a ridge under it: the deck hung in the air", "raster.under_high keeps it; check_decks.py measures all ends", "Lillebælt", None),
+    "nameless": ("done", "Motorways often have no name: the game started beside or under them", "ADkPlayerController::Begin", "Storebælt", None),
     "road-tunnel": ("done", "Main roads in tunnels", "bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water", "Guldborgsund", lambda t: t.get("tunnel") == "yes" and big(t)),
     "small-tunnel": ("open", "Minor roads and paths in tunnels are left out: a gap in the street", "", "", lambda t: t.get("tunnel") == "yes" and yes(t, "highway") and not big(t) and t.get("highway") != "steps"),
     "covered": ("open", "Roads through or under buildings", "", "", lambda t: yes(t, "highway") and (t.get("tunnel") in ("building_passage", "avalanche_protector") or yes(t, "covered"))),
@@ -35,7 +37,8 @@ CASES = {
     "no-walking": ("done", "People walked on the motorway", "FDkEdge::Fast in the game", "Halsskov", None),
     "lanes": ("done", "Cars drove on the line between the lanes of a one-way road", "FDkEdge::Right in the game", "Halsskov", None),
     "map-end": ("done", "The road goes on where the map has not been made", "Horizon in the game brakes, the autopilot too", "Guldborgsund", None),
-    "road-in-building": ("open", "A building stands across a main road (found by geometry)", "", "Storebælt", None),
+    "road-in-building": ("done", "A building stands across a main road or the mouth of a tunnel (found by geometry)", "build.prep cuts the road out of it; roofs on posts stay", "Storebælt, Limfjorden", None),
+    "island": ("partly", "Small roads at the edge of the map lead nowhere", "the autopilot says how far away the route begins; the road stays an island until more is made", "Slagelse", None),
     "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
     "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),
 }
@@ -53,11 +56,11 @@ def look(els, prep, nav, grid_z, inside):
         n[k] += 1
         if len(at[k]) < 5: at[k].append([round(x), round(y), id])
     for e in els:
-        t = e["tags"]; hit = [k for k, c in CASES.items() if c[4] and c[4](t)] + (["unknown"] if any(k in t and t[k] not in v for k, v in KNOWN.items()) else [])
+        t = e["tags"]; hit = [k for k, c in CASES.items() if c[4] and c[4](t)] + (["unknown"] if any(k in t and set(t[k].split(";")) - v for k, v in KNOWN.items()) else [])
         if not hit: continue
         g = (e["lon"], e["lat"]) if e["type"] == "node" else (e["geometry"] if e["type"] == "way" else e["members"][0]["geometry"])[0]; x, y = TO_UTM.transform(*g[:2])
         for k in hit: add(k, x, y, e["id"])
-    B = [b["p"] for b in prep["blds"]]; tr = STRtree(B)
+    B = [b["p"] for b in prep["blds"] if not b["open"]]; tr = STRtree(B)
     for e in nav["edges"]:
         if not e["car"] or not big(dict(highway=e["c"])): continue
         l = shapely.LineString(e["p"])
