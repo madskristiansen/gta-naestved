@@ -124,7 +124,7 @@ def prep(reg):
     res = res.difference(unary_union([wat] + [f.g for f in feats if f.kind == "area" and (f.t.get("leisure") or f.t.get("natural") in ("wood", "scrub", "grassland", "wetland", "heath", "beach") or f.t.get("amenity") or f.t.get("place") == "square" or f.t.get("landuse") in ("forest", "meadow", "grass", "cemetery", "retail", "commercial"))])); drv = []; gates = []
     street = [r for r in ground if R.layer_of(r.t) == R.ASPHALT or r.t["highway"] in ("service", "living_street")]; st = STRtree([r.g for r in street])
     for b, c in zip(homes, hp):
-        if b["use"] != "house": continue
+        if b["use"] != "house" or not street: continue   # an island without roads
         r = street[st.nearest(c)]; q = r.g.interpolate(r.g.project(c)); d = q.distance(b["p"])
         if not 3 < d < 40: continue
         e = shapely.shortest_line(b["p"], q).coords; ux, uy = q.x - e[0][0], q.y - e[0][1]; n = math.hypot(ux, uy); s = (h01(b["id"], "dr") - .5) * 7
@@ -195,13 +195,14 @@ def prep(reg):
     rt = STRtree([r.g for r in street])
 
     def roadside(p, extra):
+        if not street: return 0., p, 0., None   # an island without roads
         r = street[rt.nearest(p)]; s = r.g.project(p); a, b = r.g.interpolate(max(0, s - 1)), r.g.interpolate(min(r.g.length, s + 1)); ang = math.atan2(b.y - a.y, b.x - a.x)
         o = R.width(r.t) / 2 + extra; return ang, a, o, r
     for p in pts:
         t = p.t; x, y = p.g.x, p.g.y; hw = t.get("highway")
         if t.get("natural") == "tree": P("tree", x, y, s=.75 + .5 * h01(p.id), sp="conifer" if t.get("leaf_type") == "needleleaved" else "broad", hgt=R.num(t.get("height"), 0) or 0)
         elif hw in ("give_way", "stop", "traffic_signals"):
-            ang, a, o, r = roadside(p.g, .7); back = t.get("direction") == "backward" or t.get("direction") is None and r.g.project(p.g) < r.g.length / 2 and r.t.get("oneway") != "yes"
+            ang, a, o, r = roadside(p.g, .7); back = t.get("direction") == "backward" or t.get("direction") is None and r and r.g.project(p.g) < r.g.length / 2 and r.t.get("oneway") != "yes"
             if back: ang += math.pi
             P(hw, x + math.sin(ang) * o, y - math.cos(ang) * o, ang)
         elif hw == "bus_stop": ang, a, o, r = roadside(p.g, 1.4); P("bus_stop", x, y, ang, name=t.get("name", ""), shelter=int(t.get("shelter") == "yes"))

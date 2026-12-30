@@ -28,6 +28,7 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `nameless` | done | Motorways often have no name: the game started beside or under them | ADkPlayerController::Begin | Storebælt |
 | `road-tunnel` | done | Main roads in tunnels | bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water | Guldborgsund |
 | `no-walking` | done | People walked on the motorway | FDkEdge::Fast in the game | Halsskov |
+| `roadless` | done | Small islands with houses and not one road | build.prep and raster.condition_roads do without | Smålandsfarvandet |
 | `lanes` | done | Cars drove on the line between the lanes of a one-way road | FDkEdge::Right in the game | Halsskov |
 | `map-end` | done | The road goes on where the map has not been made | Horizon in the game brakes, the autopilot too | Guldborgsund |
 | `road-in-building` | done | A building stands across a main road or the mouth of a tunnel (found by geometry) | build.prep cuts the road out of it; roofs on posts stay | Storebælt, Limfjorden |

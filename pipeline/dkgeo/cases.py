@@ -35,6 +35,7 @@ CASES = {
     "ford": ("open", "Roads through water", "", "", lambda t: yes(t, "ford") and yes(t, "highway")),
     "left-hand": ("open", "Countries that drive on the left", "", "", lambda t: t.get("driving_side") == "left"),
     "no-walking": ("done", "People walked on the motorway", "FDkEdge::Fast in the game", "Halsskov", None),
+    "roadless": ("done", "Small islands with houses and not one road", "build.prep and raster.condition_roads do without", "Smålandsfarvandet", None),
     "lanes": ("done", "Cars drove on the line between the lanes of a one-way road", "FDkEdge::Right in the game", "Halsskov", None),
     "map-end": ("done", "The road goes on where the map has not been made", "Horizon in the game brakes, the autopilot too", "Guldborgsund", None),
     "road-in-building": ("done", "A building stands across a main road or the mouth of a tunnel (found by geometry)", "build.prep cuts the road out of it; roofs on posts stay", "Storebælt, Limfjorden", None),

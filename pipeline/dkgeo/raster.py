@@ -164,6 +164,7 @@ def approaches(lines, Z, gaps, sign=1):
 
 def condition_roads(grid, dtm, roads, width, gaps=(), mouths=()):
     """Flatten terrain across each carriageway to a smoothed longitudinal profile. gaps: the ends of bridges, mouths: of tunnels."""
+    if not roads: return dtm.astype(np.float32)   # a small island
     num = np.zeros(dtm.size); den = np.zeros(dtm.size); near = np.full(dtm.size, np.inf, np.float32)
     acc = []; C = []; Z = []
     for r in roads:
