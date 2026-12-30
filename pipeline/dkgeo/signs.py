@@ -11,6 +11,7 @@ import argparse, gzip, hashlib, heapq, json, math, struct, time
 from collections import Counter, defaultdict
 from pathlib import Path
 import numpy as np
+from shapely.geometry import LineString
 from . import atlas as A, roads as R
 
 BIG = ("motorway", "trunk", "primary", "secondary", "tertiary"); SQUARE = 50000
@@ -186,17 +187,24 @@ def towns(s, put):
         have.append((name, o)); put((o, v * f, t, 0), 3, "", name, [], 0)
 
 
-def make(name, land, to):
+def make(name, land, to, sail=(), wet=()):
     t0 = time.time(); s = Net(name); A.say(name, len(s.E), "edges,", len(s.junction), "exits,", len(s.place), "places,", len(s.limit), "town limits", f"{time.time() - t0:.0f} s"); s.lead(); out = defaultdict(list); n = Counter(); side = -1 if land in LEFT else 1
 
     def put(b, kind, num, nm, rows, m):
         p, d, t, _ = b; w = R.width(t) / 2; x, y = p[0] + d[1] * w * side, p[1] - d[0] * w * side; n[kind] += 1
         out[int(x // SQUARE), int(y // SQUARE)].append([round(float(x), 1), round(float(y), 1), round(math.degrees(math.atan2(d[1], d[0])), 1), kind, land, num, nm, rows, m])
-    exits(s, land, put); tables(s, land, put); towns(s, put); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
-    for (x, y), v in sorted(out.items()):
-        z = gzip.compress(json.dumps(dict(s=v), ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0); q = b"DKS1" + struct.pack("<I", len(z)) + z; f = f"32_{x}_{y}_{land}.dkb"; (to / f).write_bytes(q); L[f"{x}_{y}_{land}"] = [len(q), hashlib.sha1(q).hexdigest()]
+    exits(s, land, put); tables(s, land, put); towns(s, put); sea = defaultdict(list); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
+    for f in sail:
+        q = LineString(f["p"]).segmentize(5000).coords
+        for k in {(int(x // SQUARE), int(y // SQUARE)) for x, y in q}: sea[k].append(f)
+    bath = defaultdict(list)
+    for w in wet: bath[int(w["p"][0][0] // SQUARE), int(w["p"][0][1] // SQUARE)].append(w)
+    for x, y in sorted(out.keys() | sea.keys() | bath.keys()):
+        v = out.get((x, y), []); z = gzip.compress(json.dumps(dict(s=v, **({"f": sea[x, y]} if (x, y) in sea else {}), **({"w": bath[x, y]} if (x, y) in bath else {})), ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0); q = b"DKS1" + struct.pack("<I", len(z)) + z; f = f"32_{x}_{y}_{land}.dkb"; (to / f).write_bytes(q); L[f"{x}_{y}_{land}"] = [len(q), hashlib.sha1(q).hexdigest()]
     (to / f"{land}.json").write_text(json.dumps(L), "utf-8"); A.say("signs", dict(n), len(L), "files,", sum(v[0] for v in L.values()) // 1024, "KB", f"{time.time() - t0:.0f} s"); return out
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("land"); ap.add_argument("--to", required=True); a = ap.parse_args(); make(a.name, a.land, a.to)
+    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("land"); ap.add_argument("--to", required=True); ap.add_argument("--ferries", help="extracts to look for car ferries in, a+b"); ap.add_argument("--list", default=str(A.ROOT / "release/atlas.json")); a = ap.parse_args()
+    from . import ferries as F
+    B = {tuple(map(int, k.split("/")[1].split("_"))) for k in json.load(open(a.list, encoding="utf8"))["blocks"]} if a.ferries else None; make(a.name, a.land, a.to, F.read(a.ferries.split("+"), B) if a.ferries else (), F.aqua(a.name.split("+")))

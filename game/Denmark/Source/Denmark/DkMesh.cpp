@@ -1,4 +1,5 @@
 #include "DkMesh.h"
+#include "DkAqua.h"
 #include "DkSigns.h"
 #include "DkPark.h"
 #include "DkShip.h"
@@ -221,7 +222,7 @@ static void Holsted(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 }
 static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 {
-	if (Str(b, TEXT("use")) == TEXT("holsted")) { Holsted(b, Lod, O); return; }
+	if (FDkAquaStore::Gone(b)) return; if (Str(b, TEXT("use")) == TEXT("holsted")) { Holsted(b, Lod, O); return; }
 	const FString Use = Str(b, TEXT("use")); const auto& Ring = b->GetArrayField(TEXT("ring")); if (Ring.Num() < 3) return; if (Lod == 2 && Use == TEXT("shed")) return;
 	FRandomStream R((int32)Num(b, TEXT("seed"))); EDkMat WM, RM; FColor WC, RC; WallStyle(Str(b, TEXT("wall")), R, WM, WC, Use == TEXT("town")); RoofStyle(Str(b, TEXT("rmat")), R, RM, RC);
 	const float zb = Num(b, TEXT("zmin")) - .6f, zf = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f), ev = zf + Num(b, TEXT("eave"), 3); const int32 fl = FMath::Clamp((int32)Num(b, TEXT("fl"), 1), 1, 20);
@@ -403,7 +404,7 @@ int32 DkHitBuilding(const FDkTile& T, const V2& a, const V2& b, float& T01)
 {
 	int32 best = -1; T01 = 1; const V2 d = b - a; for (int32 i = 0; i < T.Bld.Num(); i++)
 	{
-		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open || o->HasField(TEXT("own"))) continue; /* shapes of their own do not break */ const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
+		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open || o->HasField(TEXT("own")) || FDkAquaStore::Gone(o)) continue; /* shapes of their own do not break */ const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
 		for (int32 k = 0; k < r.Num(); k++) { const V3 p = Pt(r[k]), q = Pt(r[(k + 1) % r.Num()]); const V2 e(q.X - p.X, q.Y - p.Y), w(p.X - a.X, p.Y - a.Y); const float x = d.X * e.Y - d.Y * e.X; if (FMath::Abs(x) < 1e-6f) continue; const float t = (w.X * e.Y - w.Y * e.X) / x, s = (w.X * d.Y - w.Y * d.X) / x; if (t >= 0 && t < T01 && s >= 0 && s <= 1) { T01 = t; best = i; } }
 	}
 	return best;

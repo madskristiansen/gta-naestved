@@ -33,3 +33,7 @@ It showed roads only. The game knows woods, fields and houses just for the few k
 
 ## Direction signs are not part of the blocks (2026-12-30)
 A sign 1500 m before an exit must know what lies beyond the edge of a cell, and thousands of blocks would have to be made again for every better rule. So the signs of a country are made in one go, in files of 50 x 50 km that the list names (`signs`). The files say only what a sign says and where; the look is in the game, so a country can be given its own without touching the map. They lie in `release/signs` for now.
+
+## Ferries and water parks lie in the files of the signs (2026-12-30)
+They too cross the edges of the blocks and are few. An older game reads the signs and passes over the rest, so the files can be published before the game. A ferry's place is worked out from the common clock, so nothing is sent between the players. A car on board is held to the deck while the ship moves: wheels that roll on a moving ship end in the sea.
+

@@ -205,6 +205,13 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - The map on M shows land, sea, woods, fields, towns and houses, not only roads: pictures made from the blocks (`pipeline/dkgeo/charts.py`), fetched as one looks. 16 ms a frame from a street to all of Europe. Countries that are not made yet show land, sea and borders only. `-DkMap` takes the pictures.
 - Not done: a flattened hedge stands again when seen from more than 400 m.
 
+### Ferries and water parks (2026-12-30)
+- Every car ferry of the map sails, 71 crossings in Denmark and northern Germany (`pipeline/dkgeo/ferries.py`, `DkFerry`): three sizes of ship, real length of the crossing, a ramp, a barrier, boards with minutes to the next one and a display with the next three. Drive on board, sail with it, or press Enter to be on the other side. All players see the same ship: its place comes from the clock.
+- Checked in the game: Rødby to Puttgarden and back with the jump over; on board at Stubbekøbing. Not checked: the other 69, a whole crossing without the jump, two ships that meet. The timetable is a rule (a big ship about every 15 minutes), not the real one.
+- The ramp starts where the road is dry and even. Heights at the ends of 138 of 142 quays suit that near the water; the other four get a long bridge along the road.
+- Indoor water parks (`DkAqua`): 13 halls with a roof of glass on their real ground plan, pools, waves once an hour and four slides to ride with E. Checked in Rødby and Billund. The inside is a rule, not a copy. Missing: bathers.
+- Missing: the GPS does not plan over a ferry; no other cars on board; signs at German quays are in Danish.
+
 ### Direction signs (2026-12-30)
 - All of Denmark, 20,000 of them, worked out from the map (`pipeline/dkgeo/signs.py`, 40 s for the country, 400 KB): exits of motorways with number, routes and places, also 500 and 1500 m before; tables before junctions of larger roads; the sign where a town begins. They fall when hit, like lamp posts.
 - How they look is a table by country (`DkSigns.cpp`, about 30 countries). Seen in the game: Danish, and German colours on Danish places. The other countries have not been looked at, and have no signs until their map is made.
