@@ -7,7 +7,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int)
 	if (GetFileAttributesW((dir + L"\\Update\\going.txt").c_str()) != INVALID_FILE_ATTRIBUTES)
 	{ // an update was stopped while its files were being put in place: it is finished first, and starts the game itself. If it is still at work, the second one does nothing.
 		wchar_t sys[MAX_PATH]; GetSystemDirectoryW(sys, MAX_PATH); const std::wstring ps = std::wstring(sys) + L"\\WindowsPowerShell\\v1.0\\powershell.exe"; std::wstring c = L"\"" + ps + L"\" -NoProfile -ExecutionPolicy Bypass -File \"" + dir + L"\\Update.ps1\""; STARTUPINFOW s = { sizeof s }; PROCESS_INFORMATION p = {};
-		if (CreateProcessW(ps.c_str(), &c[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &s, &p)) { WaitForSingleObject(p.hProcess, INFINITE); CloseHandle(p.hThread); CloseHandle(p.hProcess); return 0; }
+		if (CreateProcessW(ps.c_str(), &c[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &s, &p)) { CloseHandle(p.hThread); CloseHandle(p.hProcess); return 0; } // not waited for: it waits for us
 	}
 	std::wstring cmd = L"\"" + exe + L"\" Denmark " + args; STARTUPINFOW s = { sizeof s }; PROCESS_INFORMATION p = {};
 	if (!CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &s, &p))
