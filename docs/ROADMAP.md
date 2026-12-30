@@ -205,6 +205,12 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - The map on M shows land, sea, woods, fields, towns and houses, not only roads: pictures made from the blocks (`pipeline/dkgeo/charts.py`), fetched as one looks. 16 ms a frame from a street to all of Europe. Countries that are not made yet show land, sea and borders only. `-DkMap` takes the pictures.
 - Not done: a flattened hedge stands again when seen from more than 400 m.
 
+### Direction signs (2026-12-30)
+- All of Denmark, 20,000 of them, worked out from the map (`pipeline/dkgeo/signs.py`, 40 s for the country, 400 KB): exits of motorways with number, routes and places, also 500 and 1500 m before; tables before junctions of larger roads; the sign where a town begins. They fall when hit, like lamp posts.
+- How they look is a table by country (`DkSigns.cpp`, about 30 countries). Seen in the game: Danish, and German colours on Danish places. The other countries have not been looked at, and have no signs until their map is made.
+- Missing: signs over the road, distances (`K 12`), arrows of lanes, speed signs, signs in other alphabets checked. A sign is left out where a house would hide it. Which places are named is a rule where the map does not say it, so a sign may name another village than the real one does.
+- Traffic gives way to who is in a roundabout, and backs out when two stand nose to side. Of the last four drives through the one at Roennede one still ended in a bump.
+
 ### Motorways (2026-12-30)
 - Grass between the two carriageways of a road, and a guard rail of steel on posts where it is fast, open wherever anything crosses (`roads.medians`). In the map that comes with the game; the large map gets it when its cells are made again.
 - The map that comes with the game is made again with the rules for roads under bridges: Ny Naestvedvej no longer jumps 5 m under the motorway at Roennede.
@@ -217,7 +223,6 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Other players' dents are worked out from how their speed changed, and a mark in the state (flag 16) that says that they have any; not tried with two players yet. Not done: broken glass, doors and bumpers that come off, damage to engine and steering, dents that are still there after a restart.
 
 ### Wanted, for long journeys
-- Direction signs: number and name of the exit (`highway=motorway_junction`: `ref`, `name`) and where it leads (`destination`, `destination:ref` on the ramps, else the nearest towns along it), over and beside motorways and at larger junctions elsewhere. Every country has its own colours, shapes and lettering: a table by country, not one design for all.
 - Havens: hotels, motels and motorway services (`tourism=hotel|motel`, `highway=services|rest_area` in the map data) where one can sleep. The journey goes on from there next time. The others see the car standing there, marked as away, and cannot damage it.
 
 ### One map of whole countries (begun 2026-12-30)

@@ -46,7 +46,7 @@ def main():
     b = (A / "main.json.gz").read_bytes(); h = hashlib.sha1(b).hexdigest(); m = [len(b), h, f"main-{h[:12]}"]; assert m[:2] == new["main"][:2], "main.json.gz is not what the index says"; put(T / m[2] / "main.json.gz", b)
     c = json.loads(Path(a["chart"]).read_text()) if a["chart"] else old.get("chart")   # the pictures of the map (pipeline/dkgeo/charts.py), already in the folder
     if c: assert hashlib.sha1((T / c[2] / "c4_0_0.dkb").read_bytes()).hexdigest() == c[1], "the picture of the whole map is not there"
-    Path(a["new"]).write_text(json.dumps(dict(v=1, block=new["block"], url=a["url"], main=m, **(dict(chart=c) if c else {}), blocks=B), separators=(",", ":")), "utf-8"); print(len(B), "blocks,", sum(e[0] for e in B.values()) >> 20, "MB, of which", sent >> 20, "MB new")
+    Path(a["new"]).write_text(json.dumps(dict(v=1, block=new["block"], url=a["url"], main=m, **(dict(chart=c) if c else {}), **({"signs": old["signs"]} if "signs" in old else {}), blocks=B), separators=(",", ":")), "utf-8"); print(len(B), "blocks,", sum(e[0] for e in B.values()) >> 20, "MB, of which", sent >> 20, "MB new")
     if a["check"]:
         def ask(u):
             try: return get(u, 0, 1)[1] == 206

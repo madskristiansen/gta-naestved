@@ -1,4 +1,5 @@
 #include "DkAtlas.h"
+#include "DkSigns.h"
 #include "DkGeo.h"
 #include "DkWorld.h"
 #include "Async/Async.h"
@@ -44,6 +45,7 @@ void FDkAtlas::Index(const FString& S, bool bKeep)
 	if (const TArray<TSharedPtr<FJsonValue>>* m = nullptr; J->TryGetArrayField(TEXT("main"), m) && m->Num() > 1) { Main.Size = int64((*m)[0]->AsNumber()); Main.Sha = (*m)[1]->AsString(); if (m->Num() > 2) Main.Tag = (*m)[2]->AsString(); }
 	if (const TArray<TSharedPtr<FJsonValue>>* c = nullptr; J->TryGetArrayField(TEXT("chart"), c) && c->Num() > 3 && int32((*c)[3]->AsNumber()) == DkGeo::Frame().Zone)
 	{ const FIntVector K(4, 0, 0); FChart R; R.E.Size = int64((*c)[0]->AsNumber()); R.E.Sha = (*c)[1]->AsString(); R.E.Tag = (*c)[2]->AsString(); if (const FChart* o = Charts.Find(K); !o || o->E.Sha != R.E.Sha) { for (auto& o2 : Charts) if (o2.Value.Tex) o2.Value.Tex->RemoveFromRoot(); Charts.Empty(); Charts.Add(K, R); } }
+	if (const TSharedPtr<FJsonObject>* g = nullptr; J->TryGetObjectField(TEXT("signs"), g)) { SignFiles.Empty(); SignUrl = Url; for (const auto& e : (*g)->Values) if (const FString k(*e.Key); k == TEXT("url")) SignUrl = e.Value->AsString(); else if (e.Value->Type == EJson::Array && e.Value->AsArray().Num() > 1) { FEntry E; E.Size = int64(e.Value->AsArray()[0]->AsNumber()); E.Sha = e.Value->AsArray()[1]->AsString(); SignFiles.Add(k, E); } }
 	if (bKeep) FFileHelper::SaveStringToFile(S, *(Dir() / TEXT("index.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d blocks known in zone %s"), Known.Num(), *Mine);
 }
 void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ahead)
@@ -62,7 +64,7 @@ void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ah
 		R->OnProcessRequestComplete().BindLambda([this, A = Alive](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (!ok || !Q || Q->GetResponseCode() != 200) { bNone = true; UE_LOG(LogTemp, Display, TEXT("DK atlas: no index, code %d"), Q ? Q->GetResponseCode() : 0); return; } bAsked = true; Index(Q->GetContentAsString(), true); }); R->ProcessRequest();
 	}
 	if (!bMain && Main.Size && (bAsked || bNone) /* not by last time's index: it may be another one in a moment */ && !(Later.FindRef(FIntPoint(MAX_int32, 0)) > t)) { bMain = true; FetchMain(W); }
-	TArray<TPair<double, FIntPoint>> J; const FIntPoint c = AtlasAt(P); auto Add = [&](const FIntPoint& B, double d) { if (Known.Contains(B) && !Blocks.Contains(B) && !Busy.Contains(B) && !(Later.FindRef(B) > t) && !J.ContainsByPredicate([&](const auto& j) { return j.Value == B; })) J.Add({ d, B }); };
+	if (bAsked || bNone) Signs(W, P); TArray<TPair<double, FIntPoint>> J; const FIntPoint c = AtlasAt(P); auto Add = [&](const FIntPoint& B, double d) { if (Known.Contains(B) && !Blocks.Contains(B) && !Busy.Contains(B) && !(Later.FindRef(B) > t) && !J.ContainsByPredicate([&](const auto& j) { return j.Value == B; })) J.Add({ d, B }); };
 	for (int32 y = -2; y <= 2; y++) for (int32 x = -2; x <= 2; x++) { const FIntPoint B = c + FIntPoint(x, y); const double d = AtlasDist(B, P); if (d < 7000) Add(B, d); }
 	for (int32 i = 0; i < Ahead.Num(); i++) { const FIntPoint a = AtlasAt(Ahead[i]); for (int32 y = -1; y <= 1; y++) for (int32 x = -1; x <= 1; x++) { const FIntPoint B = a + FIntPoint(x, y); const double d = AtlasDist(B, Ahead[i]); if (d < 1500) Add(B, 3000 + i * 1000 + d); } }
 	J.Sort([](const auto& a, const auto& b) { return a.Key < b.Key; }); for (const auto& j : J) { if (Busy.Num() >= 3) break; Fetch(j.Value, W); }
@@ -86,6 +88,23 @@ void FDkAtlas::FetchMain(TWeakObjectPtr<ADkWorld> W)
 {
 	const FString F = Dir() / TEXT("main_") + Main.Sha.Left(10) + TEXT(".json.gz"); if (IFileManager::Get().FileSize(*F) == Main.Size) { OpenMain(F, W); return; } auto R = FHttpModule::Get().CreateRequest(); R->SetURL(Url / Main.Tag / TEXT("main.json.gz")); R->SetVerb(TEXT("GET")); R->SetTimeout(180);
 	R->OnProcessRequestComplete().BindLambda([this, A = Alive, F, W](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; uint8 h[20]; if (ok && Q && Q->GetResponseCode() == 200) { FSHA1::HashBuffer(Q->GetContent().GetData(), Q->GetContent().Num(), h); if (BytesToHex(h, 20).Equals(Main.Sha, ESearchCase::IgnoreCase) && FFileHelper::SaveArrayToFile(Q->GetContent(), *F)) { OpenMain(F, W); return; } } bMain = false; Later.Add(FIntPoint(MAX_int32, 0), FPlatformTime::Seconds() + 60); UE_LOG(LogTemp, Display, TEXT("DK atlas: no main roads, code %d"), Q ? Q->GetResponseCode() : 0); }); R->ProcessRequest();
+}
+void FDkAtlas::Signs(TWeakObjectPtr<ADkWorld> W, const FVector2D& P)
+{
+	if (DkGeo::Frame().Zone != 32) return; for (const auto& e : SignFiles)
+	{
+		TArray<FString> k; e.Key.ParseIntoArray(k, TEXT("_")); if (k.Num() < 3 || SignHave.Contains(e.Key) || SignLater.FindRef(e.Key) > FPlatformTime::Seconds()) continue; const double x = FCString::Atoi(*k[0]) * 50000., y = FCString::Atoi(*k[1]) * 50000.; if (P.X < x - 8000 || P.X > x + 58000 || P.Y < y - 8000 || P.Y > y + 58000) continue;
+		const FString Key = e.Key, Sha = e.Value.Sha, F = Dir() / TEXT("signs_") + Sha.Left(16) + TEXT(".dkb"); SignHave.Add(Key); if (IFileManager::Get().FileSize(*F) == e.Value.Size) { IFileManager::Get().SetTimeStamp(*F, FDateTime::UtcNow()); OpenSigns(Sha, nullptr, F, W); continue; }
+		auto R = FHttpModule::Get().CreateRequest(); R->SetURL(SignUrl / Sha.Left(12) / TEXT("32_") + Key + TEXT(".dkb")); R->SetVerb(TEXT("GET")); R->SetTimeout(60); R->OnProcessRequestComplete().BindLambda([this, A = Alive, Key, Sha, F, W](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (ok && Q && Q->GetResponseCode() == 200) { OpenSigns(Sha, MakeShared<TArray<uint8>>(Q->GetContent()), F, W); return; } SignHave.Remove(Key); SignLater.Add(Key, FPlatformTime::Seconds() + 60); UE_LOG(LogTemp, Display, TEXT("DK atlas: no signs %s, code %d"), *Key, Q ? Q->GetResponseCode() : 0); }); R->ProcessRequest();
+	}
+}
+void FDkAtlas::OpenSigns(const FString& Sha, TSharedPtr<TArray<uint8>> D, const FString& F, TWeakObjectPtr<ADkWorld> W)
+{
+	Async(EAsyncExecution::ThreadPool, [this, A = Alive, Sha, D, F, W]() mutable
+	{
+		const bool bNew = D.IsValid(); if (!bNew) { D = MakeShared<TArray<uint8>>(); FFileHelper::LoadFileToArray(*D, *F, FILEREAD_Silent); } uint8 h[20]; FSHA1::HashBuffer(D->GetData(), D->Num(), h); TSharedPtr<FJsonObject> J; const bool ok = D->Num() > 8 && BytesToHex(h, 20).Equals(Sha, ESearchCase::IgnoreCase) && !FMemory::Memcmp(D->GetData(), "DKS1", 4) && DkGeo::GzJson(D->GetData() + 8, D->Num() - 8, J); if (!ok) { IFileManager::Get().Delete(*F, false, true, true); UE_LOG(LogTemp, Display, TEXT("DK atlas: signs %s are damaged"), *Sha.Left(12)); return; } if (bNew) FFileHelper::SaveArrayToFile(*D, *F);
+		TSharedPtr<TArray<FIntPoint>> T = MakeShared<TArray<FIntPoint>>(); FDkSignStore::Read(J, *T); AsyncTask(ENamedThreads::GameThread, [A, T, W] { if (!*A) return; UE_LOG(LogTemp, Display, TEXT("DK atlas: signs in %d tiles"), T->Num()); if (ADkWorld* S = W.Get()) for (const FIntPoint& K : *T) S->Again(FVector2D(K.X * 500. + 250, K.Y * 500. + 250)); }); // their posts are part of the ground that is there already
+	});
 }
 void FDkAtlas::OpenMain(const FString& F, TWeakObjectPtr<ADkWorld> W)
 {

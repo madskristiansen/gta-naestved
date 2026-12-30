@@ -1,4 +1,5 @@
 #include "DkMesh.h"
+#include "DkSigns.h"
 #include "DkPark.h"
 #include "DkShip.h"
 #include "Dom/JsonObject.h"
@@ -362,7 +363,7 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 }
 FVector DkPostSize(FName K)
 { // what gives way to a car: thickness (cm), height (cm), what it takes from the car (kg)
-	static const TMap<FName, FVector> M = { { TEXT("lamp"), FVector(14, 600, 25) }, { TEXT("traffic_signals"), FVector(14, 330, 25) }, { TEXT("flagpole"), FVector(11, 900, 12) }, { TEXT("bollard"), FVector(14, 95, 9) }, { TEXT("give_way"), FVector(6, 290, 5) }, { TEXT("stop"), FVector(6, 290, 5) }, { TEXT("bus_stop"), FVector(7, 280, 8) }, { TEXT("post_box"), FVector(42, 140, 15) }, { TEXT("waste_basket"), FVector(46, 85, 6) }, { TEXT("bench"), FVector(60, 90, 18) } }; const FVector* V = M.Find(K); return V ? *V : FVector::ZeroVector;
+	static const TMap<FName, FVector> M = { { TEXT("lamp"), FVector(14, 600, 25) }, { TEXT("traffic_signals"), FVector(14, 330, 25) }, { TEXT("flagpole"), FVector(11, 900, 12) }, { TEXT("bollard"), FVector(14, 95, 9) }, { TEXT("sign_post"), FVector(9, 300, 12) }, { TEXT("give_way"), FVector(6, 290, 5) }, { TEXT("stop"), FVector(6, 290, 5) }, { TEXT("bus_stop"), FVector(7, 280, 8) }, { TEXT("post_box"), FVector(42, 140, 15) }, { TEXT("waste_basket"), FVector(46, 85, 6) }, { TEXT("bench"), FVector(60, 90, 18) } }; const FVector* V = M.Find(K); return V ? *V : FVector::ZeroVector;
 }
 static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 {
@@ -375,6 +376,7 @@ static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
 		else if (Lod == 1 && K == TEXT("lamp")) Put(K, x, y, a, 1);
 		else if (K == TEXT("flagpole") && Lod < 2) Put(K, x, y, a, hg > 3 ? hg / 9 : 1, .06f); else if (K == TEXT("pylon")) Put(K, x, y, a, 1, 1.5f); else if (K == TEXT("mast") || K == TEXT("chimney") || K == TEXT("water_tower") || K == TEXT("tower")) Put(TEXT("mast"), x, y, a, hg > 3 ? hg / 30 : 1, .8f);
 	}
+	if (Lod < 2) for (const auto& S : FDkSignStore::At(FIntPoint(T.X, T.Y))) if (V2 m; S->Spot(T, m)) { V2 L[2]; S->Legs(m, L); const V3 z = S->Size(); float top = 0; for (const V2& p : L) top = FMath::Max(top, T.Height(p.X, p.Y)); for (const V2& p : L) Put(TEXT("sign_post"), p.X, p.Y, FMath::DegreesToRadians(S->Dir), (top + z.Z + z.Y - .05f - T.Height(p.X, p.Y)) / 3); }
 	const float st = Lod == 0 ? 6.f : 9.f; // forests are scattered deterministically from the ground class
 	if (Lod < 2) for (float y = 0; y < 500; y += st) for (float x = 0; x < 500; x += st)
 	{
@@ -495,6 +497,7 @@ void DkBuildProp(FName KindN, FDkMeshes& M)
 	const FColor gal = S(130, 134, 136); FDkSection& T = M.FindOrAdd(EDkMat::Trim);
 	auto Plate = [&](const TArray<V2>& p, float zc, float off, FColor c) { TArray<int32> f, b; for (const V2& q : p) { f.Add(T.Vert(V3(-off, q.X, zc + q.Y), V3(-1, 0, 0), q, c, V3(0, 1, 0))); } for (int32 i = 1; i + 1 < p.Num(); i++) T.Tri(f[0], f[i], f[i + 1]); };
 	if (K == TEXT("lamp")) { Tube(X, V3(0, 0, -.2f), V3(0, 0, 6), .07f, .045f, gal); Tube(X, V3(0, 0, 5.95f), V3(1.1f, 0, 6.2f), .035f, .03f, gal, 6); X.Box(V3(1.35f, 0, 6.2f), V3(.3f, .12f, .05f), 0, S(90, 94, 96)); M.FindOrAdd(EDkMat::Glass).Box(V3(1.35f, 0, 6.14f), V3(.24f, .09f, .015f), 0, S(200, 200, 190), true); }
+	else if (K == TEXT("sign_post")) Tube(X, V3(0, 0, -.2f), V3(0, 0, 3), .035f, .035f, gal, 8);
 	else if (K == TEXT("give_way") || K == TEXT("stop"))
 	{ // faces oncoming traffic (local -X)
 		Tube(X, V3(0, 0, -.2f), V3(0, 0, 2.9f), .03f, .03f, gal, 6); const bool st = K == TEXT("stop"); TArray<V2> o, i; if (st) for (int32 k = 0; k < 8; k++) { const float a = (k + .5f) * PI / 4; o.Add(V2(FMath::Cos(a), FMath::Sin(a)) * .38f); i.Add(V2(FMath::Cos(a), FMath::Sin(a)) * .35f); } else { o = { V2(-.45f, .26f), V2(.45f, .26f), V2(0, -.52f) }; i = { V2(-.31f, .18f), V2(.31f, .18f), V2(0, -.36f) }; }

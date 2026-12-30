@@ -30,3 +30,6 @@ All of Denmark is about 11 GB, and more countries follow: too much for GitHub re
 
 ## The map on M is made of pictures (2026-12-30)
 It showed roads only. The game knows woods, fields and houses just for the few kilometres around the player, so the rest has to be drawn beforehand: `pipeline/dkgeo/charts.py` makes pictures from the finished blocks, at five levels from 5 m to 2.5 km a point. They are served from the same place as the blocks, about 60 KB for each 5 x 5 km, and the game fetches only what is looked at, when it is looked at. The list names just the coarsest picture; each picture holds the checksums of the finer ones in it, so the list does not grow and everything can still be checked. Roads, names, the route and people are drawn by the game on top. Outside what is made, land and sea come from Natural Earth.
+
+## Direction signs are not part of the blocks (2026-12-30)
+A sign 1500 m before an exit must know what lies beyond the edge of a cell, and thousands of blocks would have to be made again for every better rule. So the signs of a country are made in one go, in files of 50 x 50 km that the list names (`signs`). The files say only what a sign says and where; the look is in the game, so a country can be given its own without touching the map. They lie in `release/signs` for now.
