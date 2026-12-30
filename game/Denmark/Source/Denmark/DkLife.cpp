@@ -1,4 +1,5 @@
 #include "DkLife.h"
+#include "DkDent.h"
 #include "DkNet.h"
 #include "DkGirl.h"
 #include "DkGeo.h"
@@ -49,12 +50,14 @@ void ADkGore::Tick(float Dt)
 }
 
 // ------------------------------------------------------------------ traffic
-ADkRoadCar::ADkRoadCar() { PrimaryActorTick.bCanEverTick = true; Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box")); SetRootComponent(Box); Box->SetCollisionProfileName(TEXT("BlockAllDynamic")); Box->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Box->SetCanEverAffectNavigation(false); }
+ADkRoadCar::ADkRoadCar() { PrimaryActorTick.bCanEverTick = true; Dents = CreateDefaultSubobject<UDkDents>(TEXT("Dents")); Box = CreateDefaultSubobject<UBoxComponent>(TEXT("Box")); SetRootComponent(Box); Box->SetCollisionProfileName(TEXT("BlockAllDynamic")); Box->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); Box->SetCanEverAffectNavigation(false); }
+void ADkRoadCar::NotifyHit(UPrimitiveComponent* My, AActor* Other, UPrimitiveComponent* OtherC, bool bSelf, FVector P, FVector N, FVector Imp, const FHitResult& H) { Super::NotifyHit(My, Other, OtherC, bSelf, P, N, Imp, H); if (bLoose) Dents->Feel(P, N, float(Imp.Size()) / FMath::Max(1.f, Mass)); }
 void ADkRoadCar::Build(int32 K, const FLinearColor& C)
 {
 	Kind = K; Colour = C; const FDkModel& k = FDkModel::Get(K); Half = k.HalfL; Wide = k.HalfW; const float lo = 26; Mid = (k.High + lo) / 2; Mass = k.Mass; Box->SetBoxExtent(FVector(Half - 4, Wide - 2, (k.High - lo) / 2 - 2));
 	auto Add = [&](const TCHAR* P, const FVector& O) { UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this); M->SetStaticMesh(Obj<UStaticMesh>(P)); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetupAttachment(Box); M->SetRelativeLocation(O); M->RegisterComponent(); return M; }; const FVector o(0, 0, -Mid); Part.Add(Add(k.Body, o)); if (k.Glass) Part.Add(Add(k.Glass, o));
 	const int32 slot = Part[0]->GetMaterialIndex(TEXT("Paint")); if (slot >= 0) if (UMaterialInterface* P = ADkCar::Paint(this, C, Part[0]->GetMaterial(slot))) Part[0]->SetMaterial(slot, P);
+	Dents->Parts({ Part[0], Part.Num() > 1 ? Part[1].Get() : nullptr });
 	for (int32 i = 0; i < 4; i++) { UStaticMeshComponent* M = Add(k.Wheel, o + FVector(i < 2 ? k.Front : k.Back, (i % 2 ? 1 : -1) * k.Track, k.R)); const float r = k.R / (k.WheelR > 0 ? k.WheelR : M->GetStaticMesh() ? M->GetStaticMesh()->GetBounds().BoxExtent.Z : 31); M->SetRelativeScale3D(FVector(r, k.WheelW, r)); M->SetRelativeRotation(FRotator(0, (i % 2 != 0) == (K != 2) ? 180 : 0, 0)); Wheel.Add(M); }
 }
 FTransform ADkRoadCar::Under() const { return FTransform(GetActorQuat(), GetActorLocation() - GetActorUpVector() * Mid); }
@@ -97,7 +100,7 @@ double ADkRoadCar::Road(const FVector2D& P) const
 { // the ground, or the deck of a bridge at about the present height
 	double g = Z; ADkWorld::Get(this)->Ground(P, g); FHitResult H; if (Z != 0 && FMath::Abs(Z - g) > .8 || Z != 0) { const FVector q = DkGeo::ToWorld(P.X, P.Y, Z); if (GetWorld()->LineTraceSingleByObjectType(H, q + FVector(0, 0, 130), q - FVector(0, 0, 200), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .8 && (H.ImpactPoint.Z / 100 > g + 1.2 || FMath::Abs(H.ImpactPoint.Z / 100 - g) < .4 || FMath::Abs(H.ImpactPoint.Z / 100 - Z) < .3 /* where a deck meets the ground */)) return H.ImpactPoint.Z / 100; /* the paving lies a little over the bare ground */ } return g;
 }
-void ADkRoadCar::Loosen() { if (bLoose) return; if (Engine) Engine->Stop(); if (Siren) { Siren->Stop(); Siren->DestroyComponent(); Siren = nullptr; } bLoose = true; Old = 0; const FDkModel& k = FDkModel::Get(Kind); TArray<USphereComponent*> Feet; /* it stands on its wheels, not on its belly */ for (int32 i = 0; i < 4; i++) { USphereComponent* Ft = NewObject<USphereComponent>(this); Ft->InitSphereRadius(k.R); Ft->SetupAttachment(Box); Ft->SetRelativeLocation(FVector(i < 2 ? k.Front : k.Back, (i % 2 ? 1 : -1) * (k.Track - 4), k.R - Mid)); Ft->SetCollisionEnabled(Box->GetCollisionEnabled()); Ft->SetCollisionObjectType(Box->GetCollisionObjectType()); Ft->SetCollisionResponseToChannels(Box->GetCollisionResponseToChannels()); Ft->RegisterComponent(); Feet.Add(Ft); } Box->SetSimulatePhysics(true); for (USphereComponent* Ft : Feet) Ft->WeldTo(Box); Box->SetMassOverrideInKg(NAME_None, Mass, true); Box->SetCenterOfMass(FVector(0, 0, -Mid * .35f)); Box->SetPhysicsLinearVelocity(GetActorForwardVector() * V * 100); Box->SetLinearDamping(.05f); Box->SetAngularDamping(.4f); Box->BodyInstance.SetMaxDepenetrationVelocity(400); }
+void ADkRoadCar::Loosen() { if (bLoose) return; if (Engine) Engine->Stop(); if (Siren) { Siren->Stop(); Siren->DestroyComponent(); Siren = nullptr; } bLoose = true; Old = 0; const FDkModel& k = FDkModel::Get(Kind); TArray<USphereComponent*> Feet; /* it stands on its wheels, not on its belly */ for (int32 i = 0; i < 4; i++) { USphereComponent* Ft = NewObject<USphereComponent>(this); Ft->InitSphereRadius(k.R); Ft->SetupAttachment(Box); Ft->SetRelativeLocation(FVector(i < 2 ? k.Front : k.Back, (i % 2 ? 1 : -1) * (k.Track - 4), k.R - Mid)); Ft->SetCollisionEnabled(Box->GetCollisionEnabled()); Ft->SetCollisionObjectType(Box->GetCollisionObjectType()); Ft->SetCollisionResponseToChannels(Box->GetCollisionResponseToChannels()); Ft->RegisterComponent(); Feet.Add(Ft); } Box->SetNotifyRigidBodyCollision(true); Box->SetSimulatePhysics(true); for (USphereComponent* Ft : Feet) Ft->WeldTo(Box); Box->SetMassOverrideInKg(NAME_None, Mass, true); Box->SetCenterOfMass(FVector(0, 0, -Mid * .35f)); Box->SetPhysicsLinearVelocity(GetActorForwardVector() * V * 100); Box->SetLinearDamping(.05f); Box->SetAngularDamping(.4f); Box->BodyInstance.SetMaxDepenetrationVelocity(400); }
 void ADkRoadCar::Hunt(const FVector2D& G) { Goal = G; if (bChase) return; bChase = true; Think = 1.5f; if (Edge >= 0 && !bLoose) Choose(); }
 void ADkRoadCar::FreeRun(bool b)
 {

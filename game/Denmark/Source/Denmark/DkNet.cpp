@@ -1,4 +1,5 @@
 #include "DkNet.h"
+#include "DkDent.h"
 #include "DkPlate.h"
 #include "ProceduralMeshComponent.h"
 #include "DkAnim.h"
@@ -47,7 +48,7 @@ static bool Good(const FDkState& S) { return S.Kind < 3 && S.CraftType < 4 && Go
 // ------------------------------------------------------------------ the others
 ADkGuest::ADkGuest()
 {
-	PrimaryActorTick.bCanEverTick = true; SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root"))); auto Abs = [&](USceneComponent* C) { C->SetupAttachment(RootComponent); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); };
+	PrimaryActorTick.bCanEverTick = true; Dents = CreateDefaultSubobject<UDkDents>(TEXT("Dents")); SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root"))); auto Abs = [&](USceneComponent* C) { C->SetupAttachment(RootComponent); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); };
 	auto Part = [&](const TCHAR* N, const FString& P, USceneComponent* To) { UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(N); C->SetupAttachment(To); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *P)); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); return C; };
 	auto Solid = [&](const TCHAR* N, const FVector& H) { UBoxComponent* B = CreateDefaultSubobject<UBoxComponent>(N); Abs(B); B->SetBoxExtent(H); B->SetCollisionProfileName(TEXT("BlockAllDynamic")); B->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); return B; };
 	CarBox = Solid(TEXT("CarBox"), FVector(231, 87, 31)); const FString K = TEXT("/Game/Vehicles/CLA/Import/cla/StaticMeshes/CLA_"); const FVector o(0, 0, -56); for (const TCHAR* N : { TEXT("Body"), TEXT("Glass") }) { auto* C = Part(*FString::Printf(TEXT("Car%s"), N), K + N + TEXT(".CLA_") + N, CarBox); C->SetRelativeLocation(o); CarM.Add(C); } for (int32 i = 0; i < 4; i++) { auto* C = Part(*FString::Printf(TEXT("Wheel%d"), i), K + TEXT("Wheel.CLA_Wheel"), CarBox); C->SetRelativeLocation(o + ADkCar::WheelAt(i)); CarM.Add(C); }
@@ -59,7 +60,13 @@ FColor ADkGuest::Colour() const { static const FColor C[] = { FColor(90, 200, 25
 FVector ADkGuest::Head() const { return S.Kind == 1 ? CarBox->GetComponentLocation() + FVector(0, 0, 130) : S.Kind == 2 ? CraftBox->GetComponentLocation() + FVector(0, 0, 220) : Cap->GetComponentLocation() + FVector(0, 0, 115); }
 void ADkGuest::Take(const FDkState& N)
 {
-	S = N; Got = FPlatformTime::Seconds(); bAny = true; Dress();
+	const FVector v0 = bAny && S.Kind == 1 ? V3(S.CarV) : FVector::ZeroVector; S = N; Got = FPlatformTime::Seconds(); bAny = true; Dress();
+	if (!(S.Flags & 16)) { if (Dents->Blows) Dents->Mend(); DentAt = 0; }
+	else
+	{ // where they were hit is seen from how their speed changed; one who comes with an old dent gets one in front
+		const FTransform X(FRotator(S.CarR[0], S.CarR[1], S.CarR[2])); const FDkModel& m = FDkModel::Get(S.Model); const FVector dv = v0.IsZero() ? FVector::ZeroVector : V3(S.CarV) - v0; if (!DentAt) DentAt = Got; const FVector d = X.InverseTransformVectorNoScale(dv).GetSafeNormal2D();
+		if (dv.Size2D() > 350) Dents->Blow(FVector(FMath::Clamp(-d.X * 1.4, -1., 1.) * m.HalfL, FMath::Clamp(-d.Y * 1.4, -1., 1.) * m.HalfW, 58), d, float(dv.Size2D())); else if (!Dents->Blows && Got > DentAt + 1) Dents->Blow(FVector(m.HalfL, 0, 58), FVector(-1, 0, 0), 600);
+	}
 	Figure();
 	const bool foot = S.Kind == 0, craft = S.Kind == 2; if (Man->IsVisible() != foot) { Man->SetVisibility(foot); Cap->SetCollisionEnabled(foot ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); } for (auto& L : Heads) L->SetVisibility((S.Flags & 4) != 0);
 	if (craft && Shown != S.CraftType) { Shown = S.CraftType; static const TCHAR* L[] = { TEXT("Plane"), TEXT("Motorboat"), TEXT("Sailboat"), TEXT("Dinghy") }; auto M = [](const TCHAR* n) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Craft/Import/craft/StaticMeshes/DK_%s.DK_%s"), n, n)); }; CraftM[0]->SetStaticMesh(M(L[Shown])); CraftM[1]->SetStaticMesh(Shown ? nullptr : M(TEXT("Disc"))); CraftBox->SetBoxExtent(Shown == 0 ? FVector(190, 60, 45) : Shown == 1 ? FVector(300, 105, 30) : Shown == 2 ? FVector(430, 130, 30) : FVector(195, 75, 30)); CraftBox->SetVisibility(true, true); CraftBox->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); CraftBox->SetWorldLocation(DkWire::Pos(S.C)); }
@@ -75,7 +82,7 @@ void ADkGuest::Dress()
 { // the model and colour they drive
 	const uint32 c = S.Col[0] | S.Col[1] << 8 | S.Col[2] << 16; const FString q = FDkPlate::Unpack(S.Plate); if (Look == S.Model && LookC == c && Plate == q) return; Plate = q; Look = S.Model; LookC = c; const FDkModel& m = FDkModel::Get(Look); auto L = [](const TCHAR* P) { return P ? LoadObject<UStaticMesh>(nullptr, P) : nullptr; }; MidZ = 56 + (m.High - 142) / 2; WheelR = m.R; CarBox->SetBoxExtent(FVector(m.HalfL, m.HalfW, MidZ - 25));
 	UStaticMesh* W = L(m.Wheel); CarM[0]->EmptyOverrideMaterials(); CarM[0]->SetStaticMesh(L(m.Body)); CarM[1]->SetStaticMesh(L(m.Glass)); if (Look != FDkModel::Own) { const int32 i = CarM[0]->GetMaterialIndex(TEXT("Paint")); if (i >= 0) CarM[0]->SetMaterial(i, ADkCar::Paint(this, FLinearColor(FColor(S.Col[0], S.Col[1], S.Col[2])), CarM[0]->GetMaterial(i))); }
-	const FVector o(0, 0, -MidZ); CarM[0]->SetRelativeLocation(o); CarM[1]->SetRelativeLocation(o); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, k = m.R / mr; for (int32 i = 0; i < 4; i++) { CarM[2 + i]->SetStaticMesh(W); CarM[2 + i]->SetRelativeScale3D(FVector(k, m.WheelW, k)); CarM[2 + i]->SetRelativeLocation(o + FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R)); } for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), 62 - MidZ)); FDkPlate::Mount(CarM[0], Look, Plate, false, Plates);
+	const FVector o(0, 0, -MidZ); CarM[0]->SetRelativeLocation(o); CarM[1]->SetRelativeLocation(o); const float mr = m.WheelR > 0 ? m.WheelR : W ? W->GetBounds().BoxExtent.Z : 31, k = m.R / mr; for (int32 i = 0; i < 4; i++) { CarM[2 + i]->SetStaticMesh(W); CarM[2 + i]->SetRelativeScale3D(FVector(k, m.WheelW, k)); CarM[2 + i]->SetRelativeLocation(o + FVector(i < 2 ? m.Front : m.Back, i % 2 ? m.Track : -m.Track, m.R)); } for (int32 i = 0; i < Heads.Num(); i++) Heads[i]->SetRelativeLocation(FVector(m.HalfL - 17, (i ? 1 : -1) * (m.HalfW - 17), 62 - MidZ)); Dents->Parts({ CarM[0], CarM[1] }); FDkPlate::Mount(CarM[0], Look, Plate, false, Plates);
 }
 void ADkGuest::Free()
 { // they climbed out: the craft now stands where they left it, for everybody
@@ -139,7 +146,7 @@ void ADkNet::Hit(int32 From, const FDkHit& H)
 void ADkNet::Mine(FDkState& S) const
 {
 	FMemory::Memzero(&S, sizeof S); S.Craft = -1; S.Look = FDkLook(); S.Model = FDkModel::Own; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (!PC) return; S.Look = PC->Look; FDkPlate::Pack(S.Plate, FDkPlate::Mine()); auto Rot = [](float* p, const FRotator& r) { p[0] = r.Pitch; p[1] = r.Yaw; p[2] = r.Roll; };
-	if (const ADkCar* C = PC->Car()) { S.Model = C->Model; const FColor c = C->Colour.ToFColor(true); S.Col[0] = c.R; S.Col[1] = c.G; S.Col[2] = c.B; DkWire::Set(S.Car, C->GetActorLocation()); Rot(S.CarR, C->GetActorRotation()); Put(S.CarV, C->GetVelocity()); S.Steer = FMath::Clamp(C->Wheels[0]->GetRelativeRotation().Yaw, -45.f, 45.f); if (C->Heads.Num() && C->Heads[0]->IsVisible()) S.Flags |= 4; } S.Kind = PC->InCar() ? 1 : PC->InCraft() ? 2 : 0;
+	if (const ADkCar* C = PC->Car()) { S.Model = C->Model; const FColor c = C->Colour.ToFColor(true); S.Col[0] = c.R; S.Col[1] = c.G; S.Col[2] = c.B; DkWire::Set(S.Car, C->GetActorLocation()); Rot(S.CarR, C->GetActorRotation()); Put(S.CarV, C->GetVelocity()); S.Steer = FMath::Clamp(C->Wheels[0]->GetRelativeRotation().Yaw, -45.f, 45.f); if (C->Heads.Num() > 1 && (C->Heads[0]->IsVisible() || C->Heads[1]->IsVisible())) S.Flags |= 4; if (C->Dents->Blows) S.Flags |= 16; } S.Kind = PC->InCar() ? 1 : PC->InCraft() ? 2 : 0;
 	if (const ACharacter* M = Cast<ACharacter>(PC->GetPawn())) { DkWire::Set(S.P, M->GetActorLocation()); Put(S.PV, M->GetVelocity()); S.Yaw = M->GetActorRotation().Yaw; if (const ADkCharacter* H = Cast<ADkCharacter>(M)) if (H->AirT > .22f) S.Flags |= 1; if (M->bIsCrouched) S.Flags |= 2; }
 	if (const ADkCraft* C = PC->InCraft()) { S.Craft = C->Id; const ADkBoat* B = Cast<ADkBoat>(C); S.CraftType = !B ? 0 : B->Kind == TEXT("sail") ? 2 : B->Kind == TEXT("dinghy") ? 3 : 1; DkWire::Set(S.C, C->GetActorLocation()); Rot(S.CR, C->GetActorRotation()); Put(S.CV, C->GetVelocity()); }
 }

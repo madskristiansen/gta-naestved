@@ -206,7 +206,7 @@ float ADkWorld::Topple(const FDkRam& R, float HalfLen)
 	for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++)
 	{
 		const FIntPoint K = c + FIntPoint(dx, dy); if (e.X < K.X * 500. - 12 || e.X > K.X * 500. + 512 || e.Y < K.Y * 500. - 12 || e.Y > K.Y * 500. + 512) continue; FDkLive* L = Tiles.Find(K); if (!L || L->Lod != 0) continue; bool any = false;
-		for (FDkPost& P : L->Posts) { if (P.bDown) continue; const FVector q = P.P - R.Pos; if (FMath::Abs(q.X) > 1200 || FMath::Abs(q.Y) > 1200) continue; const FVector z = DkPostSize(P.K); const double f = q | R.Dir, s = FMath::Abs(FVector::CrossProduct(R.Dir, q).Z); if (f < -HalfLen || f > HalfLen + z.X / 2 + v * .03 || s > R.Half + z.X / 2 || P.P.Z - R.Ground > 160 || R.Ground - P.P.Z > z.Y * P.S) continue; Kg += z.Z; any = true; Fallen.FindOrAdd(K).Add(P.Key()); Show(P, false); if (ADkWorks* O = ADkWorks::Get(this)) O->Fell(K, P.Key(), P.K, P.X(), R); }
+		for (FDkPost& P : L->Posts) { if (P.bDown) continue; const FVector q = P.P - R.Pos; if (FMath::Abs(q.X) > 1200 || FMath::Abs(q.Y) > 1200) continue; const FVector z = DkPostSize(P.K); const double f = q | R.Dir, s = FMath::Abs(FVector::CrossProduct(R.Dir, q).Z); if (f < -HalfLen || f > HalfLen + z.X / 2 + v * .03 || s > R.Half + z.X / 2 || P.P.Z - R.Ground > 160 || R.Ground - P.P.Z > z.Y * P.S) continue; Kg += z.Z; Struck = P.P; any = true; Fallen.FindOrAdd(K).Add(P.Key()); Show(P, false); if (ADkWorks* O = ADkWorks::Get(this)) O->Fell(K, P.Key(), P.K, P.X(), R); }
 		if (any) L->bStakes = true;
 	}
 	return Kg;

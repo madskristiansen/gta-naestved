@@ -22,7 +22,7 @@ python dev/dev.py test       # no Unreal needed, about 2 minutes, also run on ev
 4. Fix, repeat. Say only that something works when you have seen it work, and say what you did not check.
 
 A shot is `name:E,N,height over ground,direction,tilt,hour`, several separated by `;`. E and N are metres in EPSG:25832; direction is degrees clockwise from east (south is 90). `name:car,direction,distance,height,hour` looks at the player's car. Useful with it: `-DkNoHud`, `-DkWeather=clear`, `-DkFrom=E,N` (start there).
-Test switches that drive the game by themselves: `-DkPilot (the autopilot; -DkGoal=E,N, -DkBlock: a car in the lane, -DkShut: barriers down at first, -DkHalt=E,N -DkHold=s: stops there, -DkPress: the keys) -DkShip=s (moves the clock of the ships and their bridges; a round is 5400 s, the bridge opens at about 820 and 3074) -DkHedge -DkAboard -DkCars -DkCrash=60 -DkWalk -DkLife -DkPolice (with -DkCops: on foot) -DkWorks -DkJobs (-DkJobFrom=, -DkJobTo=: a part) -DkPark -DkZoo -DkBirds -DkDive (-DkFinds: pictures of all things on the bottom; both need -DkFrom= near water) -DkFly -DkPlates -DkSeats -DkSit (pictures with us in the car) -DkBots -DkLong=s (length of a -DkPilot run) -DkGeo (coordinates)`. The large map: `-DkAtlas=<address of an atlas.json> -DkAtlasDir=<where blocks are kept> -DkAtlasFresh`; `-DkOrigin=E,N -DkRegion= -DkData=` choose where Unreal's zero is and which map. Find what they do in `DkGame.cpp`. Give a new feature a switch of its own.
+Test switches that drive the game by themselves: `-DkPilot (the autopilot; -DkGoal=E,N, -DkBlock: a car in the lane, -DkShut: barriers down at first, -DkHalt=E,N -DkHold=s: stops there, -DkPress: the keys) -DkShip=s (moves the clock of the ships and their bridges; a round is 5400 s, the bridge opens at about 820 and 3074) -DkHedge -DkDent -DkAboard -DkCars -DkCrash=60 -DkWalk -DkLife -DkPolice (with -DkCops: on foot) -DkWorks -DkJobs (-DkJobFrom=, -DkJobTo=: a part) -DkPark -DkZoo -DkBirds -DkDive (-DkFinds: pictures of all things on the bottom; both need -DkFrom= near water) -DkFly -DkPlates -DkSeats -DkSit (pictures with us in the car) -DkBots -DkLong=s (length of a -DkPilot run) -DkGeo (coordinates)`. The large map: `-DkAtlas=<address of an atlas.json> -DkAtlasDir=<where blocks are kept> -DkAtlasFresh`; `-DkOrigin=E,N -DkRegion= -DkData=` choose where Unreal's zero is and which map. Find what they do in `DkGame.cpp`. Give a new feature a switch of its own.
 One game at a time: it takes about 5 GB of memory. Do not close a game the user is playing.
 
 ## Where things are
@@ -33,7 +33,7 @@ One game at a time: it takes about 5 GB of memory. Do not close a game the user 
 | `DkGeo` `DkWorld` `DkMesh` `DkNav` | coordinates, 500 m tiles streamed around the player, geometry, streets and routes |
 | `DkGame` | keys, HUD, map, test switches |
 | `DkPawns` `DkCraft` `DkAnim` `DkGirl` | cars and the player, planes and boats, movements, the companion |
-| `DkPilot` | the autopilot of the car |
+| `DkPilot` `DkDent` | the autopilot of the car, dents |
 | `DkAtlas` | the large map: blocks of 5 x 5 km fetched over the net |
 | `DkPeople` `DkPolice` `DkWorks` `DkTrain` `DkShip` `DkShops` `DkPark` `DkZoo` `DkBirds` `DkDive` `DkJobs` `DkWeather` `DkBots` | what lives in the world |
 | `DkNet` + `server/` | the shared world |
