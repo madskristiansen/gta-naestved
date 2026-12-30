@@ -216,3 +216,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Published: the way from Denmark to Barcelona, 1697 blocks, 3.4 GB, from the new address. Driven with the autopilot in pieces of 1-2 km: the German border, near Lyon, Le Perthus, into Barcelona. Not the whole way in one go.
 - No more roads with a belt around them: `pipeline/dkgeo/land.py` makes whole countries (`pipeline/atlas/land.json`), in squares of 100 x 100 km that hold the data of all countries that touch them, so a border is made once, with both sides. Under construction: Denmark, then Germany, Poland and Ukraine.
 - The main roads for finding the way are joined over side streets (`joined` in `atlas.py`): a third as many pieces, the same ways. Above 400,000 pieces the secondary roads are left out of the list. For all of Europe it still has to be split by place.
+
+## Status 2026-12-30, build 23
+All of Denmark is on the large map (6049 blocks with what was made on the way to Barcelona). Driven by the autopilot, 1 to 2 km each, without a collision: Storebælt (west bridge), Lillebælt, Aarhus, Aalborg south of the fjord, Esbjerg, North Zealand, Copenhagen, the border. **Not driven:** the Limfjord tunnel, the high bridge of Storebælt, the rest.
+Traffic, police and road workers are put on a street at a place measured along it (`FDkEdge::Spot`), no longer on the straight line between its ends: on a long bent bridge a car could appear inside the player's.

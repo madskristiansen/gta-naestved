@@ -136,7 +136,7 @@ void ADkPeople::Tick(float Dt)
 	int32 up = 0; for (const ADkPerson* A : All) up += A && !A->bDown; if (up >= 14 || All.Num() > 40) return; TArray<int32> E; W->Nav.EdgesNear(C, 110, E); if (!E.Num()) return;
 	for (int32 k = 0; k < 6; k++)
 	{
-		const int32 e = E[FMath::RandRange(0, E.Num() - 1)]; const FDkEdge& G = W->Nav.Edges[e]; if (G.Name.IsEmpty() || G.Len < 8 || G.Speed > 60 || G.Fast() || G.bRoundabout || G.P.Num() < 2) continue; const float s = FMath::FRandRange(0, G.Len); const double d = FVector2D::Distance(FMath::Lerp(G.P[0], G.P.Last(), s / G.Len), C); if (d > 120 || d < (bFirst ? 9 : 45)) continue;
+		const int32 e = E[FMath::RandRange(0, E.Num() - 1)]; const FDkEdge& G = W->Nav.Edges[e]; if (G.Name.IsEmpty() || G.Len < 8 || G.Speed > 60 || G.Fast() || G.bRoundabout || G.P.Num() < 2) continue; const float s = FMath::FRandRange(0, G.Len); const double d = FVector2D::Distance(G.Spot(s), C); if (d > 120 || d < (bFirst ? 9 : 45)) continue;
 		ADkPerson* A = GetWorld()->SpawnActor<ADkPerson>(); A->Setup(Next, Next, e, s, FMath::RandBool()); if (A->bStuck) { A->Destroy(); continue; } Next++; All.Add(A); if (All.Num() >= 14) { if (bFirst) UE_LOG(LogTemp, Display, TEXT("DK people: %d out walking"), All.Num()); bFirst = false; } return;
 	}
 }
