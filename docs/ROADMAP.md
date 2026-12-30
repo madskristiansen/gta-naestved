@@ -198,3 +198,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Not done: ferries, movable bridges outside Naestved, toll plazas, small tunnels.
 - The main roads of Denmark (E20, E45, E47, E55 and the ways from Naestved to them) are made: 513 blocks, 899 MB. Measured over all of them (`python -m dkgeo.check_decks`): 76 ends of long bridges and tunnels, all meet the ground within 1.2 m. Driven by the autopilot: Storebaelt (east bridge past the pylons, 600 m of the west bridge), Lillebaelt, the Guldborgsund and Limfjord tunnels. Seen in pictures only: Oeresund. Not looked at: the rest.
 - Known: where a ramp joins the motorway before the Limfjord tunnel the autopilot was once pushed into the bank; it freed itself.
+
+### Hedges, fences and the large map on M (2026-12-30)
+- A car goes through hedges and fences: they are pressed flat, leaves and slats fly, and the car loses a little speed (50 to 47 km/h through 15 pieces). Before, they were as hard as walls. Such a blow is sent to the others like one against a house; that has not been tried with two players yet. Walls and guard rails still stand. `-DkHedge` drives through one of each.
+- The map on M: Z shows all there is, the wheel is faster when zoomed out, towns have names, a click picks the town or the nearest main road. 13 ms a frame with all main roads of Denmark. The names of the big towns when zoomed all the way out need the next issue of the map.
+- Not done: a flattened hedge stands again when seen from more than 400 m; the car itself takes no dents yet.

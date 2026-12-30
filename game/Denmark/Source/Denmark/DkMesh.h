@@ -26,11 +26,12 @@ struct FDkSection
 };
 using FDkMeshes = TMap<EDkMat, FDkSection>;
 
+/** A piece of a hedge or a fence that a car can drive through: its foot from A to B (cm), height, and its vertices V0-V1 in the section Cell. */ struct FDkSoft { FVector3f A, B; float H = 0; int32 Cell = 0, V0 = 0, V1 = 0; bool bFence = false, bDown = false; FIntVector Key() const { return FIntVector(FMath::RoundToInt((A.X + B.X) / 20), FMath::RoundToInt((A.Y + B.Y) / 20), 10007); } };
 struct FDkInstance { FVector3f P; float Yaw = 0, S = 1; };
 /** Everything built off-thread for one tile at one detail level (0 = full, 1 = medium, 2 = far). */
 struct FDkBuilt
 {
-	FDkMeshes M, Kerbs; FDkSection Collision, Walls, Slopes; /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
+	FDkMeshes M, Kerbs; TArray<FDkSection> Soft; TArray<FDkSoft> Softs; static constexpr int32 Cells = 8; /* hedges, then fences, in Cells x Cells fields each, so that little has to be changed when something breaks */ FDkSection Collision, Walls, Slopes; /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
 	class UStaticMesh* Mesh = nullptr; TArray<EDkMat> Slots; int32 Tris = 0;
 };
 /** Lawn or meadow at this terrain class: height factor, 0 = no grass. Col gets the matching ground colour. */

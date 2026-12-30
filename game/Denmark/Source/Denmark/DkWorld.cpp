@@ -77,7 +77,7 @@ int32 ADkWorld::LodAt(double D, int32 Cur) { const double h = 40; if (D < 380 + 
 void ADkWorld::Tick(float Dt)
 {
 	Super::Tick(Dt); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { FRotator r; PC->GetPlayerViewPoint(View, r); if (const APawn* P = PC->GetPawn()) Vel = P->GetVelocity(); }
-	Swap(); GrowLawn(); if (static double Net = 0; (Net -= Dt) <= 0) { Net = .5; FDkAtlas::Get().Tick(this, DkGeo::ToEN(View), Ahead); } Scan -= Dt; if (Scan > 0) return; Scan = .1;
+	Swap(); GrowLawn(); Litter(Dt); if (static double Net = 0; (Net -= Dt) <= 0) { Net = .5; FDkAtlas::Get().Tick(this, DkGeo::ToEN(View), Ahead); } Scan -= Dt; if (Scan > 0) return; Scan = .1;
 	const FVector2D C = DkGeo::ToEN(View), A = DkGeo::ToEN(View + Vel * 3.0); const FIntPoint c(FMath::FloorToInt(C.X / 500), FMath::FloorToInt(C.Y / 500)); struct FJob { double Pri; FIntPoint K; int32 Lod; }; TArray<FJob> J;
 	auto Dist = [](const FVector2D& P, const FIntPoint& K) { const double dx = FMath::Max3(K.X * 500.0 - P.X, 0.0, P.X - (K.X + 1) * 500.0), dy = FMath::Max3(K.Y * 500.0 - P.Y, 0.0, P.Y - (K.Y + 1) * 500.0); return FMath::Sqrt(dx * dx + dy * dy); };
 	TArray<FVector2D> KP; for (const auto& Q : Keep) if (Q.IsValid()) KP.Add(DkGeo::ToEN(Q->GetActorLocation())); auto Held = [&](const FIntPoint& K) { for (const FVector2D& p : KP) if (Dist(p, K) < 120) return true; return false; };
@@ -138,7 +138,7 @@ UStaticMesh* ADkWorld::Prop(FName N)
 		M->CreateBodySetup(); UBodySetup* Q = M->GetBodySetup(); Q->RemoveSimpleCollision(); auto Bx = [&](const FVector& C, const FVector& E) { FKBoxElem X(E.X, E.Y, E.Z); X.Center = C; Q->AggGeom.BoxElems.Add(X); }; if (N == TEXT("bench")) Bx(FVector(0, 0, 45), FVector(180, 50, 85)); else Bx(FVector(0, 0, z.Y / 2), FVector(z.X, z.X, z.Y)); if (N == TEXT("lamp")) Bx(FVector(80, 0, 618), FVector(170, 24, 12)); if (N == TEXT("give_way") || N == TEXT("stop")) Bx(FVector(0, 0, 245), FVector(8, 80, 75)); Q->CollisionTraceFlag = CTF_UseSimpleAsComplex;
 	} PropMesh.Add(N, M); return M;
 }
-void ADkWorld::Drop(FDkLive& L) { L.Shell = L.Ground = L.Walls = nullptr; L.Stake = nullptr; L.Posts.Empty(); for (auto& C : L.Comps) if (C) C->DestroyComponent(); L.Comps.Empty(); L.Mesh = nullptr; L.Lod = -1; L.Tris = 0; }
+void ADkWorld::Drop(FDkLive& L) { L.Shell = L.Ground = L.Walls = nullptr; L.Stake = nullptr; L.SoftC = nullptr; L.Soft.Empty(); L.Softs.Empty(); L.bStakes = false; L.Posts.Empty(); for (auto& C : L.Comps) if (C) C->DestroyComponent(); L.Comps.Empty(); L.Mesh = nullptr; L.Lod = -1; L.Tris = 0; }
 
 static UProceduralMeshComponent* NewWalls(UObject* O, const FDkSection& S)
 {
@@ -185,18 +185,19 @@ void ADkWorld::Swap()
 bool ADkWorld::Room(const FVector& P) const { if (Houses.Num() + Swaps.Num() < MaxOpen) return true; double f = 0; for (const ADkHouse* H : Houses) if (H) f = FMath::Max(f, FVector::Dist2D(H->Middle(), View)); return FVector::Dist2D(P, View) + 5000 < f; }
 float ADkWorld::Ram(const FDkRam& R0, float HalfLen, int32& Bodies)
 {
-	Bodies = 0; FDkRam R = R0; const double v = R.Vel.Size2D() / 100; if (v < 1) return 0; double gz; if (Ground(DkGeo::ToEN(R.Pos), gz) && R.Ground / 100 > gz + 12) return 0; /* flying over the roofs */ R.Ahead = HalfLen + float(R.Vel.Size2D()) * .05f + 25; const FVector2D a = DkGeo::ToEN(R.Pos), d(R.Dir.X, -R.Dir.Y), b = a + d * (HalfLen / 100 + 6 + v * 1.8);
+	Bodies = 0; FDkRam R = R0; const double v = R.Vel.Size2D() / 100; const float So = Plough(R0, HalfLen); if (So > 0) if (ADkNet* N = ADkNet::Get(this)) N->Broke(R0, HalfLen); if (v < 1) return So; double gz; if (Ground(DkGeo::ToEN(R.Pos), gz) && R.Ground / 100 > gz + 12) return So; /* flying over the roofs */ R.Ahead = HalfLen + float(R.Vel.Size2D()) * .05f + 25; const FVector2D a = DkGeo::ToEN(R.Pos), d(R.Dir.X, -R.Dir.Y), b = a + d * (HalfLen / 100 + 6 + v * 1.8);
 	if (v > 4) for (const FVector2D& q : { a, b })
 	{ // a house in the way within the next second or so: get its breakable version ready
 		const FIntPoint K(FMath::FloorToInt(q.X / 500), FMath::FloorToInt(q.Y / 500)); const FDkLive* L = Tiles.Find(K); if (!L || !L->Data) continue; const FVector2f o(K.X * 500.f, K.Y * 500.f); const FVector2D A(a.X - K.X * 500.0, a.Y - K.Y * 500.0), B(b.X - K.X * 500.0, b.Y - K.Y * 500.0), n(-d.Y, d.X); for (double s : { 0., .85, -.85 }) { float t; const int32 i = DkHitBuilding(*L->Data, FVector2f(A + n * s), FVector2f(B + n * s), t); if (i >= 0) { if (!Broken.FindRef(K).Contains(i)) Open(K, i, R.Pos + R.Dir * (t * (b - a).Size() * 100)); break; } }
 	}
-	float Kg = 0; for (ADkHouse* H : Houses) if (H) { int32 n = 0; Kg += H->Smash(R, v > 5, n); Bodies += n; } if (Kg > 0) if (ADkNet* N = ADkNet::Get(this)) N->Broke(R0, HalfLen); return Kg;
+	float Kg = So; for (ADkHouse* H : Houses) if (H) { int32 n = 0; Kg += H->Smash(R, v > 5, n); Bodies += n; } if (Kg > So) if (ADkNet* N = ADkNet::Get(this)) N->Broke(R0, HalfLen); return Kg;
 }
 
 void ADkWorld::Show(FDkPost& P, bool bUp) { P.bDown = !bUp; if (UHierarchicalInstancedStaticMeshComponent* H = P.H.Get()) { FTransform X = P.X(); if (!bUp) X.SetScale3D(FVector(.001)); H->UpdateInstanceTransform(P.I, X, true, true, true); } }
 void ADkWorld::Stakes(FDkLive& L, const FIntPoint& K)
 { // only people on foot are stopped by them
 	FDkSection S; const FVector o = DkGeo::ToWorld(K.X * 500.0, K.Y * 500.0, 0); for (const FDkPost& P : L.Posts) if (!P.bDown) { const FVector z = DkPostSize(P.K); const FVector3f p((P.P - o) / 100); const float h = float(z.Y) / 200 * P.S; S.Box(FVector3f(p.X, -p.Y, p.Z + FMath::Min(h, 1.1f)), FVector3f(z.X / 200 + .01f, z.X / 200 + .01f, FMath::Min(h, 1.1f)), 0, FColor::White); }
+	for (const FDkSoft& Q : L.Softs) if (!Q.bDown) { const FVector3f a(Q.A.X / 100, -Q.A.Y / 100, Q.A.Z / 100), b(Q.B.X / 100, -Q.B.Y / 100, Q.B.Z / 100), h(0, 0, Q.H / 100); FVector3f n = FVector3f::CrossProduct(FVector3f(0, 0, 1), b - a).GetSafeNormal(); const float w = Q.bFence ? .03f : .36f; for (int32 s = -1; s <= 1; s += 2) S.Quad(a + n * (s * w), b + n * (s * w), b + n * (s * w) + h, a + n * (s * w) + h, n * s, FColor::White); }
 	if (!S.I.Num()) { if (L.Stake) L.Stake->ClearAllMeshSections(); return; } if (!L.Stake) { UProceduralMeshComponent* C = NewWalls(this, S); C->SetCollisionResponseToAllChannels(ECR_Ignore); C->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block); C->SetupAttachment(RootComponent); C->SetWorldLocation(o); C->RegisterComponent(); L.Comps.Add(C); L.Stake = C; } FillWalls(L.Stake, S);
 }
 float ADkWorld::Topple(const FDkRam& R, float HalfLen)
@@ -206,11 +207,48 @@ float ADkWorld::Topple(const FDkRam& R, float HalfLen)
 	{
 		const FIntPoint K = c + FIntPoint(dx, dy); if (e.X < K.X * 500. - 12 || e.X > K.X * 500. + 512 || e.Y < K.Y * 500. - 12 || e.Y > K.Y * 500. + 512) continue; FDkLive* L = Tiles.Find(K); if (!L || L->Lod != 0) continue; bool any = false;
 		for (FDkPost& P : L->Posts) { if (P.bDown) continue; const FVector q = P.P - R.Pos; if (FMath::Abs(q.X) > 1200 || FMath::Abs(q.Y) > 1200) continue; const FVector z = DkPostSize(P.K); const double f = q | R.Dir, s = FMath::Abs(FVector::CrossProduct(R.Dir, q).Z); if (f < -HalfLen || f > HalfLen + z.X / 2 + v * .03 || s > R.Half + z.X / 2 || P.P.Z - R.Ground > 160 || R.Ground - P.P.Z > z.Y * P.S) continue; Kg += z.Z; any = true; Fallen.FindOrAdd(K).Add(P.Key()); Show(P, false); if (ADkWorks* O = ADkWorks::Get(this)) O->Fell(K, P.Key(), P.K, P.X(), R); }
-		if (any) Stakes(*L, K);
+		if (any) L->bStakes = true;
 	}
 	return Kg;
 }
-void ADkWorld::Raise(const FIntPoint& K, const FIntVector& Key) { if (TSet<FIntVector>* F = Fallen.Find(K)) F->Remove(Key); if (FDkLive* L = Tiles.Find(K)) { bool any = false; for (FDkPost& P : L->Posts) if (P.bDown && P.Key() == Key) { Show(P, true); any = true; } if (any && L->Lod == 0) Stakes(*L, K); } }
+void ADkWorld::Flat(FDkLive& L, FDkSoft& Q)
+{ // pressed to the ground: a low rest of it stays
+	Q.bDown = true; FDkSection& S = L.Soft[Q.Cell]; const FVector3f d = Q.B - Q.A; const float l = FMath::Max(1.f, d.X * d.X + d.Y * d.Y); for (int32 i = Q.V0; i < Q.V1; i++) { FVector3f& p = S.P[i]; const float z = Q.A.Z + d.Z * FMath::Clamp(((p.X - Q.A.X) * d.X + (p.Y - Q.A.Y) * d.Y) / l, 0.f, 1.f); p.Z = z + 10 + (p.Z - z - 10) * (p.Z > z + 10 ? .07f : 1.f); }
+}
+float ADkWorld::Plough(const FDkRam& R, float HalfLen)
+{
+	const double v = R.Vel.Size2D(); if (v < 25) return 0; float Kg = 0; const FVector2D e = DkGeo::ToEN(R.Pos); const FIntPoint c(FMath::FloorToInt(e.X / 500), FMath::FloorToInt(e.Y / 500)); FRandomStream Rnd(FMath::Rand());
+	for (int32 dy = -1; dy <= 1; dy++) for (int32 dx = -1; dx <= 1; dx++)
+	{
+		const FIntPoint K = c + FIntPoint(dx, dy); if (e.X < K.X * 500. - 12 || e.X > K.X * 500. + 512 || e.Y < K.Y * 500. - 12 || e.Y > K.Y * 500. + 512) continue; FDkLive* L = Tiles.Find(K); if (!L || L->Lod != 0 || !L->SoftC) continue; const FVector o = DkGeo::ToWorld(K.X * 500.0, K.Y * 500.0, 0); const FVector3f q(R.Pos - o), D(R.Dir); TSet<int32> Ch;
+		for (FDkSoft& Q : L->Softs)
+		{
+			if (Q.bDown || FMath::Abs(Q.A.X - q.X) > 1100 || FMath::Abs(Q.A.Y - q.Y) > 1100) continue; bool hit = false; for (int32 i = 0; i <= 6 && !hit; i++) { const FVector3f p = FMath::Lerp(Q.A, Q.B, i / 6.f) - q; const double f = p | D, s = FMath::Abs(D.X * p.Y - D.Y * p.X), w = Q.bFence ? 4 : 36; hit = f > -HalfLen && f < HalfLen + w + v * .03 && s < R.Half + 6; }
+			if (!hit) continue; const FVector m = o + FVector((Q.A + Q.B) / 2); if (m.Z - R.Ground > 160 || R.Ground - m.Z > Q.H) continue;
+			Kg += Q.bFence ? 10 : 16; Fallen.FindOrAdd(K).Add(Q.Key()); Ch.Add(Q.Cell); Flat(*L, Q); Ploughed++; const FVector u = FVector(Q.B - Q.A); if (FVector::DistSquared(m, View) < 1.5e8) for (int32 i = 0; i < (Q.bFence ? 5 : 14); i++)
+			{ FBit& B = Bits.AddDefaulted_GetRef(); B.K = Q.bFence; B.P = m + u * Rnd.FRandRange(-.5f, .5f) + FVector(0, 0, Q.H * Rnd.FRandRange(.2f, 1.f)); B.V = R.Vel * Rnd.FRandRange(.25f, .85f) + FVector(Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1), Rnd.FRandRange(.2f, 1.3f)) * FMath::Min(420., 120 + v * .3); B.W = FVector(Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1)) * 500; B.R = FRotator(Rnd.FRandRange(-90, 90), Rnd.FRandRange(0, 360), 0); B.S = Rnd.FRandRange(.6f, 1.4f); B.T = 0; }
+		}
+		for (int32 i : Ch) { const FDkSection& S = L->Soft[i]; TArray<FVector> V, N; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); } TArray<FVector2D> U; for (const FVector2f& x : S.UV) U.Add(FVector2D(x)); TArray<FProcMeshTangent> G; for (const FVector3f& x : S.T) G.Add(FProcMeshTangent(FVector(x), false)); L->SoftC->UpdateMeshSection(i, V, N, U, S.C, G); L->bStakes = true; }
+	}
+	if (Bits.Num() > 500) Bits.RemoveAt(0, Bits.Num() - 500); if (Kg > 0) UE_LOG(LogTemp, Display, TEXT("DK hedge: %.0f kg, %d pieces so far, %.0f km/h"), Kg, Ploughed, v * .036); return Kg;
+}
+void ADkWorld::Litter(float Dt)
+{ // leaves and slats in the air, then on the ground for a while; and what has fallen stops nobody any more
+	static double Next = 0; if ((Next -= Dt) <= 0) { Next = .5; for (auto& T : Tiles) if (T.Value.bStakes && T.Value.Lod == 0) { T.Value.bStakes = false; Stakes(T.Value, T.Key); } }
+	if (!Bits.Num() && !(BitC[0] && (BitC[0]->GetInstanceCount() || BitC[1]->GetInstanceCount()))) return;
+	if (!BitC[0]) for (int32 i = 0; i < 2; i++) { UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(this); I->SetMobility(EComponentMobility::Movable); I->SetStaticMesh(Prop(i ? TEXT("slat") : TEXT("twig"))); I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetVisibleInRayTracing(false); I->SetupAttachment(RootComponent); I->RegisterComponent(); BitC[i] = I; }
+	Dt = FMath::Min(Dt, .05f); TArray<FTransform> X[2]; for (int32 i = Bits.Num(); i--;)
+	{
+		FBit& B = Bits[i]; B.T += Dt; if (B.T > 25) { Bits.RemoveAtSwap(i); continue; } if (!B.V.IsZero()) { B.V.Z -= 981 * Dt; B.V *= FMath::Exp(-(B.K ? .4f : 2.2f) * Dt); B.P += B.V * Dt; B.R += FRotator(B.W.X, B.W.Y, B.W.Z) * Dt; double z; if (Ground(DkGeo::ToEN(B.P), z) && B.P.Z < z * 100 + (B.K ? 3 : 7)) { B.P.Z = z * 100 + (B.K ? 3 : 7); if (B.V.Size() < 160) { B.V = FVector::ZeroVector; if (B.K) B.R = FRotator(0, B.R.Yaw, 0); } else B.V *= FVector(.55, .55, -.2); } }
+		X[B.K].Add(FTransform(B.R, B.P, FVector(B.S * FMath::Clamp((25 - B.T) / 3, .01f, 1.f))));
+	}
+	for (int32 i = 0; i < 2; i++) { if (BitC[i]->GetInstanceCount() != X[i].Num()) { BitC[i]->ClearInstances(); if (X[i].Num()) BitC[i]->AddInstances(X[i], false, true); } else if (X[i].Num()) BitC[i]->BatchUpdateInstancesTransforms(0, X[i], true, true, true); }
+}
+bool ADkWorld::FindSoft(const FVector& Near, bool bFence, FVector& P, FVector& Across) const
+{
+	double b = 1e18; for (const auto& T : Tiles) if (T.Value.Lod == 0) { const FVector o = DkGeo::ToWorld(T.Key.X * 500.0, T.Key.Y * 500.0, 0); for (const FDkSoft& Q : T.Value.Softs) if (!Q.bDown && Q.bFence == bFence) { const FVector m = o + FVector((Q.A + Q.B) / 2); const double d = FVector::DistSquared2D(m, Near); if (d < b) { b = d; P = m; Across = FVector::CrossProduct(FVector::UpVector, FVector(Q.B - Q.A)).GetSafeNormal2D(); } } } return b < 1e17;
+}
+void ADkWorld::Raise(const FIntPoint& K, const FIntVector& Key) { if (TSet<FIntVector>* F = Fallen.Find(K)) F->Remove(Key); if (FDkLive* L = Tiles.Find(K)) { bool any = false; for (FDkPost& P : L->Posts) if (P.bDown && P.Key() == Key) { Show(P, true); any = true; } if (any && L->Lod == 0) L->bStakes = true; } }
 bool ADkWorld::FindPost(FName N, const FVector& Near, double Min, FVector& P, FVector& Along) const
 {
 	double b = 1e18; for (const auto& T : Tiles) if (T.Value.Lod == 0) for (const FDkPost& p : T.Value.Posts) if (p.K == N && !p.bDown) { const double d = FVector::Dist2D(p.P, Near); if (d < Min || d >= b) continue; const FVector2D e = DkGeo::ToEN(p.P); const int32 i = Nav.Nearest(e, FVector2D::ZeroVector, 15, true, true); if (i < 0 || Nav.Edges[i].Len < 30) continue; const FDkEdge& E = Nav.Edges[i]; double m = 1e18; FVector2D u(1, 0); for (int32 k = 0; k + 1 < E.P.Num(); k++) { const double q = FMath::PointDistToSegment(FVector(e, 0), FVector(E.P[k], 0), FVector(E.P[k + 1], 0)); if (q < m) { m = q; u = (E.P[k + 1] - E.P[k]).GetSafeNormal(); } } b = d; P = p.P; Along = FVector(u.X, -u.Y, 0); } return b < 1e17;
@@ -234,6 +272,15 @@ void ADkWorld::Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSha
 		TArray<FVector> V; V.Reserve(B->Collision.P.Num()); for (const FVector3f& p : B->Collision.P) V.Add(FVector(p)); P->CreateMeshSection(0, V, B->Collision.I, {}, {}, {}, {}, true); L->Ground = P; P->ComponentTags.Add(TEXT("ground")); if (UProceduralMeshComponent* Q = NewWalls(this, B->Walls)) { Add(Q); FillWalls(Q, B->Walls); L->Walls = Q; }
 	}
 	for (int32 i = 0; i < 2; i++) if (Keep2[i]) Fading.Add({ Keep2[i], Lod == 0 ? Cast<UProceduralMeshComponent>((i ? L->Walls : L->Ground).Get()) : nullptr, FPlatformTime::Seconds() });
+	if (Lod == 0 && B->Softs.Num())
+	{
+		L->Soft = MoveTemp(B->Soft); L->Softs = MoveTemp(B->Softs); if (const TSet<FIntVector>* Fa = Fallen.Find(K)) for (FDkSoft& Q : L->Softs) if (Fa->Contains(Q.Key())) Flat(*L, Q);
+		UProceduralMeshComponent* P = NewObject<UProceduralMeshComponent>(this); P->SetCollisionEnabled(ECollisionEnabled::NoCollision); Add(P); L->SoftC = P; for (int32 i = 0; i < L->Soft.Num(); i++) if (const FDkSection& S = L->Soft[i]; S.I.Num())
+		{
+			TArray<FVector> V, N; TArray<FVector2D> U; TArray<FProcMeshTangent> G; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); U.Reserve(S.P.Num()); G.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); U.Add(FVector2D(S.UV[j])); G.Add(FProcMeshTangent(FVector(S.T[j]), false)); }
+			P->CreateMeshSection(i, V, S.I, N, U, S.C, G, false); P->SetMaterial(i, Mat(i < FDkBuilt::Cells * FDkBuilt::Cells ? EDkMat::Hedge : EDkMat::Wood));
+		}
+	}
 	if (Lod == 0) Stakes(*L, K);
 	MaxFinishMs = FMath::Max(MaxFinishMs, (FPlatformTime::Seconds() - t) * 1000);
 }

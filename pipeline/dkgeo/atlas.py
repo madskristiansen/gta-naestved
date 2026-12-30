@@ -438,7 +438,7 @@ def mainfile(plan, S, far):
             if (int(m.x // TILE), int(m.y // TILE)) not in far: continue
             keep = [i for i in range(a, b + 1) if i in (a, b)] if b - a == 1 else simple(xy, a, b); P = [q(ll[i]) for i in keep]; d = [w for u, x in zip(P, P[1:-1]) for w in (x[0] - u[0], x[1] - u[1])]
             E.append([nid(int(n[a]), ll[a]), nid(int(n[b]), ll[b]), cl.index(t["highway"]), int(v), one, names.setdefault(t.get("name") or t.get("ref", ""), len(names)), round(l.length), d])
-    seen = [x for x in S["town"] if x[3] != "hamlet"]; XY = en(np.array([x[1:3] for x in seen])); T_ = [[x[0], round(x[2] * 1e5), round(x[1] * 1e5)] for x, c in zip(seen, XY) if (int(c[0] // TILE), int(c[1] // TILE)) in far]
+    seen = [x for x in S["town"] if x[3] != "hamlet"]; XY = en(np.array([x[1:3] for x in seen])); T_ = [[x[0], round(x[2] * 1e5), round(x[1] * 1e5), {"city": 3, "town": 2, "village": 1}.get(x[3], 0)] for x, c in zip(seen, XY) if (int(c[0] // TILE), int(c[1] // TILE)) in far]
     (OUT / "main").mkdir(parents=True, exist_ok=True); (OUT / "main" / f"{plan}.json.gz").write_bytes(gz(dict(nodes=N, edges=E, names=list(names), classes=cl, towns=T_))); say("main roads:", len(E), "pieces,", len(T_), "towns")
 
 

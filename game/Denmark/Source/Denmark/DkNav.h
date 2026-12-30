@@ -4,7 +4,7 @@
 struct FDkEdge { int32 A, B; FString Name, Cls; int32 Speed = 50, OneWay = 0; bool bCar = false, bRoundabout = false, bMain = false, bFrom = false, bTo = false, bFar = false /* known only as a line on the large map */; float Len = 0, Width = 5; TArray<FVector2D> P; TArray<FVector2f> Deck; /* a long bridge or a tunnel: metres along it, height */ bool bTunnel = false;
 	/** No place for people on foot. */ bool Fast() const { return Cls.StartsWith(TEXT("motorway")) || Cls.StartsWith(TEXT("trunk")); }
 	/** Metres from the middle of a one-way road to the middle of its right-hand lane; as wide as the pipeline paints it (roads.py: width, markings). */ float Right() const { const int32 n = bRoundabout || Cls == TEXT("service") ? 1 : FMath::Max(1, FMath::RoundToInt32((Width - 1) / 3.4f)); return (n - 1) * .5f * (Width - .8f) / n; } };
-struct FDkPlace { FString Label; FVector2D EN; }; struct FDkTown { FString N; FVector2D P; double R; };
+struct FDkPlace { FString Label; FVector2D EN; int32 Size = 0; /* 3 city, 2 town, 1 village */ }; struct FDkTown { FString N; FVector2D P; double R; };
 /** Roads and places of one piece of the map, read on any thread; Id are the junctions' OSM numbers. */
 struct FDkNavPart { TArray<int64> Id; TArray<FVector> Nodes; TArray<FDkEdge> Edges; TArray<FDkPlace> Places; TArray<FDkTown> Towns; TArray<FIntPoint> Tiles; void Read(const TSharedPtr<class FJsonObject>& Nav, const TSharedPtr<class FJsonObject>& Find); /** The main roads of all there is, in degrees. */ void ReadFar(const TSharedPtr<class FJsonObject>& J); };
 
@@ -20,7 +20,7 @@ public:
 	bool Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PathEdges, float& Metres, float& Seconds, bool* bFar = nullptr, bool bLines = false /* the first and last piece may be a line of the large map even where the road itself is here */) const; // bFar: part of it leads over roads that are not here yet
 	/** Which road to take from a junction towards a place, by time; Came: the road one comes from, turning round costs extra. Sec: the time it takes. */ int32 Toward(int32 Node, int32 Came, const FVector2D& To, float* Sec = nullptr) const;
 	TArray<FDkPlace> Search(const FString& Q, int32 Max) const;
-	/** Main roads of the whole world map, for planning beyond what is loaded. */ void AddFar(const FDkNavPart& N); void FarNear(const FVector2D& EN, float R, TArray<int32>& OutE) const; int32 FarEdges = 0;
+	/** Main roads of the whole world map, for planning beyond what is loaded. */ void AddFar(const FDkNavPart& N); void FarNear(const FVector2D& EN, float R, TArray<int32>& OutE) const; int32 FarEdges = 0; /** Towns of the large map, the biggest first. */ TArray<FDkPlace> Big;
 	/** Inside a road tunnel; Z in metres. */ bool Tunnel(const FVector2D& EN, double Z) const;
 	void EdgesNear(const FVector2D& EN, float R, TArray<int32>& OutE) const;
 private:

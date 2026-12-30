@@ -340,14 +340,16 @@ static void Lines(const FDkTile& T, int32 Lod, FDkBuilt& O)
 				for (int32 q = 0; q < k; q++) { V3 e = FMath::Lerp(a, b, (float)q / k), f = FMath::Lerp(a, b, (float)(q + 1) / k); e.Z = Lie(e); f.Z = Lie(f); for (int32 s = -1; s <= 1; s += 2) { const V3 o = n * (s * .7175f), g = n * .035f; M.Quad(e + o - g, f + o - g, f + o + g, e + o + g, z, S(150, 146, 140)); for (int32 j = -1; j <= 1; j += 2) M.Quad(e + o + g * j, f + o + g * j, f + o + g * j - z * .14f, e + o + g * j - z * .14f, n * j, S(96, 66, 48)); } }
 				for (float q = 0; q < L0; q += .6f) { V3 e = FMath::Lerp(a, b, q / L0); e.Z = Lie(e) - .11f; if (e.Z < Bed(e) + .1f) continue; C.Box(e, V3(.13f, 1.25f, .05f), A, S(136, 132, 124)); } continue;
 			}
-			const int32 k = FMath::Max(1, FMath::CeilToInt(L0 / 3)); const bool hedge = K == TEXT("hedge"); const float w = hedge ? .36f : K == TEXT("fence") ? .03f : .14f; FDkSection& M = O.M.FindOrAdd(hedge ? EDkMat::Hedge : K == TEXT("fence") ? EDkMat::Wood : K == TEXT("guard_rail") ? EDkMat::Metal : EDkMat::Brick);
+			const bool hedge = K == TEXT("hedge"), soft = Lod == 0 && (hedge || K == TEXT("fence")); /* gives way to a car: ADkWorld::Plough */ const int32 k = FMath::Max(1, FMath::CeilToInt(L0 / (soft ? 2 : 3))); const float w = hedge ? .36f : K == TEXT("fence") ? .03f : .14f; if (soft && !O.Soft.Num()) O.Soft.SetNum(2 * FDkBuilt::Cells * FDkBuilt::Cells); FDkSection& M0 = O.M.FindOrAdd(hedge ? EDkMat::Hedge : K == TEXT("fence") ? EDkMat::Wood : K == TEXT("guard_rail") ? EDkMat::Metal : EDkMat::Brick);
 			const uint32 hs = GetTypeHash(p[0]->AsArray()[0]->AsNumber()); const FColor c = hedge ? S(62, 82, 38, .8f + (hs % 40) / 100.f) : K == TEXT("fence") ? (hs % 3 ? S(110, 88, 66) : S(60, 56, 52)) : K == TEXT("guard_rail") ? S(150, 152, 152) : S(140, 80, 60);
 			for (int32 q = 0; q < k; q++)
 			{
 				V3 e = FMath::Lerp(a, b, (float)q / k), f = FMath::Lerp(a, b, (float)(q + 1) / k); e.Z = T.Height(e.X, e.Y) - .1f; f.Z = T.Height(f.X, f.Y) - .1f; const float he = h + .1f + (hedge ? .06f * FMath::Sin(e.X * 2.1f + e.Y * 1.7f) : 0), hf = h + .1f + (hedge ? .06f * FMath::Sin(f.X * 2.1f + f.Y * 1.7f) : 0); const float tw = hedge ? w * .8f : w;
+				const V3 md = (e + f) / 2; auto Ce = [](float x) { return FMath::Clamp(int32(x / 500 * FDkBuilt::Cells), 0, FDkBuilt::Cells - 1); }; const int32 cell = (hedge ? 0 : FDkBuilt::Cells * FDkBuilt::Cells) + Ce(md.Y) * FDkBuilt::Cells + Ce(md.X); FDkSection& M = soft ? O.Soft[cell] : M0; const int32 v0 = M.P.Num();
 				const V2 o(q * L0 / k, 0); for (int32 s = -1; s <= 1; s += 2) M.Quad(e + n * (s * w), f + n * (s * w), f + n * (s * tw) + z * hf, e + n * (s * tw) + z * he, n * s, c, o); M.Quad(e - n * tw + z * he, f - n * tw + z * hf, f + n * tw + z * hf, e + n * tw + z * he, z, c, o);
-				if (q == 0 && i == 0) M.Quad(e - n * w, e + n * w, e + n * tw + z * he, e - n * tw + z * he, -d, c); if (q == k - 1 && i == p.Num() - 2) M.Quad(f - n * w, f + n * w, f + n * tw + z * hf, f - n * tw + z * hf, d, c);
-				if (Lod == 0) for (int32 s = -1; s <= 1; s += 2) O.Collision.Quad(e + n * (s * w), f + n * (s * w), f + n * (s * w) + z * hf, e + n * (s * w) + z * he, n * s, c);
+				if (soft || (q == 0 && i == 0)) M.Quad(e - n * w, e + n * w, e + n * tw + z * he, e - n * tw + z * he, -d, c); if (soft || (q == k - 1 && i == p.Num() - 2)) M.Quad(f - n * w, f + n * w, f + n * tw + z * hf, f - n * tw + z * hf, d, c);
+				if (soft) { FDkSoft& Q = O.Softs.AddDefaulted_GetRef(); Q.A = V3(e.X * 100, -e.Y * 100, e.Z * 100); Q.B = V3(f.X * 100, -f.Y * 100, f.Z * 100); Q.H = (he + hf) * 50; Q.Cell = cell; Q.V0 = v0; Q.V1 = M.P.Num(); Q.bFence = !hedge; }
+				else if (Lod == 0) for (int32 s = -1; s <= 1; s += 2) O.Collision.Quad(e + n * (s * w), f + n * (s * w), f + n * (s * w) + z * hf, e + n * (s * w) + z * he, n * s, c);
 			}
 		}
 	}
@@ -463,6 +465,11 @@ void DkBuildProp(FName KindN, FDkMeshes& M)
 			auto Q = [&](const V3& q, float k, float v) { return G.Vert(q, n, V2(0, v), FColor(uint8(t * k), uint8(255 * k), uint8(t * k * .9f), uint8(255 * v))); }; const int32 A = Q(p - s, .55f, 0), B = Q(p + s, .55f, 0), C = Q(p - s * .8f + d * .35f + z * h * .6f, .85f, .5f), D = Q(p + s * .8f + d * .35f + z * h * .6f, .85f, .5f), E = Q(p + d + z * h, 1, 1); G.Tri(A, B, C); G.Tri(B, D, C); G.Tri(C, D, E);
 		}
 		return;
+	}
+	if (K == TEXT("twig") || K == TEXT("slat"))
+	{ // what flies about when a car goes through a hedge or a fence
+		if (K == TEXT("slat")) { M.FindOrAdd(EDkMat::Wood).Box(V3(0, 0, 0), V3(.5f, .05f, .012f), 0, S(104, 84, 64), true); return; }
+		FDkSection& L = M.FindOrAdd(EDkMat::Leaves); for (int32 i = 0; i < 3; i++) { const float a = i * 1.05f; const V3 r(FMath::Cos(a), FMath::Sin(a), 0); Card(L, V3(0, 0, 0), r * .17f, (z + V3(-r.Y, r.X, 0) * .5f).GetSafeNormal() * .17f, z, S(62, 84, 38, R.FRandRange(.8f, 1.2f))); } return;
 	}
 	if (K.StartsWith(TEXT("tree")))
 	{

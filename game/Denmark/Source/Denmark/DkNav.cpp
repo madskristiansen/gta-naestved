@@ -34,7 +34,7 @@ void FDkNavPart::ReadFar(const TSharedPtr<FJsonObject>& J)
 		const auto& a = v->AsArray(); auto N = [&](int32 i) { return a[i]->AsNumber(); }; FDkEdge& E = Edges.AddDefaulted_GetRef(); E.A = int32(N(0)); E.B = int32(N(1)); E.Cls = Cls[int32(N(2))]; E.Speed = int32(N(3)); E.OneWay = int32(N(4)); E.Name = Names[int32(N(5))]; E.Len = N(6); E.Width = 8; E.bFar = true;
 		const auto& n = J->GetArrayField(TEXT("nodes"))[E.A]->AsArray(); double la = n[1]->AsNumber(), lo = n[2]->AsNumber(); E.P.Add(FVector2D(Nodes[E.A])); const auto& p = a[7]->AsArray(); for (int32 i = 0; i + 1 < p.Num(); i += 2) { la += p[i]->AsNumber(); lo += p[i + 1]->AsNumber(); E.P.Add(P(la, lo)); } E.P.Add(FVector2D(Nodes[E.B]));
 	}
-	for (const auto& v : J->GetArrayField(TEXT("towns"))) { const auto& a = v->AsArray(); Places.Add({ a[0]->AsString(), P(a[1]->AsNumber(), a[2]->AsNumber()) }); }
+	for (const auto& v : J->GetArrayField(TEXT("towns"))) { const auto& a = v->AsArray(); Places.Add({ a[0]->AsString(), P(a[1]->AsNumber(), a[2]->AsNumber()), a.Num() > 3 ? int32(a[3]->AsNumber()) : 1 }); }
 }
 static void DkCells(const FDkEdge& E, TSet<FIntPoint>& C) { for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 40) + 1; for (int32 q = 0; q <= n; q++) C.Add(CellOf(FMath::Lerp(E.P[k], E.P[k + 1], (double)q / n))); } }
 void FDkNav::Put(int32 i)
@@ -65,7 +65,7 @@ void FDkNav::AddFar(const FDkNavPart& N)
 {
 	TArray<int32> At; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } At.Add(k); } OutFar.SetNum(Nodes.Num());
 	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); FDkEdge& E = Edges[i]; E.A = At[e.A]; E.B = At[e.B]; if (E.OneWay >= 0) OutFar[E.A].Add(i); if (E.OneWay <= 0) OutFar[E.B].Add(i); TSet<FIntPoint> C; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const int32 n = FMath::CeilToInt((E.P[k + 1] - E.P[k]).Size() / 900) + 1; for (int32 q = 0; q <= n; q++) { const FVector2D p = FMath::Lerp(E.P[k], E.P[k + 1], double(q) / n); C.Add(FIntPoint(FMath::FloorToInt(p.X / 2000), FMath::FloorToInt(p.Y / 2000))); } } for (const FIntPoint& c : C) GridFar.FindOrAdd(c).Add(i); }
-	TSet<FString> Have; for (const FDkPlace& p : Places) if (!p.Label.Contains(TEXT(", "))) Have.Add(p.Label); for (const FDkPlace& p : N.Places) if (!Have.Contains(p.Label)) Places.Add(p); FarEdges += N.Edges.Num(); Version++;
+	TSet<FString> Have; for (const FDkPlace& p : Places) if (!p.Label.Contains(TEXT(", "))) Have.Add(p.Label); for (const FDkPlace& p : N.Places) if (!Have.Contains(p.Label)) Places.Add(p); Big.Append(N.Places); Big.StableSort([](const FDkPlace& a, const FDkPlace& b) { return a.Size > b.Size; }); FarEdges += N.Edges.Num(); Version++;
 }
 void FDkNav::FarNear(const FVector2D& P, float R, TArray<int32>& O) const { TSet<int32> S; const int32 n = FMath::CeilToInt(R / 2000), x = FMath::FloorToInt(P.X / 2000), y = FMath::FloorToInt(P.Y / 2000); if (n * n * 4 > GridFar.Num()) { for (const auto& G : GridFar) if (FMath::Abs(G.Key.X - x) <= n && FMath::Abs(G.Key.Y - y) <= n) S.Append(G.Value); } else for (int32 j = -n; j <= n; j++) for (int32 i = -n; i <= n; i++) if (const auto* G = GridFar.Find(FIntPoint(x + i, y + j))) S.Append(*G); O = S.Array(); }
 void FDkNav::Add(const FDkNavPart& N)
