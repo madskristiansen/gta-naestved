@@ -127,14 +127,52 @@ def water(dtm, mask):
     return lvl, np.where(mask, np.minimum(dtm, lvl) - depth, dtm).astype(np.float32)
 
 
-def condition_roads(grid, dtm, roads, width):
-    """Flatten terrain across each carriageway to a smoothed longitudinal profile."""
+def mend(d, z):
+    """The height of a road that leads to a bridge, d metres from the end of the bridge. The ground falls away into the gap a few
+    metres before the end the map gives, and road and deck would sink with it: from there the grade of the road behind is kept."""
+    step = np.gradient(z, d) if len(d) > 3 else np.zeros(len(d)); steep = np.nonzero((step > .12) & (d < 35))[0]
+    if not len(steep): return z
+    d0 = d[steep[-1]] + 3; k = (d >= d0) & (d <= d0 + 25)
+    if k.sum() < 4 or np.ptp(d[k]) < 8: return z
+    m, c = np.polyfit(d[k], z[k], 1); mid = d[k].mean(); m, c = (g := float(np.clip(m, -.06, .06))), m * mid + c - g * mid; line = m * d + c
+    return np.where(d < d0, np.maximum(z, line), z) if line[0] - z[0] > .4 else z
+
+
+def approaches(lines, Z, gaps, sign=1):
+    """sign -1: towards the mouths of tunnels, where the ground rises to the lid instead. Mends the profiles Z (one height for each point of each line, about 1 m apart) towards the ends of bridges, over several ways if they are short."""
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); at = {}; n = 0
+    for i, c in enumerate(lines):
+        for e in (0, -1): at.setdefault(key(c[e]), []).append((i, e))
+    for g in gaps:
+        for i, e in at.get(g, []):
+            ch, used, D, far = [], {i}, [], 0.
+            while True:
+                o = np.arange(len(lines[i])) if e == 0 else np.arange(len(lines[i]))[::-1]; c = lines[i][o]; ch += [(i, k) for k in o]; D.append(far + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))])); far = D[-1][-1]; end = key(c[-1])
+                if far > 64 or end in gaps: break
+                q = c[-1] - c[max(0, len(c) - 6)]; q = q / max(np.hypot(*q), .01); nx = []
+                for j, f in at.get(end, []):
+                    if j in used: continue
+                    b = lines[j] if f == 0 else lines[j][::-1]; r = b[min(5, len(b) - 1)] - b[0]; nx.append((float(q @ r) / max(np.hypot(*r), .01), j, f))
+                if not nx or max(nx)[0] < .8: break
+                _, i, e = max(nx); used.add(i)
+            D = np.concatenate(D); z = sign * np.array([Z[a][b] for a, b in ch]); k = np.concatenate([[True], np.diff(D) > .01]); y = mend(D[k], z[k])
+            if y is not z[k] and np.any(y > z[k] + .05):
+                n += 1; y = np.interp(D, D[k], y)
+                for (a, b), v in zip(ch, y): Z[a][b] = sign * max(sign * Z[a][b], v)
+    return n
+
+
+def condition_roads(grid, dtm, roads, width, gaps=(), mouths=()):
+    """Flatten terrain across each carriageway to a smoothed longitudinal profile. gaps: the ends of bridges, mouths: of tunnels."""
     num = np.zeros(dtm.size); den = np.zeros(dtm.size); near = np.full(dtm.size, np.inf, np.float32)
-    acc = []
+    acc = []; C = []; Z = []
     for r in roads:
         L = r.g.length; n = max(2, int(L) + 1)
         s = np.linspace(0, L, n); c = np.array([p.coords[0][:2] for p in r.g.interpolate(s)]) if n < 4 else _interp(np.asarray(r.g.coords)[:, :2], s)
-        z = ndi.gaussian_filter1d(grid.sample(dtm, c[:, 0], c[:, 1]), 7, mode="nearest"); acc.append((c, z, width(r.t) / 2))
+        C.append(c); Z.append(np.array(grid.sample(dtm, c[:, 0], c[:, 1]), dtype=float))
+    if gaps: print("  %d roads mended towards bridges" % approaches(C, Z, gaps))
+    if mouths: print("  %d roads mended towards tunnels" % approaches(C, Z, mouths, -1))
+    for r, c, z in zip(roads, C, Z): acc.append((c, ndi.gaussian_filter1d(z, 7, mode="nearest"), width(r.t) / 2))
     P = np.concatenate([a[0] for a in acc]); Z = np.concatenate([a[1] for a in acc]); HW = np.concatenate([np.full(len(a[1]), a[2]) for a in acc])
     cx, cy = grid.px(P[:, 0], P[:, 1]); ix, iy = np.rint(cx).astype(int), np.rint(cy).astype(int); R = 5
     for dy in range(-R, R + 1):
@@ -154,7 +192,7 @@ def bridge_ends(grid, hgt, decks, known={}):
     abutments instead of being read off the ground far below."""
     key = lambda c: (round(c[0], 1), round(c[1], 1)); E = [(key(g.coords[0]), key(g.coords[-1]), g.length) for g, _ in decks]; deg = {}
     for i, (a, b, l) in enumerate(E): deg.setdefault(a, []).append((b, l)); deg.setdefault(b, []).append((a, l))
-    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; z.update({k: v for k, v in known.items() if k in z}); inner = [k for k, v in deg.items() if len(v) == 2 and k not in known]
+    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; z.update({k: v for k, v in known.items() if k in z}); inner = [k for k, v in deg.items() if len(v) > 1 and k not in known]   # three where a bridge divides
     for _ in range(300):
         for k in inner: w = [1 / max(l, .1) for _, l in deg[k]]; z[k] = sum(q * z[n] for q, (n, _) in zip(w, deg[k])) / sum(w)
     return [(z[a], z[b]) for a, b, _ in E], {k for k in inner}

@@ -31,3 +31,9 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `lanes` | done | Cars drove on the line between the lanes of a one-way road | FDkEdge::Right in the game | Halsskov |
 | `map-end` | done | The road goes on where the map has not been made | Horizon in the game brakes, the autopilot too | Guldborgsund |
 | `road-in-building` | done | A building stands across a main road or the mouth of a tunnel (found by geometry) | build.prep cuts the road out of it; roofs on posts stay | Storebælt, Limfjorden |
+| `bridge-dip` | done | The ground falls into the gap before the end of a bridge, and road and deck sank with it | raster.mend keeps the grade of the road behind | A 7 at Rendsburg |
+| `tunnel-lip` | done | The ground rises to the lid before the mouth of a tunnel: a step across the road | raster.mend, turned over | A 7 in Hamburg |
+| `tunnel-twins` | done | Several tubes side by side: the wall around one mouth stood across the next | build.prep: wings | The Elbe tunnel |
+| `bridge-fork` | done | Three bridges meet in the air where a motorway divides | raster.bridge_ends takes no ground there | A 49 at Kassel |
+| `bridge-tree` | done | A forest grows through a bridge | no forest within 3.5 m of a deck | Le Perthus |
+| `bridge-side` | done | The railing of a deck stands in the carriageway beside it | build.prep leaves it out where the other is at the same height | C-33 in Barcelona |

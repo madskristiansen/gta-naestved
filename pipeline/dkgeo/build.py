@@ -50,7 +50,7 @@ def prep(reg):
     if reg.high: dtm = T.under_high(grid, dtm, [(r.g, reg.high[r.id]) for r in bridges if r.id in reg.high])
     wmask = grid.mask([wat]); lvl, bed = T.water(dtm, wmask); log(t0, f"water {wat.area/1e6:.2f} km2, sea {(sea.area if sea is not None else 0)/1e6:.2f} km2")
     vis = [r for r in ground if R.CLASSES[r.t["highway"]][3] or r.t["highway"] in ("pedestrian", "cycleway")]
-    hgt = T.condition_roads(grid, bed, vis, R.width); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
+    hgt = T.condition_roads(grid, bed, vis, R.width, {(round(c[0], 1), round(c[1], 1)) for r in bridges if R.CLASSES[r.t["highway"]][3] for c in (r.g.coords[0], r.g.coords[-1])}, {(round(f.g.coords[e][0], 1), round(f.g.coords[e][1], 1)) for f in feats if f.kind == "line" and "highway" in f.t and f.id in getattr(reg, "bore", {}) for e in (0, -1) if reg.bore[f.id]["open"][e]}); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
     allrail = [f for f in feats if f.kind == "line" and f.t.get("railway") == "rail" and f.t.get("tunnel") != "yes"]; isb = lambda f: f.t.get("bridge") not in (None, "no")
     spans = bridges + [f for f in allrail if isb(f)]; decks = [(r.g, R.width(r.t) if "highway" in r.t else 3.6) for r in spans]; ends, inner = T.bridge_ends(grid, hgt, decks, reg.known)
     foot = ("footway", "path", "cycleway", "steps", "pedestrian", "bridleway"); high = T.lift_low(grid, hgt, decks, ends, [r.t.get("highway") in foot for r in spans], [(r.g, R.width(r.t)) for r in ground if r.t["highway"] not in foot]); high.update({i: reg.high[f.id] for i, f in enumerate(spans) if f.id in reg.high}); lay = [i for i in range(len(decks)) if i not in high]
@@ -67,6 +67,7 @@ def prep(reg):
     deckp = [g.buffer(w / 2 + .5, cap_style="flat") for g, w in decks]
     cls = T.classes(grid, feats, sea, wmask)
     town = grid.mask([unary_union([r.g for r in roads if r.t["highway"] == "pedestrian" and r.g.length > 25]).buffer(70)]); cls[town & (cls == T.LAWN) & grid.mask([f.g for f in feats if f.kind == "area" and f.t.get("landuse") == "residential"]) & ~grid.mask([f.g for f in feats if f.kind == "area" and (f.t.get("leisure") or f.t.get("landuse") in ("grass", "cemetery"))])] = T.PAVED  # courtyards
+    if decks: under = grid.mask([g.buffer(w / 2 + 3.5) for g, w in decks]); cls[under & ((cls == T.FOREST) | (cls == T.SCRUB))] = T.GRASS   # no tree grows up through a bridge
     if hole is not None: cls = np.where(hole, cls | 64, cls)   # no ground here: the mouth of a tunnel
     H = lambda x, y: grid.sample(hgt, x, y)
 
@@ -144,7 +145,7 @@ def prep(reg):
                         for m in lines((cut_all if what == "front" else cut_b)(q)):
                             if m.length > 1.5: lin.append(dict(k=k, g=m.simplify(.1), h=round((1.1 if what == "front" else 1.6) + .5 * h01(homes[i]["id"], "hh"), 2), s="inferred"))
     log(t0, len(lin), "hedges/fences", len(drv), "driveways")
-    if len(homes) > 200 and len(lin) < len(homes): raise SystemExit("garden boundaries missing: exclusion mask probably covers the town")
+    if len(homes) > 200 and len(lin) < len(homes) and not reg.name.startswith("cell_"): raise SystemExit("garden boundaries missing: exclusion mask probably covers the town")
 
     # bridges: straight-graded decks between their ends
     cut = _cutter(deckp + [f.g.buffer(R.width(f.t) / 2 + 2, cap_style="square") for f in way.values()] + [r.g.buffer(R.width(r.t) / 2, cap_style="flat") for r in ground if R.layer_of(r.t) == R.ASPHALT]); n0 = len(lin); nl = []
@@ -156,11 +157,36 @@ def prep(reg):
         if i in high:
             ks, kz = np.array(high[i]).T; d = np.unique(np.concatenate([d, ks])); c = np.array([r.g.interpolate(v).coords[0][:2] for v in d]); lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, ks, kz)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm", **paint(r))); continue
         lin.append(dict(k="bridge" if "highway" in r.t else "railbridge", g=LineString(np.column_stack([c, np.interp(d, d[[0, -1]], z)])), h=0, w=R.width(r.t) if "highway" in r.t else 3.6, l=R.layer_of(r.t) if "highway" in r.t else R.BALLAST, s="osm", **paint(r)))
+    # no railing where the edge of a deck lies in another carriageway at the same height: there the two are one road
+    db = [l for l in lin if l["k"] == "bridge"]; car = [l for l in db if l["w"] >= 4 and l["l"] == R.ASPHALT]; rd_ = [r for r in ground if R.CLASSES[r.t["highway"]][3] and R.layer_of(r.t) == R.ASPHALT]; pol = [l["g"].buffer(l["w"] / 2 - .2, cap_style="flat") for l in car] + [r.g.buffer(R.width(r.t) / 2 - .2, cap_style="flat") for r in rd_]; pt_ = STRtree(pol); no = 0
+    for l in db:
+        c = np.asarray(l["g"].coords); l["nr"] = []
+        for a, b in zip(c, c[1:]):
+            m = (a + b) / 2; L = math.dist(a[:2], b[:2])
+            if L < .05: continue
+            u = np.array([a[1] - b[1], b[0] - a[0]]) / L * (l["w"] / 2 + .5)
+            for sd in (-1, 1):
+                q = m[:2] + u * sd; Q = Point(q)
+                for k in pt_.query(Q, "intersects"):
+                    if k < len(car):
+                        o = car[k]
+                        if o is l: continue
+                        z_ = np.asarray(o["g"].coords); z = float(np.interp(o["g"].project(Q), np.concatenate([[0], np.cumsum(np.hypot(*np.diff(z_[:, :2], axis=0).T))]), z_[:, 2]))
+                    else: z = float(H(np.array([q[0]]), np.array([q[1]]))[0])
+                    if abs(z - m[2]) < 1.5: l["nr"].append((float(m[0]), float(m[1]), sd)); no += 1; break
+    log(t0, no, "pieces of railing left out")
     lin += getattr(reg, "extra", [])
+    def wings(i, o, u, w):   # how far the wall reaches to the right and left of a mouth: not across the tube beside it
+        out = []
+        for sd in (-1, 1):
+            k = 0.
+            while k < 5 and not any(j != i and g.g.distance(Point(*(o - u + np.array([-u[1], u[0]]) * sd * (w / 2 + .7 + k + .25)))) < R.width(g.t) / 2 + .7 for j, g in way.items()): k += .25
+            out.append(round(k, 2))
+        return out
     for i, f in way.items():
         m = reg.bore[i]["open"]; c = np.array([f.g.interpolate(v).coords[0][:2] for v in bore[i][:, 0]]); q = np.asarray(f.g.coords)[:, :2]; lin.append(dict(k="tunnel", c=reg.bore[i].get("look", 0), g=LineString(np.column_stack([c, bore[i][:, 1]])), h=0, w=R.width(f.t), s="osm", **(paint(f) or dict(n=1))))
         for e, (o, n, z) in enumerate(((q[0], q[1], bore[i][0, 1]), (q[-1], q[-2], bore[i][-1, 1]))):   # the wall around the mouth: a short line pointing out of it
-            if m[e]: u = (o - n) / max(.1, math.dist(o, n)); lin.append(dict(k="portal", g=LineString([(*o, z), (*(o + u * .4), z)]), h=0, w=R.width(f.t), s="osm"))
+            if m[e]: u = (o - n) / max(.1, math.dist(o, n)); lin.append(dict(k="portal", a=wings(i, o, u, R.width(f.t)), g=LineString([(*o, z), (*(o + u * .4), z)]), h=0, w=R.width(f.t), s="osm"))
     lin += [dict(k="rail", g=f.g, h=0, s="osm") for f in rails]
     lin += [dict(k="powerline", g=f.g, h=0, s="osm") for f in feats if f.kind == "line" and f.t.get("power") == "line"]
 
@@ -227,6 +253,15 @@ def prep(reg):
         z = unary_union(z); shapely.prepare(z); surf = [[g.difference(z) if z.intersects(g) else g for g in l] for l in surf]
     pickle.dump(dict(surf=surf, wat=polys(wat.buffer(1.5).intersection(bx)), blds=blds, lin=lin, props=props, marks=marks), open(c / "prep.pkl", "wb"), protocol=5)
     log(t0, "prep done")
+
+
+def bare(l, g):
+    """Which sides of which pieces of a deck have no railing: {"x": [2 * piece + (1 on the left)]}, for a deck cut at the edge of a tile."""
+    if not l.get("nr"): return {}
+    c = np.asarray(g.coords)[:, :2]; N = np.array(l["nr"]); o = []
+    for i, (a, b) in enumerate(zip(c, c[1:])):
+        d = shapely.distance(shapely.points(N[:, :2]), LineString([a, b])) if math.dist(a, b) > .05 else np.full(len(N), 9.); o += sorted({2 * i + int(v > 0) for v in N[d < .3, 2]})
+    return {"x": o} if o else {}
 
 
 def _clear_roads(props, lanes, t0):
@@ -375,7 +410,7 @@ def chunks(key):
     Ln = []
     for k in G["lt"].query(bx, "intersects"):
         l = G["lin"][k]
-        for g in lines(l["g"].intersection(bx)): Ln.append({**{a: b for a, b in l.items() if a != "g"}, "p": [[round(c[0] - x0, 2), round(c[1] - y0, 2), *([round(c[2], 2)] if len(c) > 2 else [])] for c in g.coords]})
+        for g in lines(l["g"].intersection(bx)): Ln.append({**{a: b for a, b in l.items() if a not in ("g", "nr")}, **bare(l, g), "p": [[round(c[0] - x0, 2), round(c[1] - y0, 2), *([round(c[2], 2)] if len(c) > 2 else [])] for c in g.coords]})
     Pp = [{**p, "x": round(p["x"] - x0, 2), "y": round(p["y"] - y0, 2)} for p in G["pp"].get(key, [])]
     for tag, o in ((b"BLD ", B), (b"LIN ", Ln), (b"PRP ", Pp)): ch.append((tag, json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode()))
     return ch, dict(tris=tris, blds=len(B), props=len(Pp))

@@ -174,6 +174,12 @@ def dem_at(ll, cache={}):
     return float(cache[k][int(y % 512), int(x % 512)])
 
 
+def bank(xy):
+    """Height of the road where a bridge begins, xy: its points from that end on. Read over the 64 m before it, see raster.mend."""
+    o = xy[0] - xy[1]; o = o / max(np.hypot(*o), .01); d = np.arange(0, 65, 2.); P = xy[0] + d[:, None] * o
+    return float(T.mend(d, T.ndi.gaussian_filter1d(np.array([dem_at(p) for p in np.column_stack(TO_LL.transform(P[:, 0], P[:, 1]))]), 1, mode="nearest"))[0])
+
+
 def spans(bridge, sail):
     """Heights along bridges of several ways or more than one cell: {end point: z}, {way: [(metres, z)]}. High enough for the
     ships where the sea chart says how high they may be, otherwise even from bank to bank."""
@@ -194,10 +200,10 @@ def spans(bridge, sail):
         else:
             e = [(int(ways[i][2][0]), int(ways[i][2][-1])) for i in chain]; rev = [e[0][0] in e[1]] + [e[k][1] in e[k - 1] for k in range(1, len(e))]
         pt = lambda k, end: ways[chain[k]][3][(-1 if end else 0) if not rev[k] else (0 if end else -1)]
-        za, zb = max(1., dem_at(pt(0, False))), max(1., dem_at(pt(-1, True))); s = np.linspace(0, L, max(2, int(L / 25))); z = za + (zb - za) * s / L; o = np.concatenate([[0], np.cumsum(Ls)])
+        full = [XY[i] if not r else XY[i][::-1] for i, r in zip(chain, rev)]; za, zb = max(1., bank(full[0])), max(1., bank(full[-1][::-1])); s = np.linspace(0, L, max(2, int(L / 25))); z = za + (zb - za) * s / L; o = np.concatenate([[0], np.cumsum(Ls)])
         if L > 2500:
             c = max(za, zb, 18.); z = np.maximum(z, np.minimum(c, np.minimum(za + .025 * s, zb + .025 * (L - s))))
-        full = [XY[i] if not r else XY[i][::-1] for i, r in zip(chain, rev)]; line = LineString(np.concatenate(full)); up = 0
+        line = LineString(np.concatenate(full)); up = 0
         for q, h, w in marks:
             if line.distance(q) < 90: d = np.maximum(0, np.abs(s - line.project(q)) - w / 2); z = np.maximum(z, np.minimum(h + 5 - .02 * d, np.minimum(za + .045 * s, zb + .045 * (L - s)))); up = 1
         if up or L > 2500: z = T.ndi.gaussian_filter1d(z, 4, mode="nearest"); z[0], z[-1] = za, zb
