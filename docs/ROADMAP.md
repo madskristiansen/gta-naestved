@@ -205,6 +205,12 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - The map on M shows land, sea, woods, fields, towns and houses, not only roads: pictures made from the blocks (`pipeline/dkgeo/charts.py`), fetched as one looks. 16 ms a frame from a street to all of Europe. Countries that are not made yet show land, sea and borders only. `-DkMap` takes the pictures.
 - Not done: a flattened hedge stands again when seen from more than 400 m.
 
+### Motorways (2026-12-30)
+- Grass between the two carriageways of a road, and a guard rail of steel on posts where it is fast, open wherever anything crosses (`roads.medians`). In the map that comes with the game; the large map gets it when its cells are made again.
+- The map that comes with the game is made again with the rules for roads under bridges: Ny Naestvedvej no longer jumps 5 m under the motorway at Roennede.
+- Roads over the edge of that map had a hole in the network, so routes left the motorway at Roennede: `FDkNav::Mend` joins them. Whether the same happens between two cells of the large map has not been checked.
+- Seen: 4.9 km from Roennede south, up to 119 km/h, 0 hits. The autopilot can still touch another car in the roundabout there and then wait for good.
+
 ### Dents (2026-12-30)
 - All cars are pressed in where they are hit, and blows add up: the player's car in all 16 models, traffic, police, parked cars, and the cars of other players (`DkDent`). A headlight that is hit hard goes out. Y has the car mended for money when it stands still. `-DkDent` gives blows from all sides, a block of concrete at 50 km/h and a parked car.
 - The models keep a copy in memory for it (`Content/Python/dents.py`). The first dent of the CLA costs about 40 ms once, the next ones 5-10 ms.

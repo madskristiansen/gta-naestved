@@ -195,4 +195,7 @@ def medians(roads, step=8, most=12):
                 L += [(LineString([x[1] for x in run]), fast)] if len(run) > 1 else []; run = []
             if len(run) > 1: P.append(run); L.append((LineString([x[1] for x in run]), fast))
     Q = [shapely.make_valid(shapely.Polygon([a[0], b[0], b[2], a[2]])) for run in P for a, b in zip(run, run[1:])]
-    return [q for q in Q if q.area > .5], L
+    own = {id(r) for r, _ in W}; over = [r.g.buffer(width(r.t) / 2 + 1, cap_style="flat") for r in roads if id(r) not in own]; O = shapely.STRtree(over) if over else None; M = []
+    for g, fast in L:   # open wherever anything crosses, also a turning place or a path
+        z = [over[k] for k in O.query(g, "intersects")] if O else []; M += [(m, fast) for m in lines(g.difference(unary_union(z)) if z else g) if m.length > 2]
+    return [q for q in Q if q.area > .5], M

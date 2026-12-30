@@ -27,5 +27,6 @@ public:
 	void EdgesNear(const FVector2D& EN, float R, TArray<int32>& OutE) const;
 private:
 	TMap<FIntPoint, TArray<int32>> Grid; TMap<int64, int32> ById; TArray<TArray<int32>> In; TBitArray<> Fw, Bw; TArray<TArray<int32>> OutFar; TMap<FIntPoint, TArray<int32>> GridFar; TMap<FIntPoint, TArray<int32>> Loose; /* roads of the first map that reach out of it: they give way to those of the piece next door */
+	/** What is left of such a road inside the first map: from its end there to the first junction the piece next door knows on it. Neither of the two has that stretch as a road of its own, because they are cut at different junctions. */ struct FStub { int32 E, Home, Piece = -1; bool bA; float At = 1e9f; }; TArray<FStub> Stubs; void Mend(const TArray<int32>& New, TArray<int32>& Touched);
 	void Put(int32 E); void Cut(int32 E); void Grow(TArray<int32>& Q, bool bBack); void Flags();
 };

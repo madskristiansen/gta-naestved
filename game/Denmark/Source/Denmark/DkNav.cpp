@@ -68,11 +68,21 @@ void FDkNav::AddFar(const FDkNavPart& N)
 	TSet<FString> Have; for (const FDkPlace& p : Places) if (!p.Label.Contains(TEXT(", "))) Have.Add(p.Label); for (const FDkPlace& p : N.Places) if (!Have.Contains(p.Label)) Places.Add(p); Big.Append(N.Places); Big.StableSort([](const FDkPlace& a, const FDkPlace& b) { return a.Size > b.Size; }); FarEdges += N.Edges.Num(); Version++;
 }
 void FDkNav::FarNear(const FVector2D& P, float R, TArray<int32>& O) const { TSet<int32> S; const int32 n = FMath::CeilToInt(R / 2000), x = FMath::FloorToInt(P.X / 2000), y = FMath::FloorToInt(P.Y / 2000); if (n * n * 4 > GridFar.Num()) { for (const auto& G : GridFar) if (FMath::Abs(G.Key.X - x) <= n && FMath::Abs(G.Key.Y - y) <= n) S.Append(G.Value); } else for (int32 j = -n; j <= n; j++) for (int32 i = -n; i <= n; i++) if (const auto* G = GridFar.Find(FIntPoint(x + i, y + j))) S.Append(*G); O = S.Array(); }
+void FDkNav::Mend(const TArray<int32>& New, TArray<int32>& Touched)
+{
+	const FBox2D Home = DkGeo::Frame().Home; for (FStub& S : Stubs)
+	{
+		const FDkEdge E = Edges[S.E]; FBox2D B(E.P); B = B.ExpandBy(1); float at = S.At; int32 node = -1; for (int32 n : New) { const FVector2D p(Nodes[n]); if (n == S.Home || !B.IsInside(p)) continue; const float l = E.Along(p); if (FVector2D::Distance(E.Spot(l), p) > .6) continue; const float m = S.bA ? l : E.Len - l; if (m > 1 && m < at) { at = m; node = n; } }
+		if (node < 0) continue; S.At = at; if (S.Piece >= 0) { Cut(S.Piece); S.Piece = -1; } if (!Home.IsInside(E.Spot(S.bA ? at / 2 : E.Len - at / 2))) continue; // the piece next door has it
+		FDkEdge R = E; R.bCar = true; R.Len = at; R.P.Reset(); R.Deck.Reset(); const float a = S.bA ? 0 : E.Len - at, b = S.bA ? at : E.Len; (S.bA ? R.B : R.A) = node; R.P.Add(E.Spot(a)); float l = 0; for (int32 i = 0; i < E.P.Num(); i++) { if (i) l += float((E.P[i] - E.P[i - 1]).Size()); if (l > a + .05f && l < b - .05f) R.P.Add(E.P[i]); } R.P.Add(E.Spot(b)); for (const FVector2f& d : E.Deck) if (d.X >= a && d.X <= b) R.Deck.Add(FVector2f(d.X - a, d.Y));
+		S.Piece = Edges.Add(R); Put(S.Piece); Touched.Add(S.Home); UE_LOG(LogTemp, Display, TEXT("DK roads: %.0f m of '%s' joined over the edge of the first map"), at, *R.Name);
+	}
+}
 void FDkNav::Add(const FDkNavPart& N)
 {
-	for (const FIntPoint& T : N.Tiles) if (TArray<int32> L; Loose.RemoveAndCopyValue(T, L)) for (int32 e : L) Cut(e);
+	for (const FIntPoint& T : N.Tiles) if (TArray<int32> L; Loose.RemoveAndCopyValue(T, L)) for (int32 e : L) { const FDkEdge E = Edges[e]; Cut(e); if (E.bCar) for (int32 s = 0; s < 2; s++) if (DkGeo::Frame().Home.IsInside(s ? E.P.Last() : E.P[0])) Stubs.Add({ e, s ? E.B : E.A, -1, !s }); }
 	TArray<int32> At, F, B; At.Reserve(N.Id.Num()); for (int32 i = 0; i < N.Id.Num(); i++) { int32& k = ById.FindOrAdd(N.Id[i], -1); if (k < 0) { k = Nodes.Add(N.Nodes[i]); Out.AddDefaulted(); In.AddDefaulted(); Fw.Add(false); Bw.Add(false); } else Nodes[k] = N.Nodes[i]; At.Add(k); }
-	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); Edges[i].A = At[e.A]; Edges[i].B = At[e.B]; Put(i); } for (int32 n : At) { if (Fw[n]) F.Add(n); if (Bw[n]) B.Add(n); } Grow(F, false); Grow(B, true); Flags(); Places.Append(N.Places); Version++;
+	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); Edges[i].A = At[e.A]; Edges[i].B = At[e.B]; Put(i); } Mend(TArray<int32>(At), At); for (int32 n : At) { if (Fw[n]) F.Add(n); if (Bw[n]) B.Add(n); } Grow(F, false); Grow(B, true); Flags(); Places.Append(N.Places); Version++;
 }
 
 bool FDkNav::Tunnel(const FVector2D& P, double Z) const
