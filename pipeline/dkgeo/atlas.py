@@ -23,6 +23,7 @@ from . import cases as CA
 from .region import DATA, ROOT, TILE, Region, TO_LL, TO_UTM
 
 BLOCK, CELL, MARGIN = 5000, 10000, 500
+RULES = 2   # one higher when the ground or the roads are made in another way: then every cell is made again
 OUT, PBF, WORK = DATA / "atlas", fetch.CACHE / "pbf", fetch.CACHE / "atlas"
 MAIN = {f"{c}{l}" for c in ("motorway", "trunk", "primary", "secondary") for l in ("", "_link")}
 TOWN = {"city": 3200, "town": 2600, "village": 1100, "hamlet": 450}   # how far a name is taken to reach, as in sites.py
@@ -554,7 +555,7 @@ def make(plan, title, pbf, S, full, far, workers, only=None, keep=False, look=Fa
     by = defaultdict(lambda: (set(), set()))
     for i, s in enumerate((full, far)):
         for k in s: by[k[0] * TILE // CELL, k[1] * TILE // CELL][i].add(k)
-    done = WORK / f"{plan}.done.json"; own = json.loads(done.read_text()) if done.exists() else {}; have = (have or {}) | own; sig = lambda c: hashlib.sha1(repr((sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
+    done = WORK / f"{plan}.done.json"; own = json.loads(done.read_text()) if done.exists() else {}; have = (have or {}) | own; sig = lambda c: hashlib.sha1(repr((RULES, sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
     todo = [c for c in sorted(by) if (only is None or c in only) and (only or have.get(f"{c[0]}_{c[1]}") != sig(c))]; say(title, len(full), "tiles in full,", len(far) - len(full), "around them,", len(by), "cells,", len(todo), "to do")
     if look: return 0
     mainfile(plan, S, far)

@@ -63,8 +63,8 @@ def squares(P):
 
 
 def one(s, files, P, workers, look=False):
-    name = f"sq_{s[0]}_{s[1]}"; E = extracts(P); D = BOX / f"{s[0]}_{s[1]}"; f = A.PBF / f"{name}.osm.pbf"; mark = A.WORK / f"{name}.ready"; sig = json.dumps([[n, int((D / f"{n}.osm.pbf").stat().st_mtime)] for n in files])
-    if mark.exists() and mark.read_text() == sig and not look: A.say(name, "is made"); return 0
+    name = f"sq_{s[0]}_{s[1]}"; E = extracts(P); D = BOX / f"{s[0]}_{s[1]}"; f = A.PBF / f"{name}.osm.pbf"; mark = A.WORK / f"{name}.ready"; sig = json.dumps([[n, int((D / f"{n}.osm.pbf").stat().st_mtime)] for n in files]); made = f"{A.RULES} {sig}"
+    if mark.exists() and mark.read_text() == made and not look: A.say(name, "is made"); return 0
     if not f.exists() or not (A.WORK / f"{name}.from").exists() or (A.WORK / f"{name}.from").read_text() != sig:
         for x in ("scan.pkl", "lived.pkl"): (A.WORK / f"{name}.{x}").unlink(missing_ok=True)
         if len(files) == 1: f.unlink(missing_ok=True); f.symlink_to((D / f"{files[0]}.osm.pbf").resolve())   # it may be on another disk
@@ -85,20 +85,21 @@ def one(s, files, P, workers, look=False):
     if not far: lost = 0
     else: lost = A.make(name, name, name, S, full, far, workers, look=look, have=have)
     if not lost and not look:
-        mark.write_text(sig)
+        mark.write_text(made)
         for x in (f, A.WORK / f"{name}.scan.pkl", A.WORK / f"{name}.lived.pkl"): x.unlink(missing_ok=True)
     return lost
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("what", choices=["sort", "make", "one", "look"]); ap.add_argument("square", nargs="?"); ap.add_argument("--lanes", type=int, default=3); ap.add_argument("--workers", type=int, default=8); ap.add_argument("--only", help="squares, 6_61,6_60"); a = ap.parse_args(); P = plan(); BOX.mkdir(parents=True, exist_ok=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("what", choices=["sort", "make", "one", "look"]); ap.add_argument("square", nargs="?"); ap.add_argument("--lanes", type=int, default=3); ap.add_argument("--workers", type=int, default=8); ap.add_argument("--only", help="squares, 6_61,6_60"); ap.add_argument("--country", help="dk: only the squares that have some of it"); a = ap.parse_args(); P = plan(); BOX.mkdir(parents=True, exist_ok=True)
     if a.what == "sort":
         with ThreadPoolExecutor(1) as ex: list(ex.map(sort, [n for n in extracts(P) if (A.PBF / f"{n}.osm.pbf").exists()]))
         A.say(len(squares(P)), "squares have something in them"); return
     Q = squares(P)
     if a.what in ("one", "look") and a.square: s = tuple(map(int, a.square.split("_"))); raise SystemExit(1 if one(s, Q[s], P, a.workers, a.what == "look") else 0)
     if a.only: Q = {s: f for s, f in Q.items() if f"{s[0]}_{s[1]}" in a.only.split(",")}
-    if a.what == "look": A.say(len(Q), "squares,", sum((A.WORK / f"sq_{x}_{y}.ready").exists() for x, y in Q), "made:", *(f"{x}_{y}" for x, y in Q)); return
+    if a.country: E = extracts(P); Q = {s: f for s, f in Q.items() if a.country in [E[n] for n in f]}
+    if a.what == "look": A.say(len(Q), "squares,", sum((m := A.WORK / f"sq_{x}_{y}.ready").exists() and m.read_text().startswith(f"{A.RULES} ") for x, y in Q), "made:", *(f"{x}_{y}" for x, y in Q)); return
 
     def lane(s):
         n = f"{s[0]}_{s[1]}"; t0 = time.time(); (A.WORK / "log").mkdir(parents=True, exist_ok=True)

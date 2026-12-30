@@ -24,7 +24,7 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `suspension` | done | Bridges that hang in cables | carriers: cables and hangers between pylons | Storebælt |
 | `bridge-height` | done | Nothing says how high a long bridge is | spans in atlas.py: clearance from the sea chart, else from bank to bank | Storebælt |
 | `bridge-ridge` | done | The elevation model has a long bridge as a ridge, which also lifts the sea | raster.under_high | Storebælt |
-| `bridge-bank` | done | The bank up to a long bridge was taken for a ridge under it: the deck hung in the air | raster.under_high keeps it; check_decks.py measures all ends | Lillebælt |
+| `bridge-bank` | done | The opening for the street below is dug into the end of the street above, a hole of a few metres where the deck ends | raster.clear_bridges: the first 15 m after a bridge are left as they were, except where a street lies below | Aalborg, Østre Alle |
 | `nameless` | done | Motorways often have no name: the game started beside or under them | ADkPlayerController::Begin | Storebælt |
 | `road-tunnel` | done | Main roads in tunnels | bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water | Guldborgsund |
 | `no-walking` | done | People walked on the motorway | FDkEdge::Fast in the game | Halsskov |
@@ -38,3 +38,4 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `bridge-fork` | done | Three bridges meet in the air where a motorway divides | raster.bridge_ends takes no ground there | A 49 at Kassel |
 | `bridge-tree` | done | A forest grows through a bridge | no forest within 3.5 m of a deck | Le Perthus |
 | `bridge-side` | done | The railing of a deck stands in the carriageway beside it | build.prep leaves it out where the other is at the same height | C-33 in Barcelona |
+| `bridge-hump` | done | A road under a bridge climbs the bank of the bridge on both sides and drops 2 to 4 m into the opening, as a coarse elevation model mixes the two | raster.below: within 110 m of the bridge the road keeps to the lower hull of its heights, over the joints of its ways; what joins it comes down with it | Aalborg, motorway under a bridge |

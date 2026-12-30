@@ -47,6 +47,8 @@ CASES = {
     "bridge-side": ("done", "The railing of a deck stands in the carriageway beside it", "build.prep leaves it out where the other is at the same height", "C-33 in Barcelona", None),
     "placement": ("open", "The line of the map is not the middle of the road (placement=right_of:1, common in Germany)", "", "A 7 near Hannover: the two halves of the motorway lie too close", None),
     "island": ("partly", "Small roads at the edge of the map lead nowhere", "the autopilot says how far away the route begins; the road stays an island until more is made", "Slagelse", None),
+    "bridge-hump": ("done", "A road under a bridge climbs the bank of the bridge on both sides and drops 2 to 4 m into the opening, as a coarse elevation model mixes the two", "raster.below: within 110 m of the bridge the road keeps to the lower hull of its heights, over the joints of its ways; what joins it comes down with it", "Aalborg, motorway under a bridge", None),
+    "bridge-bank": ("done", "The opening for the street below is dug into the end of the street above, a hole of a few metres where the deck ends", "raster.clear_bridges: the first 15 m after a bridge are left as they were, except where a street lies below", "Aalborg, Østre Alle", None),
     "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
     "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),
 }

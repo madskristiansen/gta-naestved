@@ -162,17 +162,82 @@ def approaches(lines, Z, gaps, sign=1):
     return n
 
 
-def condition_roads(grid, dtm, roads, width, gaps=(), mouths=()):
-    """Flatten terrain across each carriageway to a smoothed longitudinal profile. gaps: the ends of bridges, mouths: of tunnels."""
+def below(lines, S, Z, verts, decks, stop, reach=110, fall=.05, most=6.):
+    """Roads under bridges. A coarse elevation model mixes the bank of the bridge with the road below it, which then climbs the bank on
+    both sides and drops into the opening. Within reach of the bridge the road keeps to the lower hull of its heights instead, also
+    over the joints of its ways, and what joins it comes down with it. S: metres along each line for its points, verts: [(key, metres)]
+    of the corners of each line, decks: [(line, width)], stop: joints that keep their height (ends of bridges and tunnels).
+    Lowers the profiles Z; returns how many places."""
+    from shapely import STRtree
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); at = {}; ends = {}; cut = [None] * len(Z); n = 0
+    if not decks: return 0
+    for i, V in enumerate(verts):
+        for k, s in V: at.setdefault(k, []).append((i, s))
+        for e, (k, _) in ((0, V[0]), (-1, V[-1])): ends.setdefault(k, []).append((i, e))
+    dk = [g.buffer(w / 2 + .5, cap_style="flat") for g, w in decks]; de = [{key(g.coords[0]), key(g.coords[-1])} for g, _ in decks]; G = [shapely.LineString(c) for c in lines]; ia, ib = STRtree(dk).query(G, "intersects")
+
+    def walk(i, k, way):
+        """From point k of line i on, over the straightest joints: [(line, point)], metres from the start."""
+        ch, D, far, used = [], [], 0., {i}
+        while True:
+            o = np.arange(k, len(Z[i])) if way > 0 else np.arange(k, -1, -1); d = far + np.abs(S[i][o] - S[i][o[0]]); m = d <= reach; ch += [(i, j) for j in o[m]]; D.append(d[m]); far = d[-1]; end = verts[i][-1 if way > 0 else 0][0]
+            if far >= reach or end in stop: return ch, np.concatenate(D)
+            c = lines[i][o]; q = c[-1] - c[max(0, len(c) - 6)]; q = q / max(np.hypot(*q), .01); nx = []
+            for j, e in ends.get(end, []):
+                if j in used: continue
+                b = lines[j] if e == 0 else lines[j][::-1]; r = b[min(5, len(b) - 1)] - b[0]; nx.append((float(q @ r) / max(np.hypot(*r), .01), j, e))
+            if not nx or max(nx)[0] < .8: return ch, np.concatenate(D)
+            _, i, e = max(nx); used.add(i); k, way = (0, 1) if e == 0 else (len(Z[i]) - 1, -1)
+    for i, j in zip(ia, ib):
+        if len(Z[i]) < 2 or any(k in de[j] for k, _ in verts[i]): continue   # it leads onto the bridge
+        x = G[i].intersection(dk[j])
+        if x.is_empty or x.length < 1: continue
+        k = int(np.clip(round(G[i].project(x.centroid) / max(S[i][-1], .1) * (len(Z[i]) - 1)), 0, len(Z[i]) - 1)); (ca, da), (cb, db) = walk(i, k, -1), walk(i, k, 1)
+        ch = ca[::-1] + cb[1:]; d = np.concatenate([-da[::-1], db[1:]]); z = np.array([Z[a][b] for a, b in ch]); hull = []
+        for p in zip(d, z):   # from below
+            while len(hull) > 1 and (hull[-1][0] - hull[-2][0]) * (p[1] - hull[-2][1]) <= (hull[-1][1] - hull[-2][1]) * (p[0] - hull[-2][0]): hull.pop()
+            hull.append(p)
+        drop = np.minimum(z - np.interp(d, *np.array(hull).T), most)
+        if drop.max() < .15: continue
+        n += 1
+        for (a, b), v in zip(ch, drop):
+            if cut[a] is None: cut[a] = np.zeros(len(Z[a]))
+            cut[a][b] = max(cut[a][b], v)
+    todo = {a for a, c in enumerate(cut) if c is not None}
+    for _ in range(6):   # what meets a lowered road meets it where it is now
+        nxt = set()
+        for a in todo:
+            for k, s in verts[a]:
+                if k in stop or len(at[k]) < 2: continue
+                v = float(np.interp(s, S[a], cut[a]))
+                if v < .05: continue
+                for b, t in at[k]:
+                    if b == a or len(Z[b]) < 2: continue
+                    if cut[b] is None: cut[b] = np.zeros(len(Z[b]))
+                    if np.interp(t, S[b], cut[b]) < v - .02: cut[b] = np.maximum(cut[b], v - fall * np.abs(S[b] - t)); nxt.add(b)
+        todo = nxt
+        if not todo: break
+    for a, c in enumerate(cut):
+        if c is None: continue
+        for e in (0, -1):
+            if verts[a][e][0] in stop: c = np.minimum(c, .08 * np.abs(S[a] - S[a][e]))
+        Z[a] = Z[a] - c
+    return n
+
+
+def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=()):
+    """Flatten terrain across each carriageway to a smoothed longitudinal profile. gaps: the ends of bridges, mouths: of tunnels, decks: bridges, (line, width)."""
     if not roads: return dtm.astype(np.float32)   # a small island
     num = np.zeros(dtm.size); den = np.zeros(dtm.size); near = np.full(dtm.size, np.inf, np.float32)
-    acc = []; C = []; Z = []
+    acc = []; C = []; Z = []; S = []; V = []
     for r in roads:
         L = r.g.length; n = max(2, int(L) + 1)
         s = np.linspace(0, L, n); c = np.array([p.coords[0][:2] for p in r.g.interpolate(s)]) if n < 4 else _interp(np.asarray(r.g.coords)[:, :2], s)
+        q = np.asarray(r.g.coords)[:, :2]; S.append(s); V.append([((round(x, 1), round(y, 1)), t) for (x, y), t in zip(q.tolist(), np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]).tolist())])
         C.append(c); Z.append(np.array(grid.sample(dtm, c[:, 0], c[:, 1]), dtype=float))
     if gaps: print("  %d roads mended towards bridges" % approaches(C, Z, gaps))
     if mouths: print("  %d roads mended towards tunnels" % approaches(C, Z, mouths, -1))
+    if decks: print("  %d places where a road passes under a bridge made even" % below(C, S, Z, V, decks, set(gaps) | set(mouths)))
     for r, c, z in zip(roads, C, Z): acc.append((c, ndi.gaussian_filter1d(z, 7, mode="nearest"), width(r.t) / 2))
     P = np.concatenate([a[0] for a in acc]); Z = np.concatenate([a[1] for a in acc]); HW = np.concatenate([np.full(len(a[1]), a[2]) for a in acc])
     cx, cy = grid.px(P[:, 0], P[:, 1]); ix, iy = np.rint(cx).astype(int), np.rint(cy).astype(int); R = 5
@@ -188,12 +253,26 @@ def condition_roads(grid, dtm, roads, width, gaps=(), mouths=()):
     return (dtm * (1 - a) + zr * a).astype(np.float32)
 
 
-def bridge_ends(grid, hgt, decks, known={}):
+def leads(grid, hgt, lines, ends):
+    """Height of the streets and tracks that lead to a bridge, where they meet it. What lies beside or below the end of the bridge
+    pulls the ground there down, so it is the grade a little behind it that counts. {end: height}, only where that is higher."""
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); out = {}
+    for l in lines:
+        L = l.length
+        if L < 13: continue
+        for c, at in ((l.coords[0], lambda d: d), (l.coords[-1], lambda d: L - d)):
+            if key(c) not in ends: continue
+            p = [l.interpolate(at(d)) for d in (0, 7, 10, 13)]; z = grid.sample(hgt, np.array([q.x for q in p]), np.array([q.y for q in p])); g = float(np.clip((z[1] - z[3]) / 6, -.06, .06)); v = float(np.median(z[1:]) + g * 10)
+            if v > z[0] + .1: out[key(c)] = max(out.get(key(c), -1e9), min(v, float(z[0]) + 6))
+    return out
+
+
+def bridge_ends(grid, hgt, decks, known={}, lines=()):
     """Height at both ends of each deck. Where a bridge is mapped as several ways, inner joints are interpolated from the
     abutments instead of being read off the ground far below."""
     key = lambda c: (round(c[0], 1), round(c[1], 1)); E = [(key(g.coords[0]), key(g.coords[-1]), g.length) for g, _ in decks]; deg = {}
     for i, (a, b, l) in enumerate(E): deg.setdefault(a, []).append((b, l)); deg.setdefault(b, []).append((a, l))
-    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; z.update({k: v for k, v in known.items() if k in z}); inner = [k for k, v in deg.items() if len(v) > 1 and k not in known]   # three where a bridge divides
+    z = {k: float(grid.sample(hgt, np.array([k[0]]), np.array([k[1]]))[0]) for k in deg}; z.update(leads(grid, hgt, lines, {k for k, v in deg.items() if len(v) == 1})); z.update({k: v for k, v in known.items() if k in z}); inner = [k for k, v in deg.items() if len(v) > 1 and k not in known]   # three where a bridge divides
     for _ in range(300):
         for k in inner: w = [1 / max(l, .1) for _, l in deg[k]]; z[k] = sum(q * z[n] for q, (n, _) in zip(w, deg[k])) / sum(w)
     return [(z[a], z[b]) for a, b, _ in E], {k for k in inner}
@@ -225,7 +304,8 @@ def clear_bridges(grid, hgt, decks, ends, inner, under):
     """Bank-to-bank decks: ways passing below keep an even grade through the opening and the ground is cut clear of the deck.
     decks: [(line, width)], under: [(line, half width)]. The elevation model leaves a hump of filled ground at many bridges."""
     from shapely import STRtree
-    out = hgt.copy(); tr = STRtree([u[0] for u in under]); n = 0
+    key = lambda c: (round(c[0], 1), round(c[1], 1))
+    out = hgt.copy(); tr = STRtree([u[0] for u in under]); n = 0; dug = set()
 
     def paint(line, zf, hw, slope, floor):
         x0, y0, x1, y1 = line.bounds; m = hw + 6; (cx0, cx1), (cy0, cy1) = [np.sort(v) for v in grid.px(np.array([x0 - m, x1 + m]), np.array([y0 - m, y1 + m]))]
@@ -241,10 +321,26 @@ def clear_bridges(grid, hgt, decks, ends, inner, under):
             if x.is_empty or x.length < 1: continue
             c = shapely.get_coordinates(x); t = shapely.line_locate_point(u, shapely.points(c)); a, b = max(0, t.min() - 14), min(u.length, t.max() + 14)
             if b - a < 6: continue
-            q = [u.interpolate(v) for v in (a, b)]; z = grid.sample(hgt, np.array([v.x for v in q]), np.array([v.y for v in q])); seg = shapely.ops.substring(u, a, b); deck = min(za, zb)
+            q = [u.interpolate(v) for v in (a, b)]; z = grid.sample(hgt, np.array([v.x for v in q]), np.array([v.y for v in q])); seg = shapely.ops.substring(u, a, b); mid = shapely.line_locate_point(g, shapely.points(c)); deck = min(za + (zb - za) * float(v) / max(L, .1) for v in (mid.min(), mid.max()))
             z = np.minimum(z, deck - .9); paint(seg, lambda s, z=z, l=seg.length: z[0] + (z[1] - z[0]) * s / l, hw, .7, True); n += 1
+            if not {key(u.coords[0]), key(u.coords[-1])} & {key(g.coords[0]), key(g.coords[-1])}: dug.add(i)
         ka, kb = [(round(c[0], 1), round(c[1], 1)) in inner for c in (g.coords[0], g.coords[-1])]
         paint(g, lambda s: za + (zb - za) * s / L - np.minimum(.9, .35 * np.minimum(np.where(ka, 9, s), np.where(kb, 9, L - s))), w / 2 + .8, 1.2, False)
+    # the bank a street comes up to its bridge on is not dug away with the opening beside it, as far as no street lies below
+    E = {key(g.coords[e]) for g, _ in decks for e in (0, -1)} - inner; bank = []; to = {key(g.coords[e]): z[e] for (g, _), z in zip(decks, ends) for e in (0, -1)}
+    for u, hw in under:
+        L = u.length
+        for c, x, y, back in ((u.coords[0], 0, min(L, 15), False), (u.coords[-1], max(0, L - 15), L, True)):
+            if key(c) in E: bank.append((shapely.ops.substring(u, x, y), hw, back, to[key(c)]))
+    if bank:
+        low = [under[i][0].buffer(under[i][1], cap_style="flat") for i in sorted(dug)]; m = grid.mask([g.buffer(hw, cap_style="flat") for g, hw, *_ in bank]); no = grid.mask(low) if low else np.zeros(m.shape, bool); m &= ~no
+        out[m] = np.maximum(out[m], hgt[m]); was = out.copy()
+        for g, hw, back, z0 in bank:   # and it meets the deck at the height the deck has
+            l = shapely.LineString(np.asarray(g.coords)[::-1]) if back else g
+            if l.length < 6: continue
+            far = min(l.length, 8.); q = l.interpolate(far); z1 = float(grid.sample(was, np.array([q.x]), np.array([q.y]))[0])
+            if abs(z1 - z0) < 1.2: paint(shapely.ops.substring(l, 0, far), lambda s, far=far, z0=z0, z1=z1: z0 + (z1 - z0) * s / far, hw, .7, True)
+        out[no] = was[no]
     return out, n
 
 
