@@ -1,15 +1,15 @@
 {
- "build": 21,
- "version": "0.21",
- "notes": "Kortet er blevet stort. Nu kan du køre på Danmarks hovedveje: over Storebælt, Lillebælt og Farø, gennem tunnelerne og op til Limfjorden. Spillet henter selv kortet undervejs, mens du kører. Autopiloten kan køre hele vejen, og bilen bremser, hvor kortet slutter.",
+ "build": 22,
+ "version": "0.22",
+ "notes": "Alle biler får buler, hvor de bliver ramt, og det bliver værre for hvert slag. Tryk på Y for at få bilen rettet op, når den holder stille. Bilen kører nu igennem hække og hegn i stedet for at blive kastet tilbage. På kortet (M) viser Z hele vejnettet, og du kan klikke på en by for at køre dertil. Autopiloten holder sig bedre på vejen langt hjemmefra.",
  "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "33b3152d79c5e5b687454e8f2d5231b9c7718922c57f76bd1e62ec439428d9c6",
-   "sha256": "fab0252086834b8ac42b67dce4ce85e28716aaf693d9e73b895c1ce3dca1bc53",
-   "size": 151144856,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v21/game.zip"
+   "tree": "3210a96f795919a8ccc6d830ff68fb993aa4bb451df0a9aa798c39f5d35b8c39",
+   "sha256": "cd8b57fad71c24e9a7c76e65fc39d91e13361338ae3cda51ada5c6944839f0f4",
+   "size": 151193638,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/game.zip"
   },
   {
    "name": "engine.zip",
@@ -20,10 +20,10 @@
   },
   {
    "name": "content.zip",
-   "tree": "44065bfb704f2263f0ea67d5b996d5f9585faa07b9c7b3379419aab07f0e9c97",
-   "sha256": "4f89259d3d6fa90cdb481eac02c9c60e853fbfa9c071695611c88a8b42c2fbaa",
-   "size": 505067474,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/content.zip"
+   "tree": "cdfcd015f6c7ec6ecfc2c106ed950b24cd1ee7da9216c0651d31acedec493734",
+   "sha256": "149ad49c3415f733cbb4e68e9d031ca10e46a587941b9f94c87e785df3bfdef8",
+   "size": 508537731,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/content.zip"
   },
   {
    "name": "map.zip",
@@ -36,16 +36,36 @@
  "patches": [
   {
    "name": "game.zip",
-   "from": "67501bf5c20ca127b412bceb607a9c45e0995981566aa4efd33f38aa563b80ff",
-   "file": "game-from-67501bf5c2.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v21/game-from-67501bf5c2.dkp",
-   "size": 12701180,
-   "sha256": "53ebb806682aa2526079da34a22c1928d901532e5dd04299044dde89517db83b",
+   "from": "33b3152d79c5e5b687454e8f2d5231b9c7718922c57f76bd1e62ec439428d9c6",
+   "file": "game-from-33b3152d79.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/game-from-33b3152d79.dkp",
+   "size": 15829527,
+   "sha256": "31e92fdf8415905d813fd0ff71efdf5a4cd1e81582794d22a8c48fe7e455d88d",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 138240,
-     "sha256": "8134a9c3eef5ee676cdc69b2ab0651c1fbefad16ffdb96a7018c31f9f27df072"
+     "sha256": "2288a6d679eb15412f7187694a322d535d0c78aa7f9690257a0f6f18d4687d64"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 370128384,
+     "sha256": "581fe5bb1b5a42f440638f49e0a3869a8c1da9c7c823186759e24b8202269720"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "67501bf5c20ca127b412bceb607a9c45e0995981566aa4efd33f38aa563b80ff",
+   "file": "game-from-67501bf5c2.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/game-from-67501bf5c2.dkp",
+   "size": 16647307,
+   "sha256": "0527b26001b4c7fe50756d1384fb3d30f69a496afa43703a78adcc6eb9b81e97",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 138240,
+     "sha256": "2288a6d679eb15412f7187694a322d535d0c78aa7f9690257a0f6f18d4687d64"
     },
     {
      "p": "LICENSES.md",
@@ -54,8 +74,8 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370055680,
-     "sha256": "8f196b73c1d648ba1517290612d871ac99f06557fbcfd6849d7974566636ea72"
+     "size": 370128384,
+     "sha256": "581fe5bb1b5a42f440638f49e0a3869a8c1da9c7c823186759e24b8202269720"
     }
    ]
   },
@@ -63,14 +83,14 @@
    "name": "game.zip",
    "from": "622ed3af8cb1dd55f40a7590d0ab88b709fdc91770b03a075c355827805c432d",
    "file": "game-from-622ed3af8c.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v21/game-from-622ed3af8c.dkp",
-   "size": 16539905,
-   "sha256": "06f05da98fb0d13805bffd26769632586095bc087eea7b723c1dbe1c110940b3",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/game-from-622ed3af8c.dkp",
+   "size": 18087030,
+   "sha256": "952e567ab09d846ab47c4f5df6b4335b693e2c38350456ab49b2edb0353afb02",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 138240,
-     "sha256": "8134a9c3eef5ee676cdc69b2ab0651c1fbefad16ffdb96a7018c31f9f27df072"
+     "sha256": "2288a6d679eb15412f7187694a322d535d0c78aa7f9690257a0f6f18d4687d64"
     },
     {
      "p": "LICENSES.md",
@@ -79,38 +99,33 @@
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370055680,
-     "sha256": "8f196b73c1d648ba1517290612d871ac99f06557fbcfd6849d7974566636ea72"
+     "size": 370128384,
+     "sha256": "581fe5bb1b5a42f440638f49e0a3869a8c1da9c7c823186759e24b8202269720"
     }
    ]
   },
   {
-   "name": "game.zip",
-   "from": "65cf7a54cefb461d9f7b0a368a76fc935588772e4a7215019027d73525c6e82c",
-   "file": "game-from-65cf7a54ce.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v21/game-from-65cf7a54ce.dkp",
-   "size": 17710796,
-   "sha256": "1f9deee4cf167484ddc395eb265ef1f36c368b5fe16e6eabf5a3b428f8890302",
+   "name": "content.zip",
+   "from": "44065bfb704f2263f0ea67d5b996d5f9585faa07b9c7b3379419aab07f0e9c97",
+   "file": "content-from-44065bfb70.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/content-from-44065bfb70.dkp",
+   "size": 8038315,
+   "sha256": "78220084bfd0eea61ef3bf69d29f2bf8827e623af84b850a0735799294533436",
    "files": [
     {
-     "p": "Denmark.exe",
-     "size": 138240,
-     "sha256": "8134a9c3eef5ee676cdc69b2ab0651c1fbefad16ffdb96a7018c31f9f27df072"
+     "p": "Denmark/Content/Paks/Denmark-Windows.pak",
+     "size": 11719044,
+     "sha256": "bdff02a2ebd1b32676e3e38cc13bf4d073cd0fa30127d00ba89e0984fd9ceb20"
     },
     {
-     "p": "LAES MIG.txt",
-     "size": 3915,
-     "sha256": "839c22d2ddd5c8ca94a9757b3b6f9a889fb1cc26dd83e6010621e067ac4322d5"
+     "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
+     "size": 492413184,
+     "sha256": "48011a1385437ebab326b0ebde62e8e2b9c8be3a1b82b915f9ee12193a12f3f8"
     },
     {
-     "p": "LICENSES.md",
-     "size": 8816,
-     "sha256": "148fee4df000866affec614230579bec9bad92e5baffbf1b72ec51c513685d15"
-    },
-    {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370055680,
-     "sha256": "8f196b73c1d648ba1517290612d871ac99f06557fbcfd6849d7974566636ea72"
+     "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
+     "size": 367612,
+     "sha256": "ee7622632001666dbc71a55ede54c94c22cadc4754ceb09deb9814a4db3b7be9"
     }
    ]
   },
@@ -118,24 +133,24 @@
    "name": "content.zip",
    "from": "850d4620b537079402e60001a9832af684cae94560f732be3dab43505cc8d7cc",
    "file": "content-from-850d4620b5.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/content-from-850d4620b5.dkp",
-   "size": 2143753,
-   "sha256": "859f6d2f15f8c47714cb08cdd6854887b7f76b60c6727583d95bc618b212eedf",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/content-from-850d4620b5.dkp",
+   "size": 10008349,
+   "sha256": "bf09ddafad352cf6caaf64f4adfdc4fb4e5de8bb6ae782e4e4888b451b808b52",
    "files": [
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.pak",
      "size": 11719044,
-     "sha256": "e0ebd042275ef2d8f152da3ddae9febe26f167601c7f9dbf8b3950874807fa58"
+     "sha256": "bdff02a2ebd1b32676e3e38cc13bf4d073cd0fa30127d00ba89e0984fd9ceb20"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
-     "size": 488943872,
-     "sha256": "52e4a2858352a631f93d14615f05de8318d32741839bd248a7ac150b49482ce7"
+     "size": 492413184,
+     "sha256": "48011a1385437ebab326b0ebde62e8e2b9c8be3a1b82b915f9ee12193a12f3f8"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
-     "size": 365752,
-     "sha256": "f5b20be3d6e8d7661d8d5c1994dfd50773af1865bb5a85dea15baabfc745a194"
+     "size": 367612,
+     "sha256": "ee7622632001666dbc71a55ede54c94c22cadc4754ceb09deb9814a4db3b7be9"
     }
    ]
   },
@@ -143,24 +158,24 @@
    "name": "content.zip",
    "from": "9de71b3c58a3331ca05267ae425bdfbc981b5bb4149b2edc82be87d1756af75f",
    "file": "content-from-9de71b3c58.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v15/content-from-9de71b3c58.dkp",
-   "size": 3836829,
-   "sha256": "de7043228b61ec52131f3e0175d2e69db796e19c423fb48d57f2ac0756424307",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v22/content-from-9de71b3c58.dkp",
+   "size": 11700845,
+   "sha256": "20b087385cf7b2cb7473e4b3b6f0d0750c36c9afcff2e01c9dd4610bedbd86ff",
    "files": [
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.pak",
      "size": 11719044,
-     "sha256": "e0ebd042275ef2d8f152da3ddae9febe26f167601c7f9dbf8b3950874807fa58"
+     "sha256": "bdff02a2ebd1b32676e3e38cc13bf4d073cd0fa30127d00ba89e0984fd9ceb20"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.ucas",
-     "size": 488943872,
-     "sha256": "52e4a2858352a631f93d14615f05de8318d32741839bd248a7ac150b49482ce7"
+     "size": 492413184,
+     "sha256": "48011a1385437ebab326b0ebde62e8e2b9c8be3a1b82b915f9ee12193a12f3f8"
     },
     {
      "p": "Denmark/Content/Paks/Denmark-Windows.utoc",
-     "size": 365752,
-     "sha256": "f5b20be3d6e8d7661d8d5c1994dfd50773af1865bb5a85dea15baabfc745a194"
+     "size": 367612,
+     "sha256": "ee7622632001666dbc71a55ede54c94c22cadc4754ceb09deb9814a4db3b7be9"
     },
     {
      "p": "Denmark/Content/Splash/Splash.bmp",
