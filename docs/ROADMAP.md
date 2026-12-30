@@ -205,6 +205,10 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - The map on M shows land, sea, woods, fields, towns and houses, not only roads: pictures made from the blocks (`pipeline/dkgeo/charts.py`), fetched as one looks. 16 ms a frame from a street to all of Europe. Countries that are not made yet show land, sea and borders only. `-DkMap` takes the pictures.
 - Not done: a flattened hedge stands again when seen from more than 400 m.
 
+### Reports of what is wrong (2026-12-30)
+- F8 takes a picture and opens a panel: a text, up to ten photographs of the real place, save. It becomes a folder in `Saved/Rapporter` with the pictures, `rapport.txt` and `rapport.json` (place, direction, what is ahead, version). Nothing is sent. Checked by `-DkReport`, all but the window of Windows for choosing files.
+- Missing: a way to send them. Photographs can show people and carry the place where they were taken, so that needs a decision first.
+
 ### Ferries and water parks (2026-12-30)
 - Every car ferry of the map sails, 71 crossings in Denmark and northern Germany (`pipeline/dkgeo/ferries.py`, `DkFerry`): three sizes of ship, real length of the crossing, a ramp, a barrier, boards with minutes to the next one and a display with the next three. Drive on board, sail with it, or press Enter to be on the other side. All players see the same ship: its place comes from the clock.
 - Checked in the game: Rødby to Puttgarden and back with the jump over; on board at Stubbekøbing. Not checked: the other 69, a whole crossing without the jump, two ships that meet. The timetable is a rule (a big ship about every 15 minutes), not the real one.
