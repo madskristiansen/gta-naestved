@@ -211,3 +211,8 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 
 ### Wanted, for long journeys
 - Havens: hotels, motels and motorway services (`tourism=hotel|motel`, `highway=services|rest_area` in the map data) where one can sleep. The journey goes on from there next time. The others see the car standing there, marked as away, and cannot damage it.
+
+### One map of whole countries (begun 2026-12-30)
+- Published: the way from Denmark to Barcelona, 1697 blocks, 3.4 GB, from the new address. Driven with the autopilot in pieces of 1-2 km: the German border, near Lyon, Le Perthus, into Barcelona. Not the whole way in one go.
+- No more roads with a belt around them: `pipeline/dkgeo/land.py` makes whole countries (`pipeline/atlas/land.json`), in squares of 100 x 100 km that hold the data of all countries that touch them, so a border is made once, with both sides. Under construction: Denmark, then Germany, Poland and Ukraine.
+- Missing before Germany can be published: the main roads for finding the way are one file, read whole. With all of Germany it is too large for that and has to be split.

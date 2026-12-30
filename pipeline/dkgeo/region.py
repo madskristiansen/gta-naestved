@@ -12,6 +12,7 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 CACHE = DATA / "cache"
+SCRATCH = Path(os.environ.get("DK_SCRATCH") or CACHE / "regions")  # working files; in memory if the disk is slow
 WORLD = Path(os.environ.get("DK_WORLD") or DATA / "world")  # somewhere else for trials
 TILE = 500
 ZONE = 32
@@ -78,6 +79,6 @@ class Region:
 
     @property
     def cache(self):
-        p = CACHE / "regions" / self.name
+        p = SCRATCH / self.name
         p.mkdir(parents=True, exist_ok=True)
         return p

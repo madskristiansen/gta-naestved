@@ -503,19 +503,27 @@ def index():
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("plan"); ap.add_argument("--workers", type=int, default=3); ap.add_argument("--cells", help="x_y,x_y: only these"); ap.add_argument("--keep", action="store_true"); ap.add_argument("--look", action="store_true", help="say what would be made"); a = ap.parse_args()
     if a.plan == "index": return index()
-    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; globals().update(COUNTRY=lands(a.plan, plan["from"]) if "from" in plan else plan.get("country")); S = scan(plan["pbf"]); full, far = tiles(plan, S["main"]); by = defaultdict(lambda: (set(), set()))
+    plan = json.loads((ROOT / "pipeline/atlas" / f"{a.plan}.json").read_text("utf-8")); RG.ZONE = plan["zone"]; globals().update(COUNTRY=lands(a.plan, plan["from"]) if "from" in plan else plan.get("country")); S = scan(plan["pbf"]); full, far = tiles(plan, S["main"])
+    only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None; lost = make(a.plan, plan["name"], plan["pbf"], S, full, far, a.workers, only, a.keep, a.look)
+    if a.look: return
+    index()
+    if lost: raise SystemExit(f"{lost} cells failed")
+
+
+def make(plan, title, pbf, S, full, far, workers, only=None, keep=False, look=False, have=None):
+    """Builds the cells that hold these tiles and have not been made with them before. Says how many failed."""
+    by = defaultdict(lambda: (set(), set()))
     for i, s in enumerate((full, far)):
         for k in s: by[k[0] * TILE // CELL, k[1] * TILE // CELL][i].add(k)
-    only = {tuple(map(int, s.split("_"))) for s in a.cells.split(",")} if a.cells else None
-    done = WORK / f"{a.plan}.done.json"; have = json.loads(done.read_text()) if done.exists() else {}; sig = lambda c: hashlib.sha1(repr((sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
-    todo = [c for c in sorted(by) if (only is None or c in only) and (only or have.get(f"{c[0]}_{c[1]}") != sig(c))]; say(plan["name"], len(full), "tiles in full,", len(far) - len(full), "around them,", len(by), "cells,", len(todo), "to do")
-    if a.look: return
-    mainfile(a.plan, S, far)
-    if not todo: return index()
+    done = WORK / f"{plan}.done.json"; own = json.loads(done.read_text()) if done.exists() else {}; have = (have or {}) | own; sig = lambda c: hashlib.sha1(repr((sorted(by[c][0]), sorted(by[c][1]))).encode()).hexdigest()[:12]
+    todo = [c for c in sorted(by) if (only is None or c in only) and (only or have.get(f"{c[0]}_{c[1]}") != sig(c))]; say(title, len(full), "tiles in full,", len(far) - len(full), "around them,", len(by), "cells,", len(todo), "to do")
+    if look: return 0
+    mainfile(plan, S, far)
+    if not todo: return 0
     known, high, tracks = spans(S["bridge"], S["sail"]); hold = carriers(tracks, S["hold"], [LineString(en(m[3])) for m in S["main"] if len(m[3]) > 1 and m[1].get("bridge") in (None, "no")]); bore = bores(S["main"]); lost = 0; say(len(tracks), "long bridges,", len(hold), "parts that hold them up")
     over = []
     # the next cells are cut out while the workers are busy with these, so that nobody waits for the slowest cell; a small machine has no room for both
-    news, busy, ahead = queue.Queue(), 0, a.workers > 8
+    news, busy, ahead = queue.Queue(), 0, workers > 8
 
     def hear(until):
         nonlocal busy, lost
@@ -524,15 +532,14 @@ def main():
             except queue.Empty: continue
             busy -= 1
             if err: lost += 1; say("cell", c, "FAILED", err); continue
-            over.extend([] if a.keep else [fetch.CACHE / "regions" / f"cell_{RG.ZONE}_{c[0]}_{c[1]}"]); sweep(over); have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
-    with Pool(a.workers, maxtasksperchild=4) as ex:
+            over.extend([] if keep else [RG.SCRATCH / f"cell_{RG.ZONE}_{c[0]}_{c[1]}"]); sweep(over); own[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(own)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
+    with Pool(workers, maxtasksperchild=4) as ex:
         for i in range(0, len(todo), 80):
-            part = todo[i:i + 80]; hear(lambda: ahead or not busy); k = get_context("spawn").Process(target=cut_in, args=(RG.ZONE, plan["pbf"], part, S["coast"])); k.start(); hear(lambda: not k.is_alive() and busy <= a.workers * 2 * ahead); k.join()
+            part = todo[i:i + 80]; hear(lambda: ahead or not busy); k = get_context("spawn").Process(target=cut_in, args=(RG.ZONE, pbf, part, S["coast"])); k.start(); hear(lambda: not k.is_alive() and busy <= workers * 2 * ahead); k.join()
             if k.exitcode: raise SystemExit(f"cutting out cells failed ({k.exitcode})")
-            for c in sorted(part, key=lambda c: -2 * len(by[c][0]) - len(by[c][1])): busy += 1; ex.apply_async(cell, ((RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), a.keep),), callback=news.put, error_callback=lambda e, c=c: news.put((c, 0, 0, 0, 0, repr(e))))   # the large ones first
+            for c in sorted(part, key=lambda c: -2 * len(by[c][0]) - len(by[c][1])): busy += 1; ex.apply_async(cell, ((RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), keep),), callback=news.put, error_callback=lambda e, c=c: news.put((c, 0, 0, 0, 0, repr(e))))   # the large ones first
         hear(lambda: not busy)
-    sweep(over); index()
-    if lost: raise SystemExit(f"{lost} cells failed")
+    sweep(over); return lost
 
 
 if __name__ == "__main__": main()

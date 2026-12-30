@@ -1,0 +1,6 @@
+{"name": "Kortet", "zone": 32, "countries": [
+  ["dk", ["denmark"]],
+  ["de", ["schleswig-holstein", "hamburg", "mecklenburg-vorpommern", "brandenburg", "niedersachsen", "sachsen-anhalt", "sachsen", "thueringen", "nordrhein-westfalen", "hessen", "rheinland-pfalz", "saarland", "baden-wuerttemberg", "bayern"]],
+  ["pl", ["poland"]],
+  ["ua", ["ukraine"]]
+]}

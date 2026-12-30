@@ -39,7 +39,7 @@ One game at a time: it takes about 5 GB of memory. Do not close a game the user 
 | `DkNet` + `server/` | the shared world |
 | `DkUpdate` + `installer/` + `release/` | getting it to players |
 
-`pipeline/` makes the map from OpenStreetMap and the elevation model; `pipeline/dkgeo/atlas.py` the large map along main roads. `docs/DECISIONS.md` says why things are as they are: read it before changing something basic. `docs/ROADMAP.md` has what is done and what is missing.
+`pipeline/` makes the map from OpenStreetMap and the elevation model; `pipeline/dkgeo/atlas.py` the blocks of the large map, `pipeline/dkgeo/land.py` whole countries. `docs/DECISIONS.md` says why things are as they are: read it before changing something basic. `docs/ROADMAP.md` has what is done and what is missing.
 
 ## Rules
 - **A special case is solved by a rule, for all places at once**, and entered in `pipeline/dkgeo/cases.py` (printed in `docs/EDGE_CASES.md`). Things made by rule must not all look alike: see `style` there.
