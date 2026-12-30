@@ -15,6 +15,7 @@ import argparse, gzip, hashlib, heapq, json, math, pickle, shutil, struct, time,
 from collections import defaultdict
 from multiprocessing import Pool
 import numpy as np, shapely
+from scipy import ndimage as ndi
 from shapely import STRtree
 from shapely.geometry import LineString, Point, box
 from . import build as B, fetch, region as RG, roads as R, raster as T
@@ -141,6 +142,25 @@ def tiles(plan, main):
     return full, far
 
 
+def lived(name):
+    """The tiles of a country that have a road or a path in them: its land, without having to know its borders."""
+    import osmium
+    p = WORK / f"{name}.lived.pkl"
+    if p.exists(): return pickle.loads(p.read_bytes())
+    S, buf = set(), []
+    def flush():
+        if buf: a = np.unique(np.floor(en(np.concatenate(buf)) / TILE).astype(int), axis=0); S.update(map(tuple, a.tolist())); buf.clear()
+    for i, w in enumerate(files(name, osmium.osm.WAY, "highway")):
+        if len(g := coords(w)): buf.append(g)
+        if i % 50000 == 49999: flush()
+    flush(); WORK.mkdir(parents=True, exist_ok=True); p.write_bytes(pickle.dumps(S, 5)); say(name, len(S), "tiles with a road or path"); return S
+
+
+def around(S, n):
+    """A set of tiles and all within n of them."""
+    a = np.array(sorted(S)); o = a.min(0) - n - 1; m = np.zeros(a.max(0) - o + n + 2, bool); m[tuple((a - o).T)] = True; return set(map(tuple, (np.argwhere(ndi.binary_dilation(m, np.ones((3, 3), bool), iterations=n)) + o).tolist()))
+
+
 def choose(plan, main):
     """Tiles in full and tiles to be seen from them."""
     want = {r.replace(" ", "") for r in plan.get("refs", [])}; pick = set()
@@ -158,6 +178,7 @@ def choose(plan, main):
                 tx, ty = int(x // TILE), int(y // TILE); a = np.arange(-k, k + 1); X, Y = np.meshgrid((tx + a) * TILE, (ty + a) * TILE)
                 d = np.hypot(np.maximum(0, np.maximum(X - x, x - X - TILE)), np.maximum(0, np.maximum(Y - y, y - Y - TILE))) < r
                 S.update(zip((X[d] // TILE).tolist(), (Y[d] // TILE).tolist()))
+        for n in plan.get("areas", []): S |= around(lived(n), max(1, round(reach / TILE)))   # all of a country
         sets.append(S)
     z, *h = HOME; home = lambda k: RG.ZONE == z and h[0] <= k[0] * TILE < h[2] and h[1] <= k[1] * TILE < h[3]
     full, far = ({k for k in s if not home(k)} for s in sets); return full, far

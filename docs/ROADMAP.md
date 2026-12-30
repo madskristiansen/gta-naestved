@@ -208,3 +208,6 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - All cars are pressed in where they are hit, and blows add up: the player's car in all 16 models, traffic, police, parked cars, and the cars of other players (`DkDent`). A headlight that is hit hard goes out. Y has the car mended for money when it stands still. `-DkDent` gives blows from all sides, a block of concrete at 50 km/h and a parked car.
 - The models keep a copy in memory for it (`Content/Python/dents.py`). The first dent of the CLA costs about 40 ms once, the next ones 5-10 ms.
 - Other players' dents are worked out from how their speed changed, and a mark in the state (flag 16) that says that they have any; not tried with two players yet. Not done: broken glass, doors and bumpers that come off, damage to engine and steering, dents that are still there after a restart.
+
+### Wanted, for long journeys
+- Havens: hotels, motels and motorway services (`tourism=hotel|motel`, `highway=services|rest_area` in the map data) where one can sleep. The journey goes on from there next time. The others see the car standing there, marked as away, and cannot damage it.
