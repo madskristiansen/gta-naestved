@@ -29,6 +29,7 @@ TOWN = {"city": 3200, "town": 2600, "village": 1100, "hamlet": 450}   # how far 
 HOME = (32, 670500, 6119000, 694500, 6131000)   # comes with the game
 
 
+MOST = 400000   # main roads the game holds at a time
 COUNTRY = "dk"   # whose ways of building apply, from the plan
 
 
@@ -466,12 +467,45 @@ def mainfile(plan, S, far):
     (OUT / "main").mkdir(parents=True, exist_ok=True); (OUT / "main" / f"{plan}.json.gz").write_bytes(gz(dict(nodes=N, edges=E, names=list(names), classes=cl, towns=T_))); say("main roads:", len(E), "pieces,", len(T_), "towns")
 
 
-def simple(xy, a, b):
+def simple(xy, a, b, off=4):
     """Which points of a stretch are needed to stay within 4 m of it."""
     d = xy[b] - xy[a]; n = math.hypot(*d)
     if b - a < 2: return [a, b]
     o = xy[a + 1:b] - xy[a]; e = np.abs(o[:, 0] * d[1] - o[:, 1] * d[0]) / n if n > 1 else np.hypot(*o.T); k = int(e.argmax())
-    return [a, b] if e[k] < 4 else simple(xy, a, a + 1 + k)[:-1] + simple(xy, a + 1 + k, b)
+    return [a, b] if e[k] < off else simple(xy, a, a + 1 + k, off)[:-1] + simple(xy, a + 1 + k, b, off)
+
+
+def joined(N, E, most=2500):
+    """Main roads are cut at every side street. Pieces of the same road with nothing but side streets between them become one, up to 2.5 km:
+    longer ones might reach from beyond one end of what is loaded around the player to beyond the other, and could not be driven onto."""
+    L = []
+    for a, b, c, v, one, name, m, d in E:
+        P = [N[a][1:]]
+        for i in range(0, len(d), 2): P.append([P[-1][0] + d[i], P[-1][1] + d[i + 1]])
+        P.append(N[b][1:]); L.append([b, a, c, v, 1, name, m, P[::-1]] if one == -1 else [a, b, c, v, one, name, m, P])
+    at = defaultdict(list)
+    for i, e in enumerate(L): at[e[0]].append(i); at[e[1]].append(i)
+    for n in list(at):
+        if len(at[n]) != 2: continue
+        i, j = at[n]; x, y = L[i], L[j]
+        if i == j or x[2:6] != y[2:6] or x[6] + y[6] > most: continue
+        if x[1] != n: i, j, x, y = j, i, y, x
+        if x[4]:
+            if x[1] != n or y[0] != n: continue
+        else:
+            if x[1] != n: x = [x[1], x[0], *x[2:7], x[7][::-1]]
+            if y[0] != n: y = [y[1], y[0], *y[2:7], y[7][::-1]]
+        if x[0] == y[1] or n in (x[0], y[1]): continue   # a ring
+        L[i] = [x[0], y[1], *x[2:6], x[6] + y[6], x[7] + y[7][1:]]; L[j] = None; at[n] = []; at[y[1]] = [i if k == j else k for k in at[y[1]]]
+    M, O, ids = [], [], {}
+    for e in L:
+        if e is None: continue
+        P = e[7]
+        if len(P) > 2: q = np.array(P, float) * [1.11, 1.11 * math.cos(math.radians(P[0][0] / 1e5))]; P = [P[i] for i in simple(q, 0, len(P) - 1, 2)]
+        for n in e[:2]:
+            if n not in ids: ids[n] = len(M); M.append(N[n])
+        O.append([ids[e[0]], ids[e[1]], *e[2:7], [w for u, x in zip(P, P[1:-1]) for w in (x[0] - u[0], x[1] - u[1])]])
+    return M, O
 
 
 def sweep(dirs):
@@ -487,8 +521,11 @@ def index():
     b = {}
     for p in sorted(OUT.glob("*/*.dkb")): d = p.read_bytes(); b[f"{p.parent.name}/{p.stem}"] = [len(d), hashlib.sha1(d).hexdigest()]
     ids, names, N, E, W = {}, {}, [], [], {}; had = set(); cl = sorted(MAIN)   # the plans' main roads in one file
+    squares = {p.name[3:-8] for p in (OUT / "main").glob("sq_*.json.gz")}
     for p in sorted((OUT / "main").glob("*.json.gz")):
         d = json.loads(gzip.decompress(p.read_bytes())); m = []
+        if not p.name.startswith("sq_") and d["edges"]:   # a road plan from before there were whole countries (land.py): only where no square has been made since
+            q = np.array(d["nodes"]); x, y = TO_UTM.transform(q[:, 2] / 1e5, q[:, 1] / 1e5); own = [f"{a}_{b}" in squares for a, b in zip((np.asarray(x) // 100000).astype(int), (np.asarray(y) // 100000).astype(int))]; d["edges"] = [e for e in d["edges"] if not (own[e[0]] and own[e[1]])]
         for n in d["nodes"]:
             if n[0] not in ids: ids[n[0]] = len(N); N.append(n)
             m.append(ids[n[0]])
@@ -496,6 +533,8 @@ def index():
             k = (m[e[0]], m[e[1]], e[6])
             if k not in had: had.add(k); E.append([m[e[0]], m[e[1]], *e[2:5], names.setdefault(d["names"][e[5]], len(names)), *e[6:]])
         for t in d["towns"]: W[tuple(t)] = t
+    k = len(E); N, E = joined(N, E); say("main roads:", k, "pieces joined to", len(E))
+    if len(E) > MOST: N, E = joined(N, [e for e in E if not cl[e[2]].startswith("secondary")]); say("without the secondary ones, which would be too many for the game to hold:", len(E))
     g = gz(dict(nodes=N, edges=E, names=list(names), classes=cl, towns=list(W.values()))); (OUT / "main.json.gz").write_bytes(g)
     (OUT / "index.json").write_text(json.dumps(dict(v=1, block=BLOCK, main=[len(g), hashlib.sha1(g).hexdigest()], blocks=b), separators=(",", ":")), "utf-8"); say("index:", len(b), "blocks,", sum(v[0] for v in b.values()) // 1048576, "MB")
 

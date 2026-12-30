@@ -56,7 +56,7 @@ void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ah
 		Ask = t + 60; auto R = FHttpModule::Get().CreateRequest(); R->SetURL(IndexUrl); R->SetVerb(TEXT("GET")); R->SetTimeout(20);
 		R->OnProcessRequestComplete().BindLambda([this, A = Alive](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (!ok || !Q || Q->GetResponseCode() != 200) { bNone = true; UE_LOG(LogTemp, Display, TEXT("DK atlas: no index, code %d"), Q ? Q->GetResponseCode() : 0); return; } bAsked = true; Index(Q->GetContentAsString(), true); }); R->ProcessRequest();
 	}
-	if (!bMain && Main.Size && !(Later.FindRef(FIntPoint(MAX_int32, 0)) > t)) { bMain = true; FetchMain(W); }
+	if (!bMain && Main.Size && (bAsked || bNone) /* not by last time's index: it may be another one in a moment */ && !(Later.FindRef(FIntPoint(MAX_int32, 0)) > t)) { bMain = true; FetchMain(W); }
 	TArray<TPair<double, FIntPoint>> J; const FIntPoint c = AtlasAt(P); auto Add = [&](const FIntPoint& B, double d) { if (Known.Contains(B) && !Blocks.Contains(B) && !Busy.Contains(B) && !(Later.FindRef(B) > t) && !J.ContainsByPredicate([&](const auto& j) { return j.Value == B; })) J.Add({ d, B }); };
 	for (int32 y = -2; y <= 2; y++) for (int32 x = -2; x <= 2; x++) { const FIntPoint B = c + FIntPoint(x, y); const double d = AtlasDist(B, P); if (d < 7000) Add(B, d); }
 	for (int32 i = 0; i < Ahead.Num(); i++) { const FIntPoint a = AtlasAt(Ahead[i]); for (int32 y = -1; y <= 1; y++) for (int32 x = -1; x <= 1; x++) { const FIntPoint B = a + FIntPoint(x, y); const double d = AtlasDist(B, Ahead[i]); if (d < 1500) Add(B, 3000 + i * 1000 + d); } }
