@@ -4,6 +4,7 @@
 |---|---|---|---|
 | DHM/Terræn 0.4 m LiDAR, Klimadatastyrelsen, via Mapterhorn z16 tiles | Terrain | CC BY 4.0 | "Klimadatastyrelsen, Danmarks Højdemodel – Terræn"; © Mapterhorn |
 | OpenStreetMap, extract of Denmark from https://download.geofabrik.de | The large map (`atlas.py`): roads, bridges, tunnels, buildings, land use | ODbL 1.0 | © OpenStreetMap contributors; the extract by Geofabrik GmbH |
+| Natural Earth 1:10m land, lakes and borders, https://www.naturalearthdata.com | The map on M where no blocks are made yet, and the borders of countries on it | Public domain | Made with Natural Earth. Coarse: small islands and narrow waters are missing until a country is made |
 | OpenStreetMap via Overpass | Roads, footprints, land use, water, trees, addresses, rail | ODbL 1.0 | © OpenStreetMap contributors |
 | ambientCG | PBR textures (assets_src/tex) | CC0 1.0 | none required |
 | Khronos glTF "Car Concept" | Player car (candidate) | CC BY 4.0 | see assets_src/car/LICENSE.md; excludes logos |

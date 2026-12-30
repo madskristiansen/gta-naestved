@@ -3,8 +3,11 @@
 #include "DkWorld.h"
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
 #include "HttpModule.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Misc/FileHelper.h"
@@ -39,6 +42,8 @@ void FDkAtlas::Index(const FString& S, bool bKeep)
 	const FString Mine = FString::FromInt(DkGeo::Frame().Zone); FWriteScopeLock L(Lock); if (J->TryGetStringField(TEXT("url"), u)) Url = u; Known.Empty();
 	for (const auto& e : (*B)->Values) { FString z, r, x, y; if (!FString(*e.Key).Split(TEXT("/"), &z, &r) || z != Mine || !r.Split(TEXT("_"), &x, &y)) continue; const auto& a = e.Value->AsArray(); if (a.Num() < 2) continue; FEntry E; E.Size = int64(a[0]->AsNumber()); E.Sha = a[1]->AsString(); if (a.Num() > 2) E.Tag = a[2]->AsString(); if (a.Num() > 4) { E.Pack = a[3]->AsString(); E.At = int64(a[4]->AsNumber()); } Known.Add(FIntPoint(FCString::Atoi(*x), FCString::Atoi(*y)), E); }
 	if (const TArray<TSharedPtr<FJsonValue>>* m = nullptr; J->TryGetArrayField(TEXT("main"), m) && m->Num() > 1) { Main.Size = int64((*m)[0]->AsNumber()); Main.Sha = (*m)[1]->AsString(); if (m->Num() > 2) Main.Tag = (*m)[2]->AsString(); }
+	if (const TArray<TSharedPtr<FJsonValue>>* c = nullptr; J->TryGetArrayField(TEXT("chart"), c) && c->Num() > 3 && int32((*c)[3]->AsNumber()) == DkGeo::Frame().Zone)
+	{ const FIntVector K(4, 0, 0); FChart R; R.E.Size = int64((*c)[0]->AsNumber()); R.E.Sha = (*c)[1]->AsString(); R.E.Tag = (*c)[2]->AsString(); if (const FChart* o = Charts.Find(K); !o || o->E.Sha != R.E.Sha) { for (auto& o2 : Charts) if (o2.Value.Tex) o2.Value.Tex->RemoveFromRoot(); Charts.Empty(); Charts.Add(K, R); } }
 	if (bKeep) FFileHelper::SaveStringToFile(S, *(Dir() / TEXT("index.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d blocks known in zone %s"), Known.Num(), *Mine);
 }
 void FDkAtlas::Tick(ADkWorld* W, const FVector2D& P, const TArray<FVector2D>& Ahead)
@@ -85,6 +90,30 @@ void FDkAtlas::FetchMain(TWeakObjectPtr<ADkWorld> W)
 void FDkAtlas::OpenMain(const FString& F, TWeakObjectPtr<ADkWorld> W)
 {
 	Async(EAsyncExecution::ThreadPool, [this, A = Alive, F, W] { TSharedPtr<FJsonObject> J; TSharedPtr<FDkNavPart> N = MakeShared<FDkNavPart>(); if (DkGeo::LoadGzJson(F, J)) N->ReadFar(J); AsyncTask(ENamedThreads::GameThread, [this, A, N, W] { if (!*A) return; const double t = FPlatformTime::Seconds(); if (ADkWorld* S = W.Get()) S->Nav.AddFar(*N); UE_LOG(LogTemp, Display, TEXT("DK atlas: %d main roads and %d towns of the large map, joined in %.0f ms"), N->Edges.Num(), N->Places.Num(), (FPlatformTime::Seconds() - t) * 1000); }); });
+}
+UTexture2D* FDkAtlas::Chart(int32 Z, int32 X, int32 Y)
+{ // asked for every frame while the map is open: what is looked at is fetched, and what has not been looked at for longest is let go
+	const FIntVector K(Z, X, Y); FChart* C = Charts.Find(K); if (!C) return nullptr; const double t = FPlatformTime::Seconds(); C->Used = t; if (C->Tex || C->bBusy || C->Later > t || ChartBusy >= 6) return C->Tex; C->bBusy = true; ChartBusy++;
+	const FString F = Dir() / TEXT("chart_") + C->E.Sha.Left(16) + TEXT(".dkb"), Sha = C->E.Sha; const int64 Size = C->E.Size; if (IFileManager::Get().FileSize(*F) == Size) { IFileManager::Get().SetTimeStamp(*F, FDateTime::UtcNow()); OpenChart(K, Sha, nullptr, F); return nullptr; }
+	auto R = FHttpModule::Get().CreateRequest(); R->SetURL(Url / Sha.Left(12) / FString::Printf(TEXT("c%d_%d_%d.dkb"), Z, X, Y)); R->SetVerb(TEXT("GET")); R->SetTimeout(30);
+	R->OnProcessRequestComplete().BindLambda([this, A = Alive, K, Sha, F](FHttpRequestPtr, FHttpResponsePtr Q, bool ok) { if (!*A) return; if (ok && Q && Q->GetResponseCode() == 200) { OpenChart(K, Sha, MakeShared<TArray<uint8>>(Q->GetContent()), F); return; } ChartBusy--; if (FChart* c = Charts.Find(K)) { c->bBusy = false; c->Later = FPlatformTime::Seconds() + 15; } UE_LOG(LogTemp, Display, TEXT("DK atlas: no picture %d %d_%d, code %d"), K.X, K.Y, K.Z, Q ? Q->GetResponseCode() : 0); }); R->ProcessRequest(); return nullptr;
+}
+void FDkAtlas::OpenChart(const FIntVector& K, const FString& Sha, TSharedPtr<TArray<uint8>> D, const FString& F)
+{
+	Async(EAsyncExecution::ThreadPool, [this, A = Alive, K, Sha, D, F]() mutable
+	{
+		const bool bNew = D.IsValid(); if (!bNew) { D = MakeShared<TArray<uint8>>(); FFileHelper::LoadFileToArray(*D, *F, FILEREAD_Silent); } uint8 h[20]; FSHA1::HashBuffer(D->GetData(), D->Num(), h); TSharedPtr<FImage> I = MakeShared<FImage>(); TSharedPtr<FJsonObject> J;
+		bool ok = D->Num() > 8 && BytesToHex(h, 20).Equals(Sha, ESearchCase::IgnoreCase) && !FMemory::Memcmp(D->GetData(), "DKC1", 4);
+		if (ok) { const int64 n = *reinterpret_cast<const uint32*>(D->GetData() + 4); ok = 8 + n < D->Num() && DkGeo::GzJson(D->GetData() + 8, n, J) && J && FImageUtils::DecompressImage(D->GetData() + 8 + n, D->Num() - 8 - n, *I); if (ok) I->ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB); }
+		if (ok && bNew) FFileHelper::SaveArrayToFile(*D, *F); if (!ok && !bNew) IFileManager::Get().Delete(*F, false, true, true);
+		AsyncTask(ENamedThreads::GameThread, [this, A, K, Sha, I, J, ok]
+		{
+			if (!*A) return; ChartBusy--; FChart* C = Charts.Find(K); if (!C || C->E.Sha != Sha) return; /* another list since */ C->bBusy = false; if (!ok) { C->Later = FPlatformTime::Seconds() + 15; UE_LOG(LogTemp, Display, TEXT("DK atlas: picture %d %d_%d is damaged"), K.X, K.Y, K.Z); return; }
+			UTexture2D* T = FImageUtils::CreateTexture2DFromImage(*I); if (!T) { C->Later = MAX_dbl; return; } T->AddressX = T->AddressY = TA_Clamp; T->Filter = TF_Bilinear; T->NeverStream = true; T->UpdateResource(); T->AddToRoot(); C->Tex = T; C->Used = FPlatformTime::Seconds(); Charted++;
+			if (const TSharedPtr<FJsonObject>* S = nullptr; J->TryGetObjectField(TEXT("kids"), S)) for (const auto& e : (*S)->Values) { FString x, y; if (!FString(*e.Key).Split(TEXT("_"), &x, &y)) continue; const auto& a = e.Value->AsArray(); if (a.Num() < 2) continue; const FIntVector k(K.X - 1, FCString::Atoi(*x), FCString::Atoi(*y)); if (Charts.Contains(k)) continue; FChart N; N.E.Size = int64(a[0]->AsNumber()); N.E.Sha = a[1]->AsString(); Charts.Add(k, N); }
+			int32 n = 0; for (const auto& e : Charts) n += e.Value.Tex != nullptr; while (n > 60) { FChart* o = nullptr; for (auto& e : Charts) if (e.Value.Tex && (!o || e.Value.Used < o->Used)) o = &e.Value; if (!o || o->Used > FPlatformTime::Seconds() - 1) break; o->Tex->RemoveFromRoot(); o->Tex = nullptr; n--; }
+		});
+	});
 }
 void FDkAtlas::Open(const FIntPoint& B, const FString& F, TWeakObjectPtr<ADkWorld> W)
 {

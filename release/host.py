@@ -22,7 +22,7 @@ def get(url, at=0, n=None, tries=3):
 
 
 def main():
-    ap = argparse.ArgumentParser(); [ap.add_argument(f"--{k}", required=k != "from", default="data/atlas" if k == "from" else None) for k in ("to", "url", "old", "new", "from")]; ap.add_argument("--check", action="store_true"); a = ap.parse_args(); a = vars(a)
+    ap = argparse.ArgumentParser(); [ap.add_argument(f"--{k}", required=k != "from", default="data/atlas" if k == "from" else None) for k in ("to", "url", "old", "new", "from")]; ap.add_argument("--chart", help="work/chart.json of charts.py; else the last list's"); ap.add_argument("--check", action="store_true"); a = ap.parse_args(); a = vars(a)
     A, T = Path(a["from"]), Path(a["to"]); new = json.loads((A / "index.json").read_text("utf-8")); old = json.loads(Path(a["old"]).read_text("utf-8")); B, sent, bad = {}, 0, []; name = lambda k: k.replace("/", "_") + ".dkb"
 
     def own(k):
@@ -44,7 +44,9 @@ def main():
             print("made here:" if f is own else "from the last list:", len(K), "blocks,", n, "new in the folder", flush=True)
     if bad: raise SystemExit(f"{len(bad)} blocks are not what their list says, for example {bad[:5]}")
     b = (A / "main.json.gz").read_bytes(); h = hashlib.sha1(b).hexdigest(); m = [len(b), h, f"main-{h[:12]}"]; assert m[:2] == new["main"][:2], "main.json.gz is not what the index says"; put(T / m[2] / "main.json.gz", b)
-    Path(a["new"]).write_text(json.dumps(dict(v=1, block=new["block"], url=a["url"], main=m, blocks=B), separators=(",", ":")), "utf-8"); print(len(B), "blocks,", sum(e[0] for e in B.values()) >> 20, "MB, of which", sent >> 20, "MB new")
+    c = json.loads(Path(a["chart"]).read_text()) if a["chart"] else old.get("chart")   # the pictures of the map (pipeline/dkgeo/charts.py), already in the folder
+    if c: assert hashlib.sha1((T / c[2] / "c4_0_0.dkb").read_bytes()).hexdigest() == c[1], "the picture of the whole map is not there"
+    Path(a["new"]).write_text(json.dumps(dict(v=1, block=new["block"], url=a["url"], main=m, **(dict(chart=c) if c else {}), blocks=B), separators=(",", ":")), "utf-8"); print(len(B), "blocks,", sum(e[0] for e in B.values()) >> 20, "MB, of which", sent >> 20, "MB new")
     if a["check"]:
         def ask(u):
             try: return get(u, 0, 1)[1] == 206

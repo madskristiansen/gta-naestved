@@ -202,6 +202,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 ### Hedges, fences and the large map on M (2026-12-30)
 - A car goes through hedges and fences: they are pressed flat, leaves and slats fly, and the car loses a little speed (50 to 47 km/h through 15 pieces). Before, they were as hard as walls. Such a blow is sent to the others like one against a house; that has not been tried with two players yet. Walls and guard rails still stand. `-DkHedge` drives through one of each.
 - The map on M: Z shows all there is, the wheel is faster when zoomed out, towns have names, a click picks the town or the nearest main road. 13 ms a frame with all main roads of Denmark. The names of the big towns when zoomed all the way out need the next issue of the map.
+- The map on M shows land, sea, woods, fields, towns and houses, not only roads: pictures made from the blocks (`pipeline/dkgeo/charts.py`), fetched as one looks. 16 ms a frame from a street to all of Europe. Countries that are not made yet show land, sea and borders only. `-DkMap` takes the pictures.
 - Not done: a flattened hedge stands again when seen from more than 400 m.
 
 ### Dents (2026-12-30)
