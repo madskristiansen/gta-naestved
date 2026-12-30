@@ -69,7 +69,7 @@ def scan(name):
         if h and h < 120: sail.append((o.location.lon, o.location.lat, h, R.num(t.get("seamark:bridge:clearance_width")) or 200))
     hold = [(dict(w.tags), coords(w)) for w in files(name, osmium.osm.WAY, "bridge:support", "bridge:structure") if len(w.nodes) > 3]   # pylons, piers and the outlines of large bridges
     town = [(o.tags["name"], o.location.lon, o.location.lat, o.tags["place"]) for o in osmium.FileProcessor(str(PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place")) if o.tags["place"] in TOWN and "name" in o.tags]
-    n, c = np.unique(np.concatenate(use), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, town=town, hold=hold, shared=n[c > 1])
+    n, c = np.unique(np.concatenate(use or [np.zeros(0, np.int64)]), return_counts=True); d = dict(main=main, bridge=bridge, coast=coast, sail=sail, town=town, hold=hold, shared=n[c > 1])
     WORK.mkdir(parents=True, exist_ok=True); p.write_bytes(pickle.dumps(d, 5)); say(name, len(main), "main roads,", len(bridge), "bridges,", len(coast), "coast lines,", len(d["shared"]), "junctions"); return d
 
 
