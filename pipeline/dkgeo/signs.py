@@ -1,6 +1,6 @@
 """Direction signs of whole countries: exits of motorways, tables before junctions, and the signs where a town begins.
 
-    python -m dkgeo.signs denmark dk --to ../data/signs            # country file (data/cache/pbf), country, where to
+    python -m dkgeo.signs denmark dk --to ../data/signs            # country file or files, a+b+c (data/cache/pbf), country, where to
 
 They are worked out for a country at a time and kept apart from the blocks of the map, because a sign 1500 m before an exit has to know what
 lies beyond the edge of any piece of map. What is written here is only what a sign says and where; how it looks in which country is decided by
@@ -22,13 +22,16 @@ class Net:
     """The larger roads of a country, cut wherever two of them meet."""
     def __init__(s, name):
         import osmium
-        ways, use = [], Counter(); s.at = {}; s.junction = {}; s.place = []; s.limit = {}; s.on = {}
-        for o in osmium.FileProcessor(str(A.PBF / f"{name}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place", "highway", "traffic_sign")):
-            t = o.tags; p = (o.location.lon, o.location.lat)
+        ways, use, seen = [], Counter(), set(); s.at = {}; s.junction = {}; s.place = []; s.limit = {}; s.on = {}
+        for o in (o for f in name.split("+") for o in osmium.FileProcessor(str(A.PBF / f"{f}.osm.pbf"), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("place", "highway", "traffic_sign"))):
+            if o.id in seen: continue   # on the border of two parts it is in both
+            seen.add(o.id); t = o.tags; p = (o.location.lon, o.location.lat)
             if t.get("place") in REACH and "name" in t: s.place.append((t["name"], t["place"], p))
             if t.get("highway") == "motorway_junction": s.junction[o.id] = (t.get("ref", ""), t.get("name", ""))
-            if "name" in t and any(v in ("city_limit", "DK:E55", "DE:310") or v.startswith(("DK:E55", "DE:310")) for v in t.get("traffic_sign", "").replace(";", ",").split(",")): s.limit[o.id] = (t["name"], p, t.get("traffic_sign:direction") or t.get("direction"))
-        for w in A.files(name, osmium.osm.WAY, "highway"):
+            if "name" in t and any(v == "city_limit" or v.startswith(("DK:E55", "DE:310", "PL:E-17a", "PL:D-42", "UA:5.45", "UA:5.49")) for v in t.get("traffic_sign", "").replace(";", ",").split(",")): s.limit[o.id] = (t["name"], p, t.get("traffic_sign:direction") or t.get("direction"))
+        seen = set()
+        for w in (w for f in name.split("+") for w in A.files(f, osmium.osm.WAY, "highway")):
+            if w.id in seen: continue
             t = w.tags; h = t["highway"]
             if h not in R.CLASSES or not R.CLASSES[h][3]: continue
             ids = [n.ref for n in w.nodes]; big = h.replace("_link", "") in BIG and t.get("access") not in ("no", "private"); hit = s.limit.keys() & set(ids) if s.limit else ()
@@ -36,6 +39,7 @@ class Net:
             ll = A.coords(w)
             if len(ll) != len(ids) or len(ids) < 2: continue
             xy = A.en(ll); tt = {k: t[k] for k in ("highway", "name", "ref", "oneway", "junction", "destination", "destination:ref", "maxspeed", "lanes", "width") if k in t}
+            seen.add(w.id)
             for i in hit: s.on.setdefault(i, (tt, xy, ids.index(i)))
             if big: ways.append((tt, ids, xy)); use.update(ids); use.update((ids[0], ids[-1]))
         s.place = [(n, k, A.en(np.array([p]))[0]) for n, k, p in s.place]; s.limit = {i: (n, A.en(np.array([p]))[0], d) for i, (n, p, d) in s.limit.items()}
@@ -88,7 +92,20 @@ def pick(C, s, n=2):
     return [s.place[k][0] for k, _ in sorted(r.items(), key=lambda x: -x[1])]
 
 
-def split(v): return [x.strip() for x in (v or "").split(";") if x.strip()]
+WARN = {"dk": (500, 1500), "fr": (1000, 2000)}   # how far before an exit it is announced; elsewhere 500 and 1000 m
+SHOWN = {"de": ("A", "B", "E")}                    # road numbers that are on signs; elsewhere all
+
+
+def split(v):
+    o = []
+    for x in (v or "").split(";"):
+        x = x.strip()
+        if x.startswith("-") and o: o[-1] += x   # "Pinneberg;-Mitte" is one name on two lines
+        elif x: o.append(x)
+    return o
+
+
+def refs(v, land): return [x for x in dict.fromkeys(y.strip() for y in (v or "").replace(",", ";").split(";")) if x and (land not in SHOWN or x.startswith(SHOWN[land]))]
 
 
 def exits(s, land, put):
@@ -97,21 +114,21 @@ def exits(s, land, put):
         if t["highway"] != "motorway_link" or u in seen: continue
         main = [j for j in s.into[u] if s.E[j][2]["highway"] == "motorway"]
         if not main or not any(s.E[j][2]["highway"] == "motorway" for j in s.out[u]): continue
-        seen.add(u); num, name = s.junction.get(u, ("", "")); to, ref = split(t.get("destination")), split(t.get("destination:ref")); e = i; far = 0; met = {u}
+        seen.add(u); num, name = s.junction.get(u, ("", "")); to, ref = split(t.get("destination")), refs(t.get("destination:ref"), land); e = i; far = 0; met = {u}
         while far < 3000 and s.E[e][1] not in met:   # to the end of the ramp, or until it says where it leads
-            q = s.E[e]; met.add(q[1]); far += q[4]; to = to or split(q[2].get("destination")); ref = ref or split(q[2].get("destination:ref")); nx = [j for j in s.out[q[1]] if s.E[j][1] != q[0]]; ln = [j for j in nx if s.E[j][2]["highway"] == "motorway_link"]
+            q = s.E[e]; met.add(q[1]); far += q[4]; to = to or split(q[2].get("destination")); ref = ref or refs(q[2].get("destination:ref"), land); nx = [j for j in s.out[q[1]] if s.E[j][1] != q[0]]; ln = [j for j in nx if s.E[j][2]["highway"] == "motorway_link"]
             if to or not ln: break
             e = ln[0]
         end = s.E[e][1]; way = [j for j in s.out[end] if not s.E[j][2]["highway"].startswith("motorway")]
         if not to: to = pick([(m, k) for k, (j, m) in s.to.get(end, {}).items() if not s.E[j][2]["highway"].startswith("motorway") and s.E[j][1] != s.E[e][0]], s, 2)
-        if not ref and way: ref = list(dict.fromkeys(x for j in way for x in split(s.E[j][2].get("ref"))))[:2]
+        if not ref and way: ref = list(dict.fromkeys(x for j in way for x in refs(s.E[j][2].get("ref"), land)))[:2]
         if not to and not name: continue
         fast = all(s.E[j][2]["highway"] == "motorway" for j in s.out[end]) if s.out[end] else False; rows = [["r", ref[:3], (to or [name])[:4], int(fast)]]
-        for m in (12, 500, 1500):
+        for m in (12, *WARN.get(land, (500, 1000))):
             if b := s.back(main[0], m): put(b, 0 if m == 12 else 1, num, name, rows, 0 if m == 12 else m)
 
 
-def tables(s, put):
+def tables(s, land, put):
     """One sign before every junction of larger roads, for each road that leads into it. What lies close together, or in a roundabout, is one junction."""
     up, L_ = {}, []
     def root(n):
@@ -137,7 +154,7 @@ def tables(s, put):
             rows = []
             for e, C in by.items():
                 q = s.E[e]; x = q[3]; r = np.interp([min(25, q[4])], np.concatenate([[0], np.cumsum(np.hypot(*np.diff(x, axis=0).T))]), np.arange(len(x)))[0]; j = min(int(r), len(x) - 2); o = x[j] + (x[j + 1] - x[j]) * (r - j) - g[-1]; a = math.degrees(math.atan2(d[0] * o[1] - d[1] * o[0], d @ o)); to = pick(C, s, 2)
-                rows.append([abs(a), "u" if abs(a) < 38 else "l" if a > 0 else "r", split(q[2].get("destination:ref") or q[2].get("ref"))[:2], to, int(q[2]["highway"].startswith("motorway"))])
+                rows.append([abs(a), "u" if abs(a) < 38 else "l" if a > 0 else "r", refs(q[2].get("destination:ref") or q[2].get("ref"), land)[:2], to, int(q[2]["highway"].startswith("motorway"))])
             one = {}
             for r in sorted(rows, key=lambda r: r[0]):   # the straightest is straight on; two the same way share a panel
                 o = one.setdefault((r[1], r[4]), [r[1], [], [], r[4]]); o[1] += [x for x in r[2] if x not in o[1]]; o[2] += [x for x in r[3] if x not in o[2]]
@@ -175,7 +192,7 @@ def make(name, land, to):
     def put(b, kind, num, nm, rows, m):
         p, d, t, _ = b; w = R.width(t) / 2; x, y = p[0] + d[1] * w * side, p[1] - d[0] * w * side; n[kind] += 1
         out[int(x // SQUARE), int(y // SQUARE)].append([round(float(x), 1), round(float(y), 1), round(math.degrees(math.atan2(d[1], d[0])), 1), kind, land, num, nm, rows, m])
-    exits(s, land, put); tables(s, put); towns(s, put); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
+    exits(s, land, put); tables(s, land, put); towns(s, put); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
     for (x, y), v in sorted(out.items()):
         z = gzip.compress(json.dumps(dict(s=v), ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0); q = b"DKS1" + struct.pack("<I", len(z)) + z; f = f"32_{x}_{y}_{land}.dkb"; (to / f).write_bytes(q); L[f"{x}_{y}_{land}"] = [len(q), hashlib.sha1(q).hexdigest()]
     (to / f"{land}.json").write_text(json.dumps(L), "utf-8"); A.say("signs", dict(n), len(L), "files,", sum(v[0] for v in L.values()) // 1024, "KB", f"{time.time() - t0:.0f} s"); return out

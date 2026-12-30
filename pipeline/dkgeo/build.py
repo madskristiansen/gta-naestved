@@ -212,7 +212,7 @@ def prep(reg):
         elif hw == "bus_stop": ang, a, o, r = roadside(p.g, 1.4); P("bus_stop", x, y, ang, name=t.get("name", ""), shelter=int(t.get("shelter") == "yes"))
         elif hw == "street_lamp": P("lamp", x, y)
         elif p.id == 1273704571: pass   # the 220 m transmitter mast is built by the game itself (sites.py)
-        elif t.get("man_made") in ("flagpole", "mast", "chimney", "water_tower", "tower"): P(t["man_made"], x, y, hgt=R.num(t.get("height"), 0) or 0)
+        elif t.get("man_made") in ("flagpole", "mast", "chimney", "water_tower", "tower"): P(t["man_made"], x, y, hgt=R.num(t.get("height"), 0) or 0, **({"ty": "lattice" if "lattice" in t.get("tower:construction", "") else t.get("tower:type", "")} if {"tower:type", "tower:construction"} & t.keys() else {}))
         elif t.get("power") in ("tower", "pole"): P("pylon" if t["power"] == "tower" else "pole", x, y)
         elif t.get("amenity") in ("bench", "waste_basket", "post_box", "bicycle_parking"): P(t["amenity"], x, y, 6.28 * h01(p.id))
         elif t.get("barrier") in ("bollard", "gate", "cycle_barrier"): P(t["barrier"], x, y)

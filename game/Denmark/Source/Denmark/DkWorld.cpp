@@ -52,7 +52,7 @@ void ADkWorld::BeginPlay()
 	{ // the start address belongs to a street that need not be the nearest one: use the nearest address point's street name
 		double b = 30; for (const FDkPlace& P : Nav.Places) if (P.Label.Contains(TEXT(", ")) && (P.EN - SpawnEN).Size() < b) { b = (P.EN - SpawnEN).Size(); FString L = P.Label, R; L.Split(TEXT(", "), &L, &R); int32 i; if (L.FindLastChar(TEXT(' '), i)) SpawnStreet = L.Left(i); }
 	}
-	for (const TCHAR* N : { TEXT("tree_broad0"), TEXT("tree_broad1"), TEXT("tree_broad2"), TEXT("tree_fruit"), TEXT("tree_conifer"), TEXT("lamp"), TEXT("sign_post"), TEXT("give_way"), TEXT("stop"), TEXT("traffic_signals"), TEXT("bench"), TEXT("bus_stop"), TEXT("bollard"), TEXT("post_box"), TEXT("waste_basket"), TEXT("flagpole"), TEXT("pylon"), TEXT("mast") }) Prop(FName(N));
+	for (const TCHAR* N : { TEXT("tree_broad0"), TEXT("tree_broad1"), TEXT("tree_broad2"), TEXT("tree_fruit"), TEXT("tree_conifer"), TEXT("lamp"), TEXT("sign_post"), TEXT("give_way"), TEXT("stop"), TEXT("traffic_signals"), TEXT("bench"), TEXT("bus_stop"), TEXT("bollard"), TEXT("post_box"), TEXT("waste_basket"), TEXT("flagpole"), TEXT("pylon"), TEXT("mast_lamp"), TEXT("mast_lattice"), TEXT("chimney"), TEXT("water_tower") }) Prop(FName(N));
 	if (UMaterialInterface* C = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) { CloudM = UMaterialInstanceDynamic::Create(C, this); Cloud->SetMaterial(CloudM); } SetTime(Hour);
 }
 void ADkWorld::EndPlay(const EEndPlayReason::Type R) { if (Alive) *Alive = false; while (Running > 0) { FPlatformProcess::Sleep(.01f); FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); } Super::EndPlay(R); }

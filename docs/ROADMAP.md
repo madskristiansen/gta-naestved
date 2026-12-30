@@ -208,6 +208,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 ### Direction signs (2026-12-30)
 - All of Denmark, 20,000 of them, worked out from the map (`pipeline/dkgeo/signs.py`, 40 s for the country, 400 KB): exits of motorways with number, routes and places, also 500 and 1500 m before; tables before junctions of larger roads; the sign where a town begins. They fall when hit, like lamp posts.
 - How they look is a table by country (`DkSigns.cpp`, about 30 countries). Seen in the game: Danish, and German colours on Danish places. The other countries have not been looked at, and have no signs until their map is made.
+- Signs of a country in several parts: `a+b+c` as its file. Tried on Schleswig-Holstein and Hamburg, read as a list, not yet seen in the game.
 - Missing: signs over the road, distances (`K 12`), arrows of lanes, speed signs, signs in other alphabets checked. A sign is left out where a house would hide it. Which places are named is a rule where the map does not say it, so a sign may name another village than the real one does.
 - Traffic gives way to who is in a roundabout, and backs out when two stand nose to side. Of the last four drives through the one at Roennede one still ended in a bump.
 
@@ -233,3 +234,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 ## Status 2026-12-30, build 23
 All of Denmark is on the large map (6049 blocks with what was made on the way to Barcelona). Driven by the autopilot, 1 to 2 km each, without a collision: Storebælt (west bridge), Lillebælt, Aarhus, Aalborg south of the fjord, Esbjerg, North Zealand, Copenhagen, the border. **Not driven:** the Limfjord tunnel, the high bridge of Storebælt, the rest.
 Traffic, police and road workers are put on a street at a place measured along it (`FDkEdge::Spot`), no longer on the straight line between its ends: on a long bent bridge a car could appear inside the player's.
+
+### Masts (2026-12-30)
+- Lamp mast, lattice mast, chimney and water tower have a shape each; all four seen in the game in the first map. Blocks made before today do not say which kind a mast is: there a mast without a height is a lamp mast.
+- Missing: lit lamps on lamp masts at night, observation towers and bell towers of their own (now a short lattice mast and a short chimney).
