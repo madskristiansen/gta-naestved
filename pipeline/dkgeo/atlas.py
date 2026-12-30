@@ -11,9 +11,9 @@ coarser and small things are left out. The unit is the block: 5 x 5 km, one file
 road belongs to the block of its middle, junctions carry their OSM numbers, so that blocks fit together in any order. Blocks are
 made in cells of 10 x 10 km with a margin around, several at a time, and only those that are not there yet.
 """
-import argparse, gzip, hashlib, heapq, json, math, pickle, shutil, struct, time, zlib
+import argparse, gzip, hashlib, heapq, json, math, pickle, queue, shutil, struct, time, zlib
 from collections import defaultdict
-from multiprocessing import Pool
+from multiprocessing import Pool, get_context
 import numpy as np, shapely
 from scipy import ndimage as ndi
 from shapely import STRtree
@@ -359,6 +359,9 @@ def cut(name, cells, S):
     say("  cut out", len(cells), "cells,", sum(map(len, got)), "things")
 
 
+def cut_in(zone, name, cells, coast): RG.ZONE = zone; cut(name, cells, dict(coast=coast))   # in a process of its own
+
+
 def at_sea(p, coast, tree):
     """Whether the first coast on the way from here to the nearest one is met from its right side."""
     l = coast[tree.nearest(p)]; q = l.interpolate(l.project(p)); c = np.asarray(l.coords); k = int(np.argmin([LineString(c[i:i + 2]).distance(q) for i in range(len(c) - 1)])); m = (c[k] + c[k + 1]) / 2; m += (m - (p.x, p.y)) / max(1, math.hypot(m[0] - p.x, m[1] - p.y))
@@ -511,12 +514,23 @@ def main():
     if not todo: return index()
     known, high, tracks = spans(S["bridge"], S["sail"]); hold = carriers(tracks, S["hold"], [LineString(en(m[3])) for m in S["main"] if len(m[3]) > 1 and m[1].get("bridge") in (None, "no")]); bore = bores(S["main"]); lost = 0; say(len(tracks), "long bridges,", len(hold), "parts that hold them up")
     over = []
-    for i in range(0, len(todo), 80):
-        part = todo[i:i + 80]; cut(plan["pbf"], part, S)
-        with Pool(a.workers, maxtasksperchild=4) as ex:
-            for c, nf, nn, size, t, err in ex.imap_unordered(cell, [(RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), a.keep) for c in part]):
-                if err: lost += 1; say("cell", c, "FAILED", err); continue
-                over += [] if a.keep else [fetch.CACHE / "regions" / f"cell_{RG.ZONE}_{c[0]}_{c[1]}"]; sweep(over); have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
+    # the next cells are cut out while the workers are busy with these, so that nobody waits for the slowest cell; a small machine has no room for both
+    news, busy, ahead = queue.Queue(), 0, a.workers > 8
+
+    def hear(until):
+        nonlocal busy, lost
+        while not until():
+            try: c, nf, nn, size, t, err = news.get(timeout=1)
+            except queue.Empty: continue
+            busy -= 1
+            if err: lost += 1; say("cell", c, "FAILED", err); continue
+            over.extend([] if a.keep else [fetch.CACHE / "regions" / f"cell_{RG.ZONE}_{c[0]}_{c[1]}"]); sweep(over); have[f"{c[0]}_{c[1]}"] = sig(c); done.write_text(json.dumps(have)); say("cell", c, f"{nf}/{nn} tiles, {size / 1048576:.1f} MB, {t:.0f} s")
+    with Pool(a.workers, maxtasksperchild=4) as ex:
+        for i in range(0, len(todo), 80):
+            part = todo[i:i + 80]; hear(lambda: ahead or not busy); k = get_context("spawn").Process(target=cut_in, args=(RG.ZONE, plan["pbf"], part, S["coast"])); k.start(); hear(lambda: not k.is_alive() and busy <= a.workers * 2 * ahead); k.join()
+            if k.exitcode: raise SystemExit(f"cutting out cells failed ({k.exitcode})")
+            for c in sorted(part, key=lambda c: -2 * len(by[c][0]) - len(by[c][1])): busy += 1; ex.apply_async(cell, ((RG.ZONE, c, by[c][0], by[c][1], (known, high, [l for l in hold if l["g"].intersects(box(c[0] * CELL - 600, c[1] * CELL - 600, (c[0] + 1) * CELL + 600, (c[1] + 1) * CELL + 600))], bore, S["shared"]), a.keep),), callback=news.put, error_callback=lambda e, c=c: news.put((c, 0, 0, 0, 0, repr(e))))   # the large ones first
+        hear(lambda: not busy)
     sweep(over); index()
     if lost: raise SystemExit(f"{lost} cells failed")
 
