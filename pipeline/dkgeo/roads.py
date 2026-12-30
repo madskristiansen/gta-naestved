@@ -1,6 +1,6 @@
 """Road model: widths, lanes, speeds, surface polygons, Danish markings, navigation graph."""
 import math
-import numpy as np
+import numpy as np, shapely
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union, substring
 from shapely import STRtree
@@ -160,3 +160,39 @@ def nav_graph(roads, node_use, urban_of, hgt):
                                   id=r.id, len=round(LineString(seg).length, 1), p=[[round(x, 2), round(y, 2)] for x, y, *_ in seg]))
                 start = i
     return dict(nodes=nodes, edges=edges)
+
+
+def split(t):
+    """One of two carriageways of a larger road, perhaps: which way it goes, 1 or -1, else 0."""
+    h = t.get("highway")
+    if h not in MAJOR or t.get("junction") in ("roundabout", "circular"): return 0
+    return -1 if t.get("oneway") == "-1" else 1 if t.get("oneway") == "yes" or h == "motorway" and t.get("oneway") != "no" else 0
+
+
+def medians(roads, step=8, most=12):
+    """What lies between the two carriageways of a road, up to 12 m wide: (polygons, [(line along the middle, whether there is a guard rail)]).
+    Found by looking to both sides for a road the other way, so it holds for left-hand traffic too."""
+    W = [(r, split(r.t)) for r in roads]; W = [(r, d) for r, d in W if d and r.g.length > 1]
+    if len(W) < 2: return [], []
+    tree = shapely.STRtree([r.g for r, _ in W]); P, L = [], []
+    def way(g, s, d): a, b = g.interpolate(max(0, s - .5)), g.interpolate(min(g.length, s + .5)); n = math.hypot(b.x - a.x, b.y - a.y) or 1; return (b.x - a.x) / n * d, (b.y - a.y) / n * d
+    for i, (r, d) in enumerate(W):
+        n = max(1, round(r.g.length / step)); fast = r.t["highway"] in ("motorway", "trunk") or (num(r.t.get("maxspeed")) or 0) >= 80
+        for side in (1, -1):
+            run = []
+            for k in range(n + 1):
+                s = r.g.length * k / n; p = r.g.interpolate(s); u = way(r.g, s, d); v = (-u[1] * side, u[0] * side); w = width(r.t) / 2; hit = None
+                ray = LineString([(p.x + v[0], p.y + v[1]), (p.x + v[0] * (w + most + 10), p.y + v[1] * (w + most + 10))])
+                for j in tree.query(ray, "intersects"):
+                    if j == i: continue
+                    o, e = W[j]; q = o.g.intersection(ray); q = q if q.geom_type == "Point" else q.centroid; f = way(o.g, o.g.project(q), e)
+                    if f[0] * u[0] + f[1] * u[1] > -.9: continue
+                    m = p.distance(q)
+                    if hit is None or m < hit[0]: hit = (m, j, width(o.t) / 2)
+                gap = hit[0] - w - hit[2] if hit else 0
+                if hit and hit[1] > i and .8 <= gap <= most: run.append([(p.x + v[0] * m, p.y + v[1] * m) for m in (w - .3, w + gap / 2, w + gap + .3)]); continue   # the pair is seen from both: once is enough
+                if len(run) > 1: P.append(run)
+                L += [(LineString([x[1] for x in run]), fast)] if len(run) > 1 else []; run = []
+            if len(run) > 1: P.append(run); L.append((LineString([x[1] for x in run]), fast))
+    Q = [shapely.make_valid(shapely.Polygon([a[0], b[0], b[2], a[2]])) for run in P for a, b in zip(run, run[1:])]
+    return [q for q in Q if q.area > .5], L

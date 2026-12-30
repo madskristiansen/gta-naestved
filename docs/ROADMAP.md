@@ -211,6 +211,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Other players' dents are worked out from how their speed changed, and a mark in the state (flag 16) that says that they have any; not tried with two players yet. Not done: broken glass, doors and bumpers that come off, damage to engine and steering, dents that are still there after a restart.
 
 ### Wanted, for long journeys
+- Direction signs: number and name of the exit (`highway=motorway_junction`: `ref`, `name`) and where it leads (`destination`, `destination:ref` on the ramps, else the nearest towns along it), over and beside motorways and at larger junctions elsewhere. Every country has its own colours, shapes and lettering: a table by country, not one design for all.
 - Havens: hotels, motels and motorway services (`tourism=hotel|motel`, `highway=services|rest_area` in the map data) where one can sleep. The journey goes on from there next time. The others see the car standing there, marked as away, and cannot damage it.
 
 ### One map of whole countries (begun 2026-12-30)

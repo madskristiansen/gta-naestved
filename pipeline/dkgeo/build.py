@@ -118,6 +118,9 @@ def prep(reg):
     # garden plots: hedges, fences, driveways (inferred, cadastre is not in the data)
     lin = [dict(k=f.t["barrier"], g=f.g, h=R.num(f.t.get("height"), {"hedge": 1.7, "wall": 1.4, "fence": 1.3}.get(f.t["barrier"], .8)), s="osm")
            for f in feats if f.kind == "line" and f.t.get("barrier") in ("hedge", "fence", "wall", "guard_rail", "retaining_wall")]
+    med, mid = R.medians(ground); rail = unary_union([l["g"] for l in lin if l["k"] in ("guard_rail", "wall", "retaining_wall")]).buffer(4)
+    for g, fast in mid:
+        if fast: lin += [dict(k="guard_rail", g=l, h=.75, s="inferred") for l in lines(g.simplify(.05).difference(rail))]   # cut at roads and bridges below, like the others
     corridor = unary_union([r.g.buffer(R.width(r.t) / 2 + (2.1 if urban(r) and R.layer_of(r.t) == R.ASPHALT else .5)) for r in ground if r.t["highway"] != "track"])
     shapely.prepare(corridor)
     homes = [b for b in blds if b["use"] in ("house", "terrace") and b["addr"]]; hp = [b["p"].centroid for b in homes]
@@ -253,7 +256,7 @@ def prep(reg):
         for i, f in way.items():
             q = np.asarray(f.g.coords)[:, :2]; z += [LineString([o, o - (o - n) / max(.1, math.dist(o, n)) * 9]).buffer(R.width(f.t) / 2 + 1.8, cap_style="flat") for m, o, n in ((reg.bore[i]["open"][0], q[0], q[1]), (reg.bore[i]["open"][1], q[-1], q[-2])) if m]
         z = unary_union(z); shapely.prepare(z); surf = [[g.difference(z) if z.intersects(g) else g for g in l] for l in surf]
-    pickle.dump(dict(surf=surf, wat=polys(wat.buffer(1.5).intersection(bx)), blds=blds, lin=lin, props=props, marks=marks), open(c / "prep.pkl", "wb"), protocol=5)
+    pickle.dump(dict(surf=surf, med=med, wat=polys(wat.buffer(1.5).intersection(bx)), blds=blds, lin=lin, props=props, marks=marks), open(c / "prep.pkl", "wb"), protocol=5)
     log(t0, "prep done")
 
 
@@ -305,7 +308,7 @@ G = {}
 def init(name):
     reg = Region.load(name); c = reg.cache; d = pickle.load(open(c / "prep.pkl", "rb")); G.update(d, reg=reg, grid=T.Grid(reg))
     for k in ("hgt", "lvl", "cls"): G[k] = np.load(c / f"{k}.npy", mmap_mode="r")
-    G["st"] = [STRtree(s) for s in d["surf"]]; G["wt"] = STRtree(d["wat"]); G["lt"] = STRtree([l["g"] for l in d["lin"]]); by = defaultdict(list)
+    G["st"] = [STRtree(s) for s in d["surf"]]; G["wt"] = STRtree(d["wat"]); G["med"] = d.get("med", []); G["mt"] = STRtree(G["med"]); G["lt"] = STRtree([l["g"] for l in d["lin"]]); by = defaultdict(list)
     for i, b in enumerate(d["blds"]): q = b["p"].centroid; by[int(q.x // TILE), int(q.y // TILE)].append(i)
     G["bt"] = by; G["bg"] = STRtree([b["p"] for b in d["blds"]]); pp = defaultdict(list)
     for p in d["props"]: pp[int(p["x"] // TILE), int(p["y"] // TILE)].append(p)
@@ -370,11 +373,14 @@ def chunks(key):
     tx, ty = key; reg, grid = G["reg"], G["grid"]; x0, y0 = tx * TILE, ty * TILE; tb = (x0, y0, x0 + TILE, y0 + TILE); bx, big = box(*tb), box(x0 - 12, y0 - 12, x0 + TILE + 12, y0 + TILE + 12)
     n = int(TILE / T.RES) + 1; i, j = int((x0 - grid.x0) / T.RES), int((y0 - grid.y0) / T.RES); hgt = np.array(G["hgt"][j:j + n, i:i + n]); cls = np.array(G["cls"][j:j + n, i:i + n]); ch = []
     get = lambda L: unary_union([G["surf"][L][k] for k in G["st"][L].query(big, "intersects")])
+    med = unary_union([G["med"][k] for k in G["mt"].query(big, "intersects")])
     blds = unary_union([G["blds"][k]["p"] for k in G["bg"].query(big, "intersects")]); used = None; srf = b""; ns = 0; hard = []; tris = 0
     for L in (R.ASPHALT, R.PLATFORM, R.SERVICE, R.CYCLE, R.BALLAST, R.PEDESTRIAN, R.SIDEWALK, R.GRAVEL, R.DRIVEWAY):
         g = get(L)
         if g.is_empty: continue
+        raw = g
         if L in (R.ASPHALT, R.SERVICE, R.SIDEWALK): g = g.buffer(2.5 if L == R.ASPHALT else 1, quad_segs=4).buffer(-2.5 if L == R.ASPHALT else -1, quad_segs=4)  # rounded kerb corners
+        if L == R.ASPHALT and not med.is_empty: g = g.difference(med.difference(raw))   # that also closes a narrow strip between two carriageways: open it again
         if used is not None: g = g.difference(used)
         if L != R.ASPHALT: g = g.difference(blds)
         g = shapely.set_precision(g.intersection(big), .01).buffer(0)
@@ -384,6 +390,7 @@ def chunks(key):
         if not len(t): continue
         e = outline(g, tb); hard.append(g); ns += 1; tris += len(t)
         srf += struct.pack("<4I", L, len(v), len(t), len(e)) + q16(v).tobytes() + t.astype("<u4").tobytes() + q16(e).tobytes()
+    if not med.is_empty: shapely.prepare(med); gx, gy = np.meshgrid(x0 + np.arange(n) * T.RES, y0 + np.arange(n) * T.RES); cls = np.where(shapely.contains_xy(med, gx, gy) & (cls != T.WATERBED), T.GRASS, cls).astype(np.uint8)
     if hard:
         hu = unary_union(hard); shapely.prepare(hu); gx, gy = np.meshgrid(x0 + np.arange(n) * T.RES, y0 + np.arange(n) * T.RES); cls = cls | (shapely.contains_xy(hu, gx, gy).astype(np.uint8) << 7)
     base = float(hgt.min()) - 1; ch.append((b"HGT ", struct.pack("<Iff", n, base, .01) + np.rint((hgt - base) * 100).astype("<u2").tobytes())); ch.append((b"CLS ", struct.pack("<I", n) + cls.astype(np.uint8).tobytes()))

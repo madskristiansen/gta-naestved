@@ -63,7 +63,7 @@ def squares(P):
 
 
 def one(s, files, P, workers, look=False):
-    name = f"sq_{s[0]}_{s[1]}"; E = extracts(P); D = BOX / f"{s[0]}_{s[1]}"; f = A.PBF / f"{name}.osm.pbf"; mark = A.WORK / f"{name}.ready"; sig = json.dumps([[n, int((D / f"{n}.osm.pbf").stat().st_mtime)] for n in files]); made = f"{A.RULES} {sig}"
+    name = f"sq_{s[0]}_{s[1]}"; E = extracts(P); D = BOX / f"{s[0]}_{s[1]}"; f = A.PBF / f"{name}.osm.pbf"; mark = A.WORK / f"{name}.ready"; sig = json.dumps([[n, int((D / f"{n}.osm.pbf").stat().st_mtime)] for n in files]); made = f"{A.DONE} {sig}"
     if mark.exists() and mark.read_text() == made and not look: A.say(name, "is made"); return 0
     if not f.exists() or not (A.WORK / f"{name}.from").exists() or (A.WORK / f"{name}.from").read_text() != sig:
         for x in ("scan.pkl", "lived.pkl"): (A.WORK / f"{name}.{x}").unlink(missing_ok=True)
@@ -99,7 +99,7 @@ def main():
     if a.what in ("one", "look") and a.square: s = tuple(map(int, a.square.split("_"))); raise SystemExit(1 if one(s, Q[s], P, a.workers, a.what == "look") else 0)
     if a.only: Q = {s: f for s, f in Q.items() if f"{s[0]}_{s[1]}" in a.only.split(",")}
     if a.country: E = extracts(P); Q = {s: f for s, f in Q.items() if a.country in [E[n] for n in f]}
-    if a.what == "look": A.say(len(Q), "squares,", sum((m := A.WORK / f"sq_{x}_{y}.ready").exists() and m.read_text().startswith(f"{A.RULES} ") for x, y in Q), "made:", *(f"{x}_{y}" for x, y in Q)); return
+    if a.what == "look": A.say(len(Q), "squares,", sum((m := A.WORK / f"sq_{x}_{y}.ready").exists() and m.read_text().startswith(f"{A.DONE} ") for x, y in Q), "made:", *(f"{x}_{y}" for x, y in Q)); return
 
     def lane(s):
         n = f"{s[0]}_{s[1]}"; t0 = time.time(); (A.WORK / "log").mkdir(parents=True, exist_ok=True)

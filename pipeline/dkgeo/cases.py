@@ -49,6 +49,7 @@ CASES = {
     "island": ("partly", "Small roads at the edge of the map lead nowhere", "the autopilot says how far away the route begins; the road stays an island until more is made", "Slagelse", None),
     "bridge-hump": ("done", "A road under a bridge climbs the bank of the bridge on both sides and drops 2 to 4 m into the opening, as a coarse elevation model mixes the two", "raster.below: within 110 m of the bridge the road keeps to the lower hull of its heights, over the joints of its ways; what joins it comes down with it", "Aalborg, motorway under a bridge", None),
     "bridge-bank": ("done", "The opening for the street below is dug into the end of the street above, a hole of a few metres where the deck ends", "raster.clear_bridges: the first 15 m after a bridge are left as they were, except where a street lies below", "Aalborg, Østre Alle", None),
+    "median": ("done", "The strip between the two carriageways of a motorway was paved over where it is narrower than 5 m, by the rounding of kerb corners", "roads.medians: grass between two carriageways that go opposite ways, and a guard rail in the middle of fast ones", "Sydmotorvejen near Næstved", None),
     "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
     "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),
 }
