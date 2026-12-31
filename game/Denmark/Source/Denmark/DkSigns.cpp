@@ -63,7 +63,7 @@ void FDkSignStore::Read(const TSharedPtr<FJsonObject>& J, TArray<FIntPoint>& Til
 static float Wide(const FString& S) { float w = 0; for (TCHAR c : S) w += FCString::Strchr(TEXT("iljI .,1tfr'"), c) ? .30f : FCString::Strchr(TEXT("mwMWO\u00d8"), c) ? .74f : .53f; return w; } // in heights of the letters
 FVector3f FDkSign::Size() const
 {
-	const float l = Line(); if (Kind == 3) return FVector3f(FMath::Max(1.35f, Wide(Name) * .30f + .35f), Land == TEXT("dk") ? 1.f : .62f, 1.7f); float w = 0, h = 0; for (const FRow& R : Rows) { float t = 0, r = 0; for (const FString& s : R.To) t = FMath::Max(t, Wide(s) * l * .82f); for (const FString& s : R.Ref) r += Wide(s) * l * .66f + l * .55f; w = FMath::Max(w, Kind < 2 ? FMath::Max(t + l * (Kind ? 1.f : 2.4f), r + Wide(Num) * l + l * (Kind ? 4.2f : 1.6f)) : t + r + l * 2.1f); h += l * R.To.Num() + l * .4f; }
+	const float l = Line(); if (Kind == 3 && Land == TEXT("eu")) return FVector3f(1.9f, 1.35f, 1.8f); if (Kind == 3) return FVector3f(FMath::Max(1.35f, Wide(Name) * .30f + .35f), Land == TEXT("dk") ? 1.f : .62f, 1.7f); float w = 0, h = 0; for (const FRow& R : Rows) { float t = 0, r = 0; for (const FString& s : R.To) t = FMath::Max(t, Wide(s) * l * .82f); for (const FString& s : R.Ref) r += Wide(s) * l * .66f + l * .55f; w = FMath::Max(w, Kind < 2 ? FMath::Max(t + l * (Kind ? 1.f : 2.4f), r + Wide(Num) * l + l * (Kind ? 4.2f : 1.6f)) : t + r + l * 2.1f); h += l * R.To.Num() + l * .4f; }
 	if (Kind < 2) { h += l * 1.25f; w = FMath::Max(w, 5.5f * l); } return FVector3f(FMath::Min(w, Kind < 2 ? 7.f : 4.f), h, Kind < 2 ? 1.6f : 1.5f);
 }
 bool FDkSign::Spot(const FDkTile& T, FVector2f& Mid) const
@@ -88,7 +88,12 @@ UTextureRenderTarget2D* ADkSigns::Draw(const FDkSign& S)
 	auto Arrow = [&](TCHAR a, float x, float y, float s, uint32 c) { const float an = a == 'u' ? 0 : a == 'l' ? -90 : a == 'r' ? 90 : 45; const FVector2D m(x + s / 2, y + s / 2); auto P = [&](float u, float v) { return m + FVector2D(u, v).GetRotated(an) * s; }; Tri(P(0, -.48f), P(.3f, -.08f), P(-.3f, -.08f), c); Tri(P(-.085f, -.1f), P(.085f, -.1f), P(.085f, .46f), c); Tri(P(-.085f, -.1f), P(.085f, .46f), P(-.085f, .46f), c); };
 	auto Refs = [&](const TArray<FString>& R, float right, float y, float l) { float x = right; for (int32 i = R.Num(); i--;) { uint32 b, f; Shield(S.Land, R[i], b, f); const float w = Wide(R[i]) * l * .66f + l * .4f; x -= w; Box(x, y + l * .1f, w, l * .8f, f); Box(x + l * .04f, y + l * .14f, w - l * .08f, l * .72f, b); Txt(R[i], x + l * .1f, y + l * .1f, l * .8f, f, w - l * .2f, true); x -= l * .15f; } return x; };
 	const float l = S.Line() * px, e = FMath::Max(2.f, l * .055f);
-	if (S.Kind == 3)
+	if (S.Kind == 3 && S.Land == TEXT("eu"))
+	{ // a country begins: twelve stars and its name
+		Frame(0, 0, W, H, 0x003399, 0xFFFFFF, FMath::Max(2.f, H * .015f)); const FVector2D m(W / 2.f, H / 2.f); const float R = H * .36f, q = H * .052f; for (int32 i = 0; i < 12; i++) { const FVector2D o = m + FVector2D(0, -R).GetRotated(i * 30); for (int32 k = 0; k < 5; k++) { const FVector2D t = FVector2D(0, -q).GetRotated(k * 72), a = FVector2D(0, -q * .4f).GetRotated(k * 72 - 36), b = FVector2D(0, -q * .4f).GetRotated(k * 72 + 36); Tri(o + t, o + b, o + a, 0xFFCC00); Tri(o, o + a, o + b, 0xFFCC00); } }
+		Txt(S.Name.ToUpper(), W * .12f, m.Y - H * .1f, H * .2f, 0xFFFFFF, W * .76f, true);
+	}
+	else if (S.Kind == 3)
 	{
 		Frame(0, 0, W, H, Y.Town, Y.TownEdge, FMath::Max(2.f, H * .025f)); float top = 0; if (S.Land == TEXT("dk")) { top = H * .5f; const float b = H * .52f, u = H * .1f; float x = W / 2 - u * 5.5f; const float hs[] = { 1.6f, 2.4f, 1.8f, 3.6f, 2.0f, 2.6f, 1.6f }, ws[] = { 1.6f, 1.4f, 1.8f, 1.1f, 1.9f, 1.4f, 1.8f }; for (int32 i = 0; i < 7; i++) { const float w = ws[i] * u, h = hs[i] * u * .72f; Box(x, b - h, w + 1, h, Y.TownT); Tri(FVector2D(x, b - h + 1), FVector2D(x + w / 2, b - h - u * (i == 3 ? 1.5f : .6f)), FVector2D(x + w, b - h + 1), Y.TownT); x += w; } }
 		Txt(S.Name, W * .06f, top + (H - top) * .16f, (H - top) * .62f, Y.TownT, W * .88f, true);

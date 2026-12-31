@@ -187,13 +187,32 @@ def towns(s, put):
         have.append((name, o)); put((o, v * f, t, 0), 3, "", name, [], 0)
 
 
-def make(name, land, to, sail=(), wet=()):
+OWN = dict(dk="Danmark", de="Deutschland", pl="Polska", ua="Україна", fr="France", es="España", se="Sverige", fi="Suomi", nl="Nederland", be="België", lu="Luxembourg", at="Österreich", it="Italia", cz="Česko", sk="Slovensko", hu="Magyarország", si="Slovenija", hr="Hrvatska", ro="România", bg="България", gr="Ελλάδα", pt="Portugal", lt="Lietuva", lv="Latvija", ee="Eesti", ie="Éire", no="Norge", ch="Schweiz", gb="United Kingdom", md="Moldova", rs="Srbija")
+UNION = set("dk de pl fr es se fi nl be lu at it cz sk hu si hr ro bg gr pt lt lv ee ie".split())
+
+
+def entries(s, land, outline, put):
+    """The country's own sign where a road comes in over the border. Written as a town's, with 'eu' for a country where members of the union have the ring of stars: games from before 35 show it as a plain board."""
+    import shapely; from shapely.geometry import shape
+    g = next((shape(f["geometry"]) for f in json.loads(Path(outline).read_text("utf-8"))["features"] if f["properties"]["ISO_A2"].lower() == land), None)
+    if g is None or land not in OWN: return
+    g = shapely.transform(g, A.en); shapely.prepare(g); ends = np.array([e[3][[0, -1]] for e in s.E]); a = shapely.contains_xy(g, ends[:, 0]); b = shapely.contains_xy(g, ends[:, 1]); have = []
+    for i in np.flatnonzero(~a & b):
+        t, q = s.E[i][2], s.E[i][3]; d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); m = np.arange(0, d[-1], 2.); p = np.column_stack([np.interp(m, d, q[:, k]) for k in (0, 1)]); k = min(int(np.argmax(shapely.contains_xy(g, p))) + 4, len(p) - 1)
+        if k < 1: continue
+        v = p[k] - p[k - 1]; v = v / max(1e-6, np.hypot(*v))
+        if any(math.dist(p[k], o) < 45 and v @ w > 0 for o, w in have): continue
+        have.append((p[k], v)); put((p[k], v, t, 0), 3, "", OWN[land], [], 1, "eu" if land in UNION else land)
+    A.say(len(have), "roads into", land)
+
+
+def make(name, land, to, sail=(), wet=(), outline=None):
     t0 = time.time(); s = Net(name); A.say(name, len(s.E), "edges,", len(s.junction), "exits,", len(s.place), "places,", len(s.limit), "town limits", f"{time.time() - t0:.0f} s"); s.lead(); out = defaultdict(list); n = Counter(); side = -1 if land in LEFT else 1
 
-    def put(b, kind, num, nm, rows, m):
+    def put(b, kind, num, nm, rows, m, style=None):
         p, d, t, _ = b; w = R.width(t) / 2; x, y = p[0] + d[1] * w * side, p[1] - d[0] * w * side; n[kind] += 1
-        out[int(x // SQUARE), int(y // SQUARE)].append([round(float(x), 1), round(float(y), 1), round(math.degrees(math.atan2(d[1], d[0])), 1), kind, land, num, nm, rows, m])
-    exits(s, land, put); tables(s, land, put); towns(s, put); sea = defaultdict(list); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
+        out[int(x // SQUARE), int(y // SQUARE)].append([round(float(x), 1), round(float(y), 1), round(math.degrees(math.atan2(d[1], d[0])), 1), kind, style or land, num, nm, rows, m])
+    exits(s, land, put); tables(s, land, put); towns(s, put); outline and entries(s, land, outline, put); sea = defaultdict(list); to = Path(to); to.mkdir(parents=True, exist_ok=True); L = {}
     for f in sail:
         q = LineString(f["p"]).segmentize(5000).coords
         for k in {(int(x // SQUARE), int(y // SQUARE)) for x, y in q}: sea[k].append(f)
@@ -205,6 +224,6 @@ def make(name, land, to, sail=(), wet=()):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("land"); ap.add_argument("--to", required=True); ap.add_argument("--ferries", help="extracts to look for car ferries in, a+b"); ap.add_argument("--list", default=str(A.ROOT / "release/atlas.json")); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("name"); ap.add_argument("land"); ap.add_argument("--to", required=True); ap.add_argument("--ferries", help="extracts to look for car ferries in, a+b"); ap.add_argument("--outline", help="osm_borders.json, for the signs at the border"); ap.add_argument("--list", default=str(A.ROOT / "release/atlas.json")); a = ap.parse_args()
     from . import ferries as F
-    B = {tuple(map(int, k.split("/")[1].split("_"))) for k in json.load(open(a.list, encoding="utf8"))["blocks"]} if a.ferries else None; make(a.name, a.land, a.to, F.read(a.ferries.split("+"), B) if a.ferries else (), F.aqua(a.name.split("+")))
+    B = {tuple(map(int, k.split("/")[1].split("_"))) for k in json.load(open(a.list, encoding="utf8"))["blocks"]} if a.ferries else None; make(a.name, a.land, a.to, F.read(a.ferries.split("+"), B) if a.ferries else (), F.aqua(a.name.split("+")), a.outline)

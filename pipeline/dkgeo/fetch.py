@@ -1,14 +1,19 @@
 """Download raw geodata (cached): OSM via Overpass, DHM/Terraen LiDAR terrain via Mapterhorn."""
-import gzip, json, math, pickle, sys, threading, time
+import gzip, json, math, os, pickle, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-import requests
+import requests, urllib3
 from .region import Region, CACHE
 
+os.environ.setdefault("RES_OPTIONS", "timeout:1 attempts:2")  # a dead name server costs one second and not five
+urllib3.util.connection.HAS_IPV6 = False  # where a machine has a dead way out by IPv6 every new connection cost 40 s
 UA = {"User-Agent": "geo-tile-pipeline/0.1"}
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 DEM_URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
 DEM_Z = 16  # 512 px tiles -> ~0.68 m/px at 55N
 MARGIN = 60
+
+
+SESS = requests.Session(); SESS.headers.update(UA)
 
 
 def merc_px(lon, lat, z=DEM_Z, size=512):
@@ -36,7 +41,7 @@ def fetch_dem(region):
             for y in range(int(y0 // 512), int(y1 // 512) + 1)
             if dem_file(DEM_Z, x, y)[0] is None]
     print(f"dem: {len(jobs)} tiles to download", flush=True)
-    sess = requests.Session(); sess.headers.update(UA)
+    sess = SESS   # one for all calls: atlas.py asks for a single tile at a time, for every tunnel
 
     def one(j, z=DEM_Z):
         x, y = j; p = dem_path(z, x, y)

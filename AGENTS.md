@@ -46,7 +46,7 @@ One game at a time: it takes about 5 GB of memory. Do not close a game the user 
 | `DkNet` + `server/` | the shared world |
 | `DkUpdate` + `installer/` + `release/` | getting it to players |
 
-`pipeline/` makes the map from OpenStreetMap and the elevation model; `pipeline/dkgeo/atlas.py` the blocks of the large map, `pipeline/dkgeo/land.py` whole countries, `pipeline/dkgeo/check_roads.py` and `mend.py` whether all roads can be driven and what is done about it, `pipeline/dkgeo/charts.py` the pictures of the map on M, `pipeline/dkgeo/signs.py` the direction signs of a country, `pipeline/dkgeo/lands.py` which country a place is in; `pipeline/foreign_voices.py` what people say abroad. `docs/DECISIONS.md` says why things are as they are: read it before changing something basic. `docs/ROADMAP.md` has what is done and what is missing.
+`pipeline/` makes the map from OpenStreetMap and the elevation model; `pipeline/dkgeo/atlas.py` the blocks of the large map, `pipeline/dkgeo/land.py` whole countries, `pipeline/dkgeo/check_roads.py` and `mend.py` whether all roads can be driven and what is done about it, `pipeline/dkgeo/charts.py` the pictures of the map on M, `pipeline/dkgeo/signs.py` the direction signs of a country, `pipeline/dkgeo/lands.py` and `borders.py` which country a place is in; `pipeline/foreign_voices.py` what people say abroad. `docs/DECISIONS.md` says why things are as they are: read it before changing something basic. `docs/ROADMAP.md` has what is done and what is missing.
 
 ## Rules
 - **A special case is solved by a rule, for all places at once**, and entered in `pipeline/dkgeo/cases.py` (printed in `docs/EDGE_CASES.md`). Things made by rule must not all look alike: see `style` there.
