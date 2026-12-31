@@ -1,15 +1,15 @@
 {
- "build": 30,
- "version": "0.30",
- "notes": "Grav og byg! Tryk I til fods: venstre museknap graver, højre bygger, og hjulet vælger mellem ti slags klodser. Din ledsager har sin egen skovl og hjælper til. Alle i den fælles verden kan se huller og bygninger, og de bliver stående, også når du er logget af. Ved kortet står der nu, hvor mange km der er tilbage ad vejen, hvornår du er fremme, og hvor langt og hvor hurtigt du har kørt.",
+ "build": 31,
+ "version": "0.31",
+ "notes": "Nisser! De bor i haver og skove: piger og drenge, gamle og unge, store og små, og ingen er ens. Tryk F for at snakke med dem. Har du ikke valgt et navn, får du et nissenavn, og din følgesvend får sit eget. Bilerne kører uden om huller i vejen eller vender om, og træer, lygtepæle og hække falder, når man graver under dem. Jorden omkring et hul har nu samme farve som resten.",
  "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "1b0178f91e8ccb31de2ee782777f7ad2f36ab08e0f5a3bcf15ce73bad8e9bfab",
-   "sha256": "da2956730013f24c323d920799c5cf716ca71839d7230b2c0c39e1904d093588",
-   "size": 151447812,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/game.zip"
+   "tree": "8045a0692c1e1298d14a8951278119fd4a89caede92cd8fdae8b550b319f805f",
+   "sha256": "aeb8a6bbeb85c660473408997990090295b1c8b73f9583de94ef9524fa520b52",
+   "size": 151526125,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/game.zip"
   },
   {
    "name": "engine.zip",
@@ -27,30 +27,50 @@
   },
   {
    "name": "map.zip",
-   "tree": "71de1a87367f6dc0c071f8a3e0197f17ad6936f92d36b4fc7647e81704ee9685",
-   "sha256": "cd5c075278f1e6ea231084e82855e1ab2e1529ac7f6c77f8a143be5f1a09ba66",
-   "size": 181667670,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/map.zip"
+   "tree": "8584177f05569cb411badb2f4d6ce7bb5fce4a94a98ec68450a111330ce296f9",
+   "sha256": "3d5331ea7b7d0796183fd133773f0182ec01dd60d2e4006809c36236b8efe8ed",
+   "size": 183836487,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/map.zip"
   }
  ],
  "patches": [
   {
    "name": "game.zip",
-   "from": "cd11360984bfa6579a3e8dd44a9208107c71ea27cbbc6a0c538c7246b438189d",
-   "file": "game-from-cd11360984.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/game-from-cd11360984.dkp",
-   "size": 1538826,
-   "sha256": "b2a618190506721d893c23ed41e3ddcc3776d70621c024a695bcdd381a43fc7e",
+   "from": "1b0178f91e8ccb31de2ee782777f7ad2f36ab08e0f5a3bcf15ce73bad8e9bfab",
+   "file": "game-from-1b0178f91e.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/game-from-1b0178f91e.dkp",
+   "size": 17197531,
+   "sha256": "6a8de7ca08f34bc0ef4a5b65caa7cbd6594b8ae5f21f81affdc7698b79adc4a5",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 139776,
-     "sha256": "f167d2d8cd15738d02dd2833a67ef4db93bfac609fb8e3fb5474bd307941cb14"
+     "sha256": "8488b9e22ade87557041dc718b6f3b2ea327291d30df306a6f885d26048a7d2c"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370647552,
-     "sha256": "248f46ae127551477cda7b5644025acf155d0fc0bcf6bf263c7133b3a9b961dd"
+     "size": 370806784,
+     "sha256": "4b2ab23769532f81efd32d73241cd29307e342b175196eb84d07e0f0c5a428d0"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "cd11360984bfa6579a3e8dd44a9208107c71ea27cbbc6a0c538c7246b438189d",
+   "file": "game-from-cd11360984.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/game-from-cd11360984.dkp",
+   "size": 17194186,
+   "sha256": "06f1f239f51cf8626982f60f7d5162b8e38e6617b5281c05b16e549aeb109cf9",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 139776,
+     "sha256": "8488b9e22ade87557041dc718b6f3b2ea327291d30df306a6f885d26048a7d2c"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 370806784,
+     "sha256": "4b2ab23769532f81efd32d73241cd29307e342b175196eb84d07e0f0c5a428d0"
     }
    ]
   },
@@ -58,44 +78,19 @@
    "name": "game.zip",
    "from": "d7f4e9ce804d97f8c46ef59ba932bf5636c9c030d92a888fa0e23f1f7a8c3701",
    "file": "game-from-d7f4e9ce80.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/game-from-d7f4e9ce80.dkp",
-   "size": 17668152,
-   "sha256": "c74f5e2ea2aa3123cd910c3a66d0d59f1218628d24184d66de87dd7d746df1e0",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/game-from-d7f4e9ce80.dkp",
+   "size": 17109980,
+   "sha256": "3643c187c3d7e78db1b1c171e60214b66a1e042abccea8309aacf419d6b45422",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 139776,
-     "sha256": "f167d2d8cd15738d02dd2833a67ef4db93bfac609fb8e3fb5474bd307941cb14"
+     "sha256": "8488b9e22ade87557041dc718b6f3b2ea327291d30df306a6f885d26048a7d2c"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370647552,
-     "sha256": "248f46ae127551477cda7b5644025acf155d0fc0bcf6bf263c7133b3a9b961dd"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "9ea1f7550a323d46d0eb64a67c4caaa51857c74c3e3670f6cddda03a5eddc906",
-   "file": "game-from-9ea1f7550a.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/game-from-9ea1f7550a.dkp",
-   "size": 17964503,
-   "sha256": "d8498feb0d1811681ad7b1082861a4ab4c5bb6ce2bf8a06d0c3fb51948508104",
-   "files": [
-    {
-     "p": "Denmark.exe",
-     "size": 139776,
-     "sha256": "f167d2d8cd15738d02dd2833a67ef4db93bfac609fb8e3fb5474bd307941cb14"
-    },
-    {
-     "p": "LICENSES.md",
-     "size": 9828,
-     "sha256": "9d0c973f94d6c3a8b2ce895838761fbf9852b737a82c47ad39fae6476f66c6f4"
-    },
-    {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 370647552,
-     "sha256": "248f46ae127551477cda7b5644025acf155d0fc0bcf6bf263c7133b3a9b961dd"
+     "size": 370806784,
+     "sha256": "4b2ab23769532f81efd32d73241cd29307e342b175196eb84d07e0f0c5a428d0"
     }
    ]
   },
@@ -181,11 +176,176 @@
   },
   {
    "name": "map.zip",
+   "from": "71de1a87367f6dc0c071f8a3e0197f17ad6936f92d36b4fc7647e81704ee9685",
+   "file": "map-from-71de1a8736.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/map-from-71de1a8736.dkp",
+   "size": 2177094,
+   "sha256": "04f77afa4a18aa6991bc303b239eb867265f3af5dc183407d5341b8c29a8a320",
+   "files": [
+    {
+     "p": "data/world/npc/nisse_car_548d56d9.wav",
+     "size": 54948,
+     "sha256": "d6bd9c56a639eae3e017088833188f9a09f1583ab00585925f6c63a8a0ae0e23"
+    },
+    {
+     "p": "data/world/npc/nisse_car_5b193513.wav",
+     "size": 76998,
+     "sha256": "0ffd85f52fbac6d697bbd5c9d7f89ab5ab36ca9fcb582db155656697abe16f35"
+    },
+    {
+     "p": "data/world/npc/nisse_car_697d9623.wav",
+     "size": 106104,
+     "sha256": "0f2a9d163a70bbb5a4b299d1182224ac27174ee0009796c724b77769216d0518"
+    },
+    {
+     "p": "data/world/npc/nisse_car_c23fcddf.wav",
+     "size": 29370,
+     "sha256": "948ad13f05ac65e6da52fec32249c9292684eb9cecce534c3d366908accff991"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_96fd91d3.wav",
+     "size": 85156,
+     "sha256": "044588b4184df9ef417053253f076ee636e8a31ded5268ac24fc49f6dc82e187"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_ada87b0d.wav",
+     "size": 87140,
+     "sha256": "c89939d765018a8028cc9a93ad559ea97407bfc256f9d7326d52e06ca2746be1"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_b3b7af65.wav",
+     "size": 85156,
+     "sha256": "a9f8d2baa4043c542f643432587144e00e5e2e0a4dd11bd441453dbf412abd03"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c26e250f.wav",
+     "size": 99488,
+     "sha256": "f7c13eb066ad9b26a1f4a1ec31b315965cde76310dc4a9023d98378ed4050a55"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c4348972.wav",
+     "size": 54948,
+     "sha256": "77c393bde7e0638660a2d57ff2efa8074ecbfc19250a99b77fa979107bb3e221"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_cc1c16a5.wav",
+     "size": 78542,
+     "sha256": "2e47c1ff4e6848cb6d45c0104c09243893d72bea7628bf44c3b2c8b8ed680988"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_d8cae917.wav",
+     "size": 68178,
+     "sha256": "bcd8571a08002906e7564d2d369c8834d627472d33e006e5bbc78748ee9f2bd3"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_e01c1eff.wav",
+     "size": 51860,
+     "sha256": "d342efe311bfdfc000e4bf85fd3c305e7ad6e9d6c5c2422433f298cbe83fbce8"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_1f54cd6e.wav",
+     "size": 82070,
+     "sha256": "55ba6d3f9c0b9d68a467662b479cebb754a074673e067541ba1e8a72a0e4a068"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_5521a352.wav",
+     "size": 103678,
+     "sha256": "8dba62ef68970b8dda4b813ba4eedc5939df6df55768e3c2c5813e7e9f2a5f38"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_bfa8bd21.wav",
+     "size": 105662,
+     "sha256": "6c18c96b4807adab37ca7881629ae23cbd4c21ad61967707934ea7bae945c4be"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_c2efccf8.wav",
+     "size": 90668,
+     "sha256": "bf04c0c3b09246552a2e8236287a8adc00e8226a575310b65ac23bb98f198aca"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_29bc2a6b.wav",
+     "size": 54948,
+     "sha256": "acac4e36e997824be868ed2eca3cbec3406e45b910fbba99bc8242782ac1f370"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_35c2d8ee.wav",
+     "size": 58034,
+     "sha256": "b015ad4c6082e19bdeb6b5b5f27dfd755145b9e0a20927ef9dc505a504bb9a8d"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_830922f3.wav",
+     "size": 46128,
+     "sha256": "960e7c43fd0600f2af75178a87e43cfda30812f59ec2caef9ff70e0c996dac94"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_924427a0.wav",
+     "size": 105662,
+     "sha256": "7eaad0b57990dcd57e6afc6d44e92efd847fbe9ef841f75827966c42a0f5c74e"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_9f66e584.wav",
+     "size": 59578,
+     "sha256": "b4d73f60dae2d8f3d6ba9d4a1f6de974b6356a33e90ab0d379d12ebd599344fe"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_a1f5ba0f.wav",
+     "size": 85156,
+     "sha256": "08a9b20c162e7133b7f517c8c2d70d051ccedba51c8d17237045424aa96bc23a"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_fbdb65f5.wav",
+     "size": 78982,
+     "sha256": "45204abb5336a16193369ead105f115054197e9ea507adf65f15f17c22828c50"
+    },
+    {
+     "p": "data/world/npc/nisse_old_084520af.wav",
+     "size": 120436,
+     "sha256": "0dc91c1758ac31a903a8bb522373072810e5dd04f1b63892bb9af6970d6a0c3b"
+    },
+    {
+     "p": "data/world/npc/nisse_old_2ca63a5f.wav",
+     "size": 85598,
+     "sha256": "bacba3b3449e8d24ee1af4e85fbfac446fd67c74b321a92cb4d325a1f4f65c83"
+    },
+    {
+     "p": "data/world/npc/nisse_old_4b060f9c.wav",
+     "size": 84054,
+     "sha256": "04f4f4f5434af4b8148f4dd53527809e99ed2b64c8c3c359e9fcbfa9c6905a54"
+    },
+    {
+     "p": "data/world/npc/nisse_old_99c0d56d.wav",
+     "size": 107206,
+     "sha256": "285aa3f621b5e70039573c22b937f14fbe22eb91183fa98304f20aa69fc264d7"
+    },
+    {
+     "p": "data/world/npc/nisse_old_cdcaa0eb.wav",
+     "size": 115806,
+     "sha256": "38d67da52803b57dfdaebcf0a0a50be6aad22e538ab110de183723eb433f0877"
+    },
+    {
+     "p": "data/world/npc/nisse_old_d20926d2.wav",
+     "size": 79424,
+     "sha256": "cce88e4dfed98147ba13f271f7a407eb56346ed2c6bb313f5137e5f252061a13"
+    },
+    {
+     "p": "data/world/npc/nisse_old_e50b8135.wav",
+     "size": 82070,
+     "sha256": "21835bdba19acb6f789764e1fd41545a7bc07753b226a4622409694179c3e582"
+    },
+    {
+     "p": "data/world/npc/talk.json",
+     "size": 20889,
+     "sha256": "83c07b8a2c8fc347ff08daeca8b2bb315b6488893e2773d37761a64af43991b5"
+    }
+   ]
+  },
+  {
+   "name": "map.zip",
    "from": "2353287457fbe4f4cfef6069338eb8cc17688b03bb4552f1b851ff14f0552c1c",
    "file": "map-from-2353287457.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/map-from-2353287457.dkp",
-   "size": 3354561,
-   "sha256": "3bcf0ed8c089b0b5c82007fc7b9884fa4b4c1688f7b0a72835bc184436177364",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/map-from-2353287457.dkp",
+   "size": 5524951,
+   "sha256": "6abfb09ad18b7907a74570b3fbb2bdfe09f71f3f6488838ddc950da31040ddec",
    "files": [
     {
      "p": "data/world/npc/girl_boat_3f7dc478.wav",
@@ -448,9 +608,159 @@
      "sha256": "8c318d4120dddaf1b0fe0b2558313af8aca996539c83add60c56fc1c2e79a542"
     },
     {
+     "p": "data/world/npc/nisse_car_548d56d9.wav",
+     "size": 54948,
+     "sha256": "d6bd9c56a639eae3e017088833188f9a09f1583ab00585925f6c63a8a0ae0e23"
+    },
+    {
+     "p": "data/world/npc/nisse_car_5b193513.wav",
+     "size": 76998,
+     "sha256": "0ffd85f52fbac6d697bbd5c9d7f89ab5ab36ca9fcb582db155656697abe16f35"
+    },
+    {
+     "p": "data/world/npc/nisse_car_697d9623.wav",
+     "size": 106104,
+     "sha256": "0f2a9d163a70bbb5a4b299d1182224ac27174ee0009796c724b77769216d0518"
+    },
+    {
+     "p": "data/world/npc/nisse_car_c23fcddf.wav",
+     "size": 29370,
+     "sha256": "948ad13f05ac65e6da52fec32249c9292684eb9cecce534c3d366908accff991"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_96fd91d3.wav",
+     "size": 85156,
+     "sha256": "044588b4184df9ef417053253f076ee636e8a31ded5268ac24fc49f6dc82e187"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_ada87b0d.wav",
+     "size": 87140,
+     "sha256": "c89939d765018a8028cc9a93ad559ea97407bfc256f9d7326d52e06ca2746be1"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_b3b7af65.wav",
+     "size": 85156,
+     "sha256": "a9f8d2baa4043c542f643432587144e00e5e2e0a4dd11bd441453dbf412abd03"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c26e250f.wav",
+     "size": 99488,
+     "sha256": "f7c13eb066ad9b26a1f4a1ec31b315965cde76310dc4a9023d98378ed4050a55"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c4348972.wav",
+     "size": 54948,
+     "sha256": "77c393bde7e0638660a2d57ff2efa8074ecbfc19250a99b77fa979107bb3e221"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_cc1c16a5.wav",
+     "size": 78542,
+     "sha256": "2e47c1ff4e6848cb6d45c0104c09243893d72bea7628bf44c3b2c8b8ed680988"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_d8cae917.wav",
+     "size": 68178,
+     "sha256": "bcd8571a08002906e7564d2d369c8834d627472d33e006e5bbc78748ee9f2bd3"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_e01c1eff.wav",
+     "size": 51860,
+     "sha256": "d342efe311bfdfc000e4bf85fd3c305e7ad6e9d6c5c2422433f298cbe83fbce8"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_1f54cd6e.wav",
+     "size": 82070,
+     "sha256": "55ba6d3f9c0b9d68a467662b479cebb754a074673e067541ba1e8a72a0e4a068"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_5521a352.wav",
+     "size": 103678,
+     "sha256": "8dba62ef68970b8dda4b813ba4eedc5939df6df55768e3c2c5813e7e9f2a5f38"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_bfa8bd21.wav",
+     "size": 105662,
+     "sha256": "6c18c96b4807adab37ca7881629ae23cbd4c21ad61967707934ea7bae945c4be"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_c2efccf8.wav",
+     "size": 90668,
+     "sha256": "bf04c0c3b09246552a2e8236287a8adc00e8226a575310b65ac23bb98f198aca"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_29bc2a6b.wav",
+     "size": 54948,
+     "sha256": "acac4e36e997824be868ed2eca3cbec3406e45b910fbba99bc8242782ac1f370"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_35c2d8ee.wav",
+     "size": 58034,
+     "sha256": "b015ad4c6082e19bdeb6b5b5f27dfd755145b9e0a20927ef9dc505a504bb9a8d"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_830922f3.wav",
+     "size": 46128,
+     "sha256": "960e7c43fd0600f2af75178a87e43cfda30812f59ec2caef9ff70e0c996dac94"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_924427a0.wav",
+     "size": 105662,
+     "sha256": "7eaad0b57990dcd57e6afc6d44e92efd847fbe9ef841f75827966c42a0f5c74e"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_9f66e584.wav",
+     "size": 59578,
+     "sha256": "b4d73f60dae2d8f3d6ba9d4a1f6de974b6356a33e90ab0d379d12ebd599344fe"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_a1f5ba0f.wav",
+     "size": 85156,
+     "sha256": "08a9b20c162e7133b7f517c8c2d70d051ccedba51c8d17237045424aa96bc23a"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_fbdb65f5.wav",
+     "size": 78982,
+     "sha256": "45204abb5336a16193369ead105f115054197e9ea507adf65f15f17c22828c50"
+    },
+    {
+     "p": "data/world/npc/nisse_old_084520af.wav",
+     "size": 120436,
+     "sha256": "0dc91c1758ac31a903a8bb522373072810e5dd04f1b63892bb9af6970d6a0c3b"
+    },
+    {
+     "p": "data/world/npc/nisse_old_2ca63a5f.wav",
+     "size": 85598,
+     "sha256": "bacba3b3449e8d24ee1af4e85fbfac446fd67c74b321a92cb4d325a1f4f65c83"
+    },
+    {
+     "p": "data/world/npc/nisse_old_4b060f9c.wav",
+     "size": 84054,
+     "sha256": "04f4f4f5434af4b8148f4dd53527809e99ed2b64c8c3c359e9fcbfa9c6905a54"
+    },
+    {
+     "p": "data/world/npc/nisse_old_99c0d56d.wav",
+     "size": 107206,
+     "sha256": "285aa3f621b5e70039573c22b937f14fbe22eb91183fa98304f20aa69fc264d7"
+    },
+    {
+     "p": "data/world/npc/nisse_old_cdcaa0eb.wav",
+     "size": 115806,
+     "sha256": "38d67da52803b57dfdaebcf0a0a50be6aad22e538ab110de183723eb433f0877"
+    },
+    {
+     "p": "data/world/npc/nisse_old_d20926d2.wav",
+     "size": 79424,
+     "sha256": "cce88e4dfed98147ba13f271f7a407eb56346ed2c6bb313f5137e5f252061a13"
+    },
+    {
+     "p": "data/world/npc/nisse_old_e50b8135.wav",
+     "size": 82070,
+     "sha256": "21835bdba19acb6f789764e1fd41545a7bc07753b226a4622409694179c3e582"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 17990,
-     "sha256": "7e21a7256093f251d241bc0c89caa8a3f9eb0d957aa86ce49f141ea344b3c991"
+     "size": 20889,
+     "sha256": "83c07b8a2c8fc347ff08daeca8b2bb315b6488893e2773d37761a64af43991b5"
     }
    ]
   },
@@ -458,9 +768,9 @@
    "name": "map.zip",
    "from": "aa465fa4f02959103b49d3be79eedc85755043821b0c8127d6ddd83b2917022a",
    "file": "map-from-aa465fa4f0.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v30/map-from-aa465fa4f0.dkp",
-   "size": 3354511,
-   "sha256": "a7e7f5206c3d0b2b4e48d6d025a1298f79839fc42ac605d8d225d23d4b7ae837",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v31/map-from-aa465fa4f0.dkp",
+   "size": 5524899,
+   "sha256": "28c5e8178b9183df268f0989ffe563d73ddfbafe60e2cf03bf20e32911f9c24d",
    "files": [
     {
      "p": "data/world/npc/girl_boat_3f7dc478.wav",
@@ -723,9 +1033,159 @@
      "sha256": "8c318d4120dddaf1b0fe0b2558313af8aca996539c83add60c56fc1c2e79a542"
     },
     {
+     "p": "data/world/npc/nisse_car_548d56d9.wav",
+     "size": 54948,
+     "sha256": "d6bd9c56a639eae3e017088833188f9a09f1583ab00585925f6c63a8a0ae0e23"
+    },
+    {
+     "p": "data/world/npc/nisse_car_5b193513.wav",
+     "size": 76998,
+     "sha256": "0ffd85f52fbac6d697bbd5c9d7f89ab5ab36ca9fcb582db155656697abe16f35"
+    },
+    {
+     "p": "data/world/npc/nisse_car_697d9623.wav",
+     "size": 106104,
+     "sha256": "0f2a9d163a70bbb5a4b299d1182224ac27174ee0009796c724b77769216d0518"
+    },
+    {
+     "p": "data/world/npc/nisse_car_c23fcddf.wav",
+     "size": 29370,
+     "sha256": "948ad13f05ac65e6da52fec32249c9292684eb9cecce534c3d366908accff991"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_96fd91d3.wav",
+     "size": 85156,
+     "sha256": "044588b4184df9ef417053253f076ee636e8a31ded5268ac24fc49f6dc82e187"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_ada87b0d.wav",
+     "size": 87140,
+     "sha256": "c89939d765018a8028cc9a93ad559ea97407bfc256f9d7326d52e06ca2746be1"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_b3b7af65.wav",
+     "size": 85156,
+     "sha256": "a9f8d2baa4043c542f643432587144e00e5e2e0a4dd11bd441453dbf412abd03"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c26e250f.wav",
+     "size": 99488,
+     "sha256": "f7c13eb066ad9b26a1f4a1ec31b315965cde76310dc4a9023d98378ed4050a55"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_c4348972.wav",
+     "size": 54948,
+     "sha256": "77c393bde7e0638660a2d57ff2efa8074ecbfc19250a99b77fa979107bb3e221"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_cc1c16a5.wav",
+     "size": 78542,
+     "sha256": "2e47c1ff4e6848cb6d45c0104c09243893d72bea7628bf44c3b2c8b8ed680988"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_d8cae917.wav",
+     "size": 68178,
+     "sha256": "bcd8571a08002906e7564d2d369c8834d627472d33e006e5bbc78748ee9f2bd3"
+    },
+    {
+     "p": "data/world/npc/nisse_hi_e01c1eff.wav",
+     "size": 51860,
+     "sha256": "d342efe311bfdfc000e4bf85fd3c305e7ad6e9d6c5c2422433f298cbe83fbce8"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_1f54cd6e.wav",
+     "size": 82070,
+     "sha256": "55ba6d3f9c0b9d68a467662b479cebb754a074673e067541ba1e8a72a0e4a068"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_5521a352.wav",
+     "size": 103678,
+     "sha256": "8dba62ef68970b8dda4b813ba4eedc5939df6df55768e3c2c5813e7e9f2a5f38"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_bfa8bd21.wav",
+     "size": 105662,
+     "sha256": "6c18c96b4807adab37ca7881629ae23cbd4c21ad61967707934ea7bae945c4be"
+    },
+    {
+     "p": "data/world/npc/nisse_hole_c2efccf8.wav",
+     "size": 90668,
+     "sha256": "bf04c0c3b09246552a2e8236287a8adc00e8226a575310b65ac23bb98f198aca"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_29bc2a6b.wav",
+     "size": 54948,
+     "sha256": "acac4e36e997824be868ed2eca3cbec3406e45b910fbba99bc8242782ac1f370"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_35c2d8ee.wav",
+     "size": 58034,
+     "sha256": "b015ad4c6082e19bdeb6b5b5f27dfd755145b9e0a20927ef9dc505a504bb9a8d"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_830922f3.wav",
+     "size": 46128,
+     "sha256": "960e7c43fd0600f2af75178a87e43cfda30812f59ec2caef9ff70e0c996dac94"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_924427a0.wav",
+     "size": 105662,
+     "sha256": "7eaad0b57990dcd57e6afc6d44e92efd847fbe9ef841f75827966c42a0f5c74e"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_9f66e584.wav",
+     "size": 59578,
+     "sha256": "b4d73f60dae2d8f3d6ba9d4a1f6de974b6356a33e90ab0d379d12ebd599344fe"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_a1f5ba0f.wav",
+     "size": 85156,
+     "sha256": "08a9b20c162e7133b7f517c8c2d70d051ccedba51c8d17237045424aa96bc23a"
+    },
+    {
+     "p": "data/world/npc/nisse_kid_fbdb65f5.wav",
+     "size": 78982,
+     "sha256": "45204abb5336a16193369ead105f115054197e9ea507adf65f15f17c22828c50"
+    },
+    {
+     "p": "data/world/npc/nisse_old_084520af.wav",
+     "size": 120436,
+     "sha256": "0dc91c1758ac31a903a8bb522373072810e5dd04f1b63892bb9af6970d6a0c3b"
+    },
+    {
+     "p": "data/world/npc/nisse_old_2ca63a5f.wav",
+     "size": 85598,
+     "sha256": "bacba3b3449e8d24ee1af4e85fbfac446fd67c74b321a92cb4d325a1f4f65c83"
+    },
+    {
+     "p": "data/world/npc/nisse_old_4b060f9c.wav",
+     "size": 84054,
+     "sha256": "04f4f4f5434af4b8148f4dd53527809e99ed2b64c8c3c359e9fcbfa9c6905a54"
+    },
+    {
+     "p": "data/world/npc/nisse_old_99c0d56d.wav",
+     "size": 107206,
+     "sha256": "285aa3f621b5e70039573c22b937f14fbe22eb91183fa98304f20aa69fc264d7"
+    },
+    {
+     "p": "data/world/npc/nisse_old_cdcaa0eb.wav",
+     "size": 115806,
+     "sha256": "38d67da52803b57dfdaebcf0a0a50be6aad22e538ab110de183723eb433f0877"
+    },
+    {
+     "p": "data/world/npc/nisse_old_d20926d2.wav",
+     "size": 79424,
+     "sha256": "cce88e4dfed98147ba13f271f7a407eb56346ed2c6bb313f5137e5f252061a13"
+    },
+    {
+     "p": "data/world/npc/nisse_old_e50b8135.wav",
+     "size": 82070,
+     "sha256": "21835bdba19acb6f789764e1fd41545a7bc07753b226a4622409694179c3e582"
+    },
+    {
      "p": "data/world/npc/talk.json",
-     "size": 17990,
-     "sha256": "7e21a7256093f251d241bc0c89caa8a3f9eb0d957aa86ce49f141ea344b3c991"
+     "size": 20889,
+     "sha256": "83c07b8a2c8fc347ff08daeca8b2bb315b6488893e2773d37761a64af43991b5"
     }
    ]
   }
