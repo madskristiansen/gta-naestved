@@ -244,11 +244,11 @@ def spans(bridge, sail):
 def bores(main):
     """Floors of the tunnels on main roads: {way: dict(hz=[(metres, height)], open=(portal at the start, at the end))}. Down
     from the ground at the portals, at most 5.5 %, until there is room for the tube under the ground or the bottom of the sea."""
-    ways = {w[0]: w for w in main if len(w[2]) == len(w[3]) > 1 and w[1].get("tunnel") == "yes"}; at = defaultdict(list); out = {}; seen = set()
+    ways = {w[0]: w for w in main if len(w[2]) == len(w[3]) > 1 and w[1].get("tunnel") == "yes"}; at = defaultdict(list); out = {}; seen = set(); day = {int(n) for w in main if w[0] not in ways and len(w[2]) for n in w[2]}; todo = []
     for id, t, n, ll in ways.values(): at[int(n[0])].append(id); at[int(n[-1])].append(id)
     for id0 in ways:
         if id0 in seen: continue
-        chain = [(id0, False)]; seen.add(id0)
+        chain = [(id0, False)]; seen.add(id0); tip = [0, 0]
         for side in (0, -1):
             cur, node = id0, int(ways[id0][2][side])
             while True:
@@ -257,13 +257,25 @@ def bores(main):
                 cur = nx[0]; seen.add(cur); a, b = int(ways[cur][2][0]), int(ways[cur][2][-1]); far = b if a == node else a
                 if side == 0: chain.insert(0, (cur, b != node)); node = far
                 else: chain.append((cur, a != node)); node = far
-        C = [en(ways[i][3])[::-1] if r else en(ways[i][3]) for i, r in chain]; line = LineString(np.concatenate(C)); L = line.length
-        if L < 60: continue
-        p = lambda q: (lambda c: dem_at(TO_LL.transform(c.x, c.y)))(line.interpolate(q)); za, zb = min(p(0), p(1)), min(p(L), p(L - 1)); s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s])
-        room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - .055 * s, zb - .055 * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb; o = 0
+            tip[side] = node
+        C = [en(ways[i][3])[::-1] if r else en(ways[i][3]) for i, r in chain]; line = LineString(np.concatenate(C)); todo.append((id0, chain, C, line, tip, [len(at[n]) < 3 or n in day for n in tip]))   # three tubes and no road in the open: it divides under ground
+    down = lambda c: dem_at(TO_LL.transform(c.x, c.y)); deep = {}
+    for _, _, _, line, tip, open_ in todo:
+        for e in (0, 1):
+            if not open_[e] and tip[e] not in deep: g = down(line.interpolate(e * line.length)); deep[tip[e]] = -13. if g < .7 else g - 6.8
+    mouth = lambda line, e: min(down(line.interpolate(abs(e * line.length - v))) for v in (0, 1))
+    for _ in range(12 if deep else 0):   # as deep as the tube needs, but no steeper than 8 % from the mouths; the ground is brought up over what is left
+        for _, _, _, line, tip, open_ in todo:
+            for e in (0, 1):
+                if not open_[e]: deep[tip[e]] = max(deep[tip[e]], (mouth(line, 1 - e) if open_[1 - e] else deep[tip[1 - e]]) - .08 * line.length)
+    for id0, chain, C, line, tip, open_ in todo:
+        L = line.length
+        if L < (60 if all(open_) else 3): continue
+        p = lambda q: down(line.interpolate(q)); za, zb = [mouth(line, e) if open_[e] else deep[tip[e]] for e in (0, 1)]; s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s]); k_ = max(.055, abs(zb - za) / L * 1.02)
+        room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - k_ * s, zb - k_ * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb; o = 0
         say(f"  tunnel {ways[id0][1].get('name', '')} {ways[id0][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.min():.0f} - {zb:.0f} m")
         for k, ((i, r), c) in enumerate(zip(chain, C)):
-            l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0, k == len(chain) - 1); o += l
+            l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0 and open_[0], k == len(chain) - 1 and open_[1]); o += l
             if r: d, zz, ends = (l - d)[::-1], zz[::-1], ends[::-1]
             out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], land(min(j for j, _ in chain))), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends)
     return out

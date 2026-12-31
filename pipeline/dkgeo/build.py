@@ -187,8 +187,19 @@ def prep(reg):
             while k < 5 and not any(j != i and g.g.distance(Point(*(o - u + np.array([-u[1], u[0]]) * sd * (w / 2 + .7 + k + .25)))) < R.width(g.t) / 2 + .7 for j, g in way.items()): k += .25
             out.append(round(k, 2))
         return out
+    def shared(i, f, c, hz):   # where a tunnel divides, the wall of one tube would stand across the other: in steps of 2 m, and without what lies inside another
+        near = [(g.g, R.width(g.t) / 2 + .5, bore[j]) for j, g in way.items() if j != i and g.g.distance(f.g) < (R.width(g.t) + R.width(f.t)) / 2 + 1.4]; z = hz[:, 1]; d = hz[:, 0]; nr = []
+        if near:
+            q = np.unique(np.concatenate([d, np.arange(0, f.g.length, 2)])); P = [f.g.interpolate(v) for v in q]; m = np.array([any(g.distance(p) < w + R.width(f.t) for g, w, _ in near) for p in P]) | np.isin(q, d); q = q[m]; z = np.interp(q, d, z); c = np.array([f.g.interpolate(v).coords[0][:2] for v in q])
+            for a, b, h in zip(c, c[1:], (z[1:] + z[:-1]) / 2):
+                L = math.dist(a, b)
+                if L < .05: continue
+                u = np.array([a[1] - b[1], b[0] - a[0]]) / L * (R.width(f.t) / 2 + .7)
+                for sd in (-1, 1):
+                    if any(g.distance(Q := Point((a + b) / 2 + u * sd)) < w and .3 < (v := g.project(Q)) < g.length - .3 and abs(np.interp(v, *k.T) - h) < 3 for g, w, k in near): nr.append((*((a + b) / 2), sd))
+        return LineString(np.column_stack([c, z])), nr
     for i, f in way.items():
-        m = reg.bore[i]["open"]; c = np.array([f.g.interpolate(v).coords[0][:2] for v in bore[i][:, 0]]); q = np.asarray(f.g.coords)[:, :2]; lin.append(dict(k="tunnel", c=reg.bore[i].get("look", 0), g=LineString(np.column_stack([c, bore[i][:, 1]])), h=0, w=R.width(f.t), s="osm", **(paint(f) or dict(n=1))))
+        m = reg.bore[i]["open"]; c = np.array([f.g.interpolate(v).coords[0][:2] for v in bore[i][:, 0]]); q = np.asarray(f.g.coords)[:, :2]; tube, nr = shared(i, f, c, bore[i]); lin.append(dict(k="tunnel", c=reg.bore[i].get("look", 0), g=tube, nr=nr, h=0, w=R.width(f.t), s="osm", **(paint(f) or dict(n=1))))
         for e, (o, n, z) in enumerate(((q[0], q[1], bore[i][0, 1]), (q[-1], q[-2], bore[i][-1, 1]))):   # the wall around the mouth: a short line pointing out of it
             if m[e]: u = (o - n) / max(.1, math.dist(o, n)); lin.append(dict(k="portal", a=wings(i, o, u, R.width(f.t)), g=LineString([(*o, z), (*(o + u * .4), z)]), h=0, w=R.width(f.t), s="osm"))
     lin += [dict(k="rail", g=f.g, h=0, s="osm") for f in rails]

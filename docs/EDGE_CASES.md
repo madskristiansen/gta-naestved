@@ -13,7 +13,6 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `toll` | open | Toll plazas: the lanes fan out, their markings cross, no booths | - | Halsskov |
 | `ford` | open | Roads through water | - | - |
 | `left-hand` | open | Countries that drive on the left | - | - |
-| `tunnel-fork` | open | A tunnel divides under ground: taken for a mouth, so the ground comes down into the tube | - | Planie-Tunnel in Stuttgart |
 | `placement` | open | The line of the map is not the middle of the road (placement=right_of:1, common in Germany) | - | A 7 near Hannover: the two halves of the motorway lie too close |
 | `road-step` | open | A main road changes height more steeply than 14 % (found by geometry) | - | - |
 | `unknown` | open | A value of bridge, tunnel, bridge:structure or highway that no rule knows | - | - |
@@ -37,6 +36,7 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `tunnel-lip` | done | The ground rises to the lid before the mouth of a tunnel: a step across the road | raster.mend, turned over | A 7 in Hamburg |
 | `house-over-tunnel` | done | A house stands over a tunnel: its walls went down through the tube | mend.tubes: the part over the tube is a piece of its own that begins above the ceiling; paths inside the tube are cut | Cologne |
 | `parted-roof` | done | A house parted for a road kept its old roof, lying across the road | mend.piece makes a roof for each part | Cologne |
+| `tunnel-fork` | done | A tunnel divides under ground: taken for a mouth, so the ground came down into the tube | atlas.bores: such an end is no mouth, one depth for all three; build.shared: no wall where another tube is | Planie-Tunnel in Stuttgart |
 | `tunnel-twins` | done | Several tubes side by side: the wall around one mouth stood across the next | build.prep: wings | The Elbe tunnel |
 | `bridge-fork` | done | Three bridges meet in the air where a motorway divides | raster.bridge_ends takes no ground there | A 49 at Kassel |
 | `bridge-tree` | done | A forest grows through a bridge | no forest within 3.5 m of a deck | Le Perthus |
