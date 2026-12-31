@@ -15,9 +15,11 @@ from scipy.spatial import cKDTree
 import shapely
 from shapely.geometry import LineString, Polygon
 from shapely import STRtree
+import mapbox_earcut as earcut
 from .check_roads import parts, TILE, BLOCK, SLAB
 
 BIG = ("motorway", "trunk", "primary", "secondary"); PAVED = 1
+TUBE = 5.4   # the ceiling of a tunnel above its floor
 GO = ("tree", "bollard", "gate", "rock", "pole", "lamp", "flagpole", "bench", "post_box", "statue")
 
 
@@ -81,12 +83,89 @@ def spread(G, src, val, limit=np.inf):
     lo = val.min(); S = sp.csr_matrix((val - lo + 1e-3, (np.zeros(len(src), int), src)), (1, n)); A = sp.bmat([[None, S], [sp.csr_matrix((n, 1)), G]], format="csr"); d = dijkstra(A, indices=0, limit=limit)[1:]; return d + lo - 1e-3
 
 
-def work(root, b, quays):
+def outline(h, o):
+    """The ground plan of a house without its yards."""
+    f = lambda P: P if P.is_valid else P.buffer(0)
+    P = f(Polygon(np.array(h["ring"])[:, :2] + o)); H = [f(Polygon(np.array(q)[:, :2] + o)) for q in h.get("holes") or [] if len(q) > 2]; return P.difference(shapely.unary_union(H)) if H else P
+
+
+def piece(h, g, o, n, **kw):
+    """A house of ground plan g (one polygon) made of what is known of h; n: the number of the piece."""
+    g = shapely.geometry.polygon.orient(g); R = [np.round(np.asarray(r.coords)[:-1, :2] - o, 2) for r in (g.exterior, *g.interiors)]; V = np.concatenate(R)
+    e = {**h, "ring": R[0].tolist(), "holes": [r.tolist() for r in R[1:]], "cap": [V.tolist(), earcut.triangulate_float64(V, np.cumsum([len(r) for r in R]).astype(np.uint32)).tolist()], "party": [], "roof": "flat", "rects": None, "inset": None, "tower": None, "id": h["id"] if n == 0 else -(abs(int(h["id"])) * 8 + n) % 2 ** 48, **kw}
+    for q in ("skirt", "top"): e.pop(q, None)
+    return e
+
+
+def simple(g, r=.3):
+    """The polygons of g, the largest first, without slivers."""
+    if r: g = g.buffer(-r, join_style="mitre").buffer(r, join_style="mitre")
+    return sorted((v for v in (g.geoms if hasattr(g, "geoms") else [g]) if v.geom_type == "Polygon" and v.area >= 7), key=lambda v: -v.area)
+
+
+def roofed(h, P):
+    """Does the roof fit the walls? It did not where a house had been parted for a road: the old one lay across."""
+    v, i = h["cap"]; v = np.array(v, float)[:, :2]; t = v[np.array(i, int).reshape(-1, 3)]; a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; return abs(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2 - P.area) < max(2, .02 * P.area)
+
+
+def tubes(T, b, out, done):
+    """A tunnel for cars goes under a house: its walls reach down to the lowest ground, straight through the tube. The part above the
+    tube is made a piece of its own that begins over the ceiling. Paths laid out as bridges inside the tube lose what is in there."""
+    U = []
+    for k, t in T.items():
+        for l in t["L"]:
+            if l["k"] == "tunnel" and len(l["p"]) > 1:
+                p = np.array(l["p"], float); g = LineString(p[:, :2] + np.array(k) * TILE)
+                if g.length > .5: U.append((g, p[:, 2], np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))], l.get("w", 7)))
+    tr = STRtree([u[0] for u in U])
+    def above(u, P):   # the highest floor of the tube within P
+        a = shapely.line_locate_point(u[0], shapely.points(shapely.get_coordinates(u[0].intersection(P)))); s = np.r_[a, u[2][(u[2] > a.min()) & (u[2] < a.max())]]; return float(np.interp(s, u[2], u[1]).max())
+    for k, t in T.items():
+        if not (b[0] * 10 <= k[0] < b[0] * 10 + 10 and b[1] * 10 <= k[1] < b[1] * 10 + 10): continue
+        o = np.array(k) * TILE; NB = []; hit = False
+        for h in out.get(k, {}).get("B", t["B"]):
+            r = h.get("ring")
+            if not r or len(r) < 3 or "zmin" not in h or h.get("open") or h.get("own"): NB.append(h); continue
+            P = outline(h, o); S = []
+            for q in tr.query(P, predicate="intersects"):
+                u = U[q]
+                if u[0].intersection(P).length < .5: continue
+                up = above(u, P) + TUBE + .7
+                if h["zmin"] - .6 < up - .4: S.append((u[0].buffer(u[3] / 2 + 1.3, cap_style="flat"), up))
+            if not S:
+                if h.get("cap") and len(h["cap"][1]) and not roofed(h, P) and (G := simple(P, 0)): NB.append(piece(h, G[0], o, 0, id=h["id"])); hit = True; done["roof"] += 1
+                else: NB.append(h)
+                continue
+            hit = True; done["tube"] += 1; left = P; n = 0; Q = []
+            for g, up in sorted(S, key=lambda v: -v[1]): Q.append((left.intersection(g), up)); left = left.difference(g)
+            for g in simple(left): NB.append(piece(h, g, o, n)); n += 1
+            for G, up in Q:
+                top = h["z"] + h.get("eave", 3); z = max(h["z"], up)
+                if top - z < 2.2: continue   # lower than the tunnel: nothing is left over it
+                for g in simple(G, 0): NB.append(piece(h, g, o, n, zmin=round(up + .6, 2), z=round(z, 2), eave=round(top - z, 2), fl=max(1, min(h.get("fl", 1), int((top - z) / 2.6))))); n += 1
+        if hit: out.setdefault(k, {})["B"] = NB
+        NL = []; hit = False
+        for l in out.get(k, {}).get("L", t["L"]):
+            if l["k"] != "bridge" or l.get("w", 6) >= 3 or len(l["p"]) < 2 or len(l["p"][0]) < 3: NL.append(l); continue
+            p = np.array(l["p"], float); g = LineString(p[:, :2] + o); cut = []
+            if g.length < .2: NL.append(l); continue
+            for q in tr.query(g, predicate="intersects"):
+                f = above(U[q], g.buffer(.5)); m = shapely.line_locate_point(g, g.intersection(U[q][0]).representative_point()); z = np.interp(m, np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))], p[:, 2])
+                if f - 1.5 < z < f + TUBE + .4: cut.append(U[q][0].buffer(U[q][3] / 2 + .5, cap_style="flat"))
+            if not cut: NL.append(l); continue
+            hit = True; done["path"] += 1; q = LineString(np.column_stack([p[:, :2] + o, p[:, 2]])).difference(shapely.unary_union(cut))
+            for v in (q.geoms if hasattr(q, "geoms") else [q]):
+                if v.length > 1: c = np.array(v.coords); c[:, :2] -= o; NL.append({**{a: w for a, w in l.items() if a != "x"}, "p": np.round(c, 2).tolist()})
+        if hit: out.setdefault(k, {})["L"] = NL
+
+
+def work(root, b, quays, only=False):
     """Changed tiles of a block: {tile: dict(h, B, L, R)} and what was done."""
     T = {}; done = collections.Counter()
     for x in range(b[0] * 10 - 1, b[0] * 10 + 11):
         for y in range(b[1] * 10 - 1, b[1] * 10 + 11):
             if t := tile(root, (x, y)): T[x, y] = t
+    if only: out = {}; tubes(T, b, out, done); return out, done
     lo_, hi_ = np.array(b) * BLOCK - TILE, np.array(b) * BLOCK + BLOCK + TILE; E = []
     for i in (-1, 0, 1):
         for j in (-1, 0, 1):
@@ -189,7 +268,7 @@ def work(root, b, quays):
         for h in t["B"]:
             r = h.get("ring")
             if not r or len(r) < 3 or h.get("open"): NB.append(h); continue
-            P = Polygon(np.array(r)[:, :2] + o); P = P if P.is_valid else P.buffer(0); cut = []
+            P = outline(h, o); cut = []
             for q in Rt.query(P, predicate="intersects"):
                 L = lines[keep[q]]; x = L.intersection(P)
                 if x.length < 1: continue
@@ -197,12 +276,7 @@ def work(root, b, quays):
                 if len(ins) and (set(ins.tolist()) & dead): continue   # into a garage: that is where it goes
                 cut.append(x.buffer(min(W[s[0]] / 2, 2.2) + .3, cap_style="square"))
             if not cut: NB.append(h); continue
-            hit = True; done["house"] += 1; q = P.difference(shapely.unary_union(cut)); n = 0
-            for g_ in sorted((q.geoms if hasattr(q, "geoms") else [q]), key=lambda v: -v.area):
-                if g_.is_empty or g_.geom_type != "Polygon" or g_.area < 7: continue
-                g_ = g_.buffer(-.3, join_style="mitre").buffer(.3, join_style="mitre")
-                if g_.geom_type != "Polygon" or g_.is_empty: continue
-                c = np.round(np.array(shapely.geometry.polygon.orient(Polygon(g_.exterior), 1 if Polygon(np.array(r)[:, :2]).exterior.is_ccw else -1).exterior.coords)[:-1] - o, 2).tolist(); NB.append({**h, "ring": c, "roof": "flat", "rects": None, "inset": None, "tower": None, "id": h["id"] if n == 0 else -(abs(int(h["id"])) * 8 + n) % 2 ** 48}); n += 1
+            hit = True; done["house"] += 1; NB += [piece(h, g, o, n) for n, g in enumerate(simple(P.difference(shapely.unary_union(cut))))]
         if hit: out.setdefault(k, {})["B"] = NB
         S = out.get(k, {}).get("L", t["L"]); NL = []; hit = False
         for l in S:
@@ -215,13 +289,15 @@ def work(root, b, quays):
         if hit: out.setdefault(k, {})["L"] = NL
         R = [r for r in t["R"] if not (r["k"] in GO and K.query([r["x"] + o[0], r["y"] + o[1]])[0] < 1.3)]
         if len(R) < len(t["R"]): done["thing"] += len(t["R"]) - len(R); out.setdefault(k, {})["R"] = R
+    tubes(T, b, out, done)
     return out, done
 
 
 def block(job):
-    root, new, b, quays = job; t0 = time.time()
+    root, new, b, quays, only = job; t0 = time.time()
     try:
-        B = read(root, b); src = Path(root) / "32" / f"{b[0]}_{b[1]}.dkb"; dst = Path(new) / "32" / src.name; out, done = work(root, b, quays)
+        B = read(root, b); src = Path(root) / "32" / f"{b[0]}_{b[1]}.dkb"; dst = Path(new) / "32" / src.name; out, done = work(root, b, quays, only)
+        if not out and only: return b, done, None
         if not out:
             if dst.exists(): dst.unlink()
             try: os.link(src, dst)
@@ -240,7 +316,7 @@ def block(job):
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("root"); a.add_argument("new"); a.add_argument("--workers", type=int, default=4); a.add_argument("--box", type=int, nargs=4); a.add_argument("--signs"); a = a.parse_args(); quays = set()
+    a = argparse.ArgumentParser(); a.add_argument("root"); a.add_argument("new"); a.add_argument("--workers", type=int, default=4); a.add_argument("--box", type=int, nargs=4); a.add_argument("--signs"); a.add_argument("--tubes", action="store_true", help="only houses over tunnels, in blocks that are mended already; writes the changed ones"); a = a.parse_args(); quays = set()
     for f in Path(a.signs).rglob("*") if a.signs else []:
         if f.is_file():
             try: J = json.loads(gzip.decompress(f.read_bytes()[8:]))
@@ -249,7 +325,7 @@ if __name__ == "__main__":
                 if c["l"] > 100: quays.update(tuple(r[0]) for r in c["r"])
     (Path(a.new) / "32").mkdir(parents=True, exist_ok=True); J = sorted(tuple(map(int, f.stem.split("_"))) for f in (Path(a.root) / "32").glob("*.dkb")); J = [b for b in J if not a.box or a.box[0] <= b[0] <= a.box[2] and a.box[1] <= b[1] <= a.box[3]]; D = collections.Counter(); bad = 0; t0 = time.time()
     with ProcessPoolExecutor(a.workers) as P:
-        for n, (b, d, err) in enumerate(P.map(block, [(a.root, a.new, b, sorted(quays)) for b in J], chunksize=4)):
+        for n, (b, d, err) in enumerate(P.map(block, [(a.root, a.new, b, sorted(quays), a.tubes) for b in J], chunksize=4)):
             D += d; bad += err is not None
             if err: print(b, "FAILED", err, flush=True)
             if n % 200 == 0: print(f"{time.time() - t0:.0f} s", n, len(J), dict(D), flush=True)

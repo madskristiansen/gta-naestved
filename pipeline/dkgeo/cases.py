@@ -41,6 +41,8 @@ CASES = {
     "road-in-building": ("done", "A building stands across a main road or the mouth of a tunnel (found by geometry)", "build.prep cuts the road out of it; roofs on posts stay", "Storebælt, Limfjorden", None),
     "bridge-dip": ("done", "The ground falls into the gap before the end of a bridge, and road and deck sank with it", "raster.mend keeps the grade of the road behind", "A 7 at Rendsburg", None),
     "tunnel-lip": ("done", "The ground rises to the lid before the mouth of a tunnel: a step across the road", "raster.mend, turned over", "A 7 in Hamburg", None),
+    "house-over-tunnel": ("done", "A house stands over a tunnel: its walls went down through the tube", "mend.tubes: the part over the tube is a piece of its own that begins above the ceiling; paths inside the tube are cut", "Cologne", None),
+    "parted-roof": ("done", "A house parted for a road kept its old roof, lying across the road", "mend.piece makes a roof for each part", "Cologne", None),
     "tunnel-twins": ("done", "Several tubes side by side: the wall around one mouth stood across the next", "build.prep: wings", "The Elbe tunnel", None),
     "bridge-fork": ("done", "Three bridges meet in the air where a motorway divides", "raster.bridge_ends takes no ground there", "A 49 at Kassel", None),
     "bridge-tree": ("done", "A forest grows through a bridge", "no forest within 3.5 m of a deck", "Le Perthus", None),
