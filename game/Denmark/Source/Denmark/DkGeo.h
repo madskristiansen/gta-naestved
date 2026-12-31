@@ -12,6 +12,7 @@ namespace DkGeo
 	inline FVector2D ToEN(const FVector& W) { return FVector2D(W.X / 100.0 + Frame().E, -W.Y / 100.0 + Frame().N); }
 	/** Degrees (X = latitude, Y = longitude) to metres in a zone and back, to the millimetre also far outside the zone; pipeline/dkgeo/region.py does the same with PROJ. */ FVector2D FromLatLon(const FVector2D& LL, int32 Zone); FVector2D ToLatLon(const FVector2D& EN, int32 Zone);
 	/** The zone a place belongs to: six degrees each, but all of Denmark is in 32. */ int32 HomeZone(const FVector2D& LL); /** Degrees from true north to the north of the zone's grid, clockwise. */ double GridNorth(const FVector2D& LL, int32 Zone);
+	/** The country a place is in, two small letters, at sea the nearest one; empty far out or where it is not known (lands.gz, pipeline/dkgeo/lands.py). */ FString Land(const FVector2D& EN); /** Its name in Danish. */ FString LandName(const FString& Land); /** What is mostly spoken there: da, de, sv ... */ FString Speech(const FString& Land);
 	/** File of a tile, from DataDir(). */ FString TileFile(int32 Zone, int32 TX, int32 TY); /** Projections against known points. */ bool SelfTest();
 	FString DataDir(); /** The largest area whose data is there; its name is Region(). */ FString RegionDir(); FString Region(); /** Nearest town or village to a point. */ FString Town(const FVector2D& EN);
 	void AddTowns(const TArray<FDkTown>& T); bool GzJson(const uint8* P, int64 N, TSharedPtr<class FJsonObject>& Out);

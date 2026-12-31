@@ -214,7 +214,7 @@ Not checked: radio by ear, multiplayer with a second player, rain/snow/fog looks
 - Checked in the game: Rødby to Puttgarden and back with the jump over; on board at Stubbekøbing. Not checked: the other 69, a whole crossing without the jump, two ships that meet. The timetable is a rule (a big ship about every 15 minutes), not the real one.
 - The ramp starts where the road is dry and even. Heights at the ends of 138 of 142 quays suit that near the water; the other four get a long bridge along the road.
 - Indoor water parks (`DkAqua`): 13 halls with a roof of glass on their real ground plan, pools, waves once an hour and four slides to ride with E. Checked in Rødby and Billund. The inside is a rule, not a copy. Missing: bathers.
-- Missing: the GPS does not plan over a ferry; no other cars on board; signs at German quays are in Danish.
+- Missing: the GPS does not plan over a ferry; no other cars on board.
 
 ### Direction signs (2026-12-30)
 - All of Denmark, 20,000 of them, worked out from the map (`pipeline/dkgeo/signs.py`, 40 s for the country, 400 KB): exits of motorways with number, routes and places, also 500 and 1500 m before; tables before junctions of larger roads; the sign where a town begins. They fall when hit, like lamp posts.
@@ -251,6 +251,11 @@ Traffic, police and road workers are put on a street at a place measured along i
 - Missing: lit lamps on lamp masts at night, observation towers and bell towers of their own (now a short lattice mast and a short chimney).
 
 ## Status 2026-12-31, build 30
+### Which country one is in (2026-12-31)
+- `DkGeo::Land` knows the country of every place in Europe (`data/world/lands.gz`, 117 KB, made by `pipeline/dkgeo/lands.py`); the sea belongs to the nearest one. Checked against 19 places there and 7 in the game (`-DkGeo`). Borders are good to about a kilometre.
+- Boards at ferry quays are in the language of the country (ten languages; seen: Danish and, in Puttgarden, German). Crossing a border is greeted; not yet seen in the game, as no road crosses one until the German map is out.
+- People, police and road workers in Germany speak German with Danish underneath (`pipeline/foreign_voices.py`, 66 lines). Tried in Denmark with `-DkLand=de`; not yet in a German town, and nobody German has listened to it. Other languages need their lines and a voice; until then people there speak Danish.
+- Missing: border posts, other speed limits for places the map says nothing about, police cars and uniforms of other countries.
 ### The bag, and making things
 - By the well-known rules of worlds of blocks: 36 slots of 64, nine at hand, a grid of 2 x 2 in the bag and 3 x 3 at a bench, an oven (10 s a piece, coal lasts 80 s), chests, five tiers of pick, spade, axe and sickle that wear out, hardness and time as there. Left, right, shift, dragging, double click and the number keys do what one expects. No weapons, hunger or enemies. The names, pictures and all recipes beyond the basic ones are our own.
 - 64 recipes, among them all 16 cars, the plane, a helicopter, three boats, a lamp for the forehead and a tool box that mends the car. The list beside the bag shows what can be made now and lays it out at a click.

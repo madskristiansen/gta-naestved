@@ -22,16 +22,23 @@
 #include "Serialization/JsonSerializer.h"
 #include "Sound/SoundWaveProcedural.h"
 
-FDkTalk& FDkTalk::Get()
+FDkTalk& FDkTalk::Get() { static FDkTalk T = Read(DkGeo::DataDir() / TEXT("npc")); return T; }
+FDkTalk& FDkTalk::At(const FVector& P)
 {
-	static FDkTalk T; static bool done = false; if (done) return T; done = true; const FString D = DkGeo::DataDir() / TEXT("npc"); FString s; TSharedPtr<FJsonObject> J; if (!FFileHelper::LoadFileToString(s, *(D / TEXT("talk.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(s), J) || !J) { UE_LOG(LogTemp, Error, TEXT("DK no talk.json in %s"), *D); return T; }
-	for (const auto& a : J->GetArrayField(TEXT("ask"))) { const auto& q = a->AsArray(); T.Ask.Add({ q[0]->AsString(), q[1]->AsString() }); }
+	static const FString Test = [] { FString L; FParse::Value(FCommandLine::Get(), TEXT("DkLand="), L); return L; }(); const FString Land = Test.IsEmpty() ? DkGeo::Land(DkGeo::ToEN(P)) : Test; const FString S = Land.IsEmpty() ? FString(TEXT("da")) : DkGeo::Speech(Land); if (S == TEXT("da")) return Get();
+	static TMap<FString, TUniquePtr<FDkTalk>> Of; TUniquePtr<FDkTalk>* T = Of.Find(S); if (!T) { const FString D = DkGeo::DataDir() / TEXT("npc") / S; T = &Of.Add(S, FPaths::FileExists(D / TEXT("talk.json")) ? MakeUnique<FDkTalk>(Read(D)) : nullptr); } return *T && (*T)->Say.Num() ? **T : Get();
+}
+const TArray<FDkLine>* FDkTalk::Lines(const FVector& P, const FString& K) { const TArray<FDkLine>* L = At(P).Say.Find(K); return L && L->Num() ? L : Get().Say.Find(K); }
+FDkTalk FDkTalk::Read(const FString& D)
+{
+	FDkTalk T; FString s; TSharedPtr<FJsonObject> J; if (!FFileHelper::LoadFileToString(s, *(D / TEXT("talk.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(s), J) || !J) { UE_LOG(LogTemp, Error, TEXT("DK no talk.json in %s"), *D); return T; }
+	for (const auto& a : J->GetArrayField(TEXT("ask"))) { const auto& q = a->AsArray(); T.Ask.Add({ q[0]->AsString(), q[1]->AsString() }); } const TArray<TSharedPtr<FJsonValue>>* Nm = nullptr; if (J->TryGetArrayField(TEXT("names"), Nm)) for (const auto& n : *Nm) T.Names.Add(n->AsString());
 	for (const auto& k : J->GetObjectField(TEXT("say"))->Values) for (const auto& v : k.Value->AsArray())
 	{
-		FDkLine L; L.Text = v->AsObject()->GetStringField(TEXT("t")); TArray<uint8> W; if (!FFileHelper::LoadFileToArray(W, *(D / v->AsObject()->GetStringField(TEXT("f")))) || W.Num() < 48) continue; L.Rate = *(int32*)&W[24]; int32 i = 12; while (i + 8 < W.Num() && FMemory::Memcmp(&W[i], "data", 4)) i += 8 + *(int32*)&W[i + 4]; if (i + 8 >= W.Num()) continue; const int32 n = FMath::Min(*(int32*)&W[i + 4], W.Num() - i - 8) & ~1; L.Pcm.Append(&W[i + 8], n); L.Len = n / 2.f / L.Rate;
+		FDkLine L; L.Text = v->AsObject()->GetStringField(TEXT("t")); v->AsObject()->TryGetStringField(TEXT("d"), L.Da); TArray<uint8> W; if (!FFileHelper::LoadFileToArray(W, *(D / v->AsObject()->GetStringField(TEXT("f")))) || W.Num() < 48) continue; L.Rate = *(int32*)&W[24]; int32 i = 12; while (i + 8 < W.Num() && FMemory::Memcmp(&W[i], "data", 4)) i += 8 + *(int32*)&W[i + 4]; if (i + 8 >= W.Num()) continue; const int32 n = FMath::Min(*(int32*)&W[i + 4], W.Num() - i - 8) & ~1; L.Pcm.Append(&W[i + 8], n); L.Len = n / 2.f / L.Rate;
 		const int16* p = (const int16*)L.Pcm.GetData(); const int32 h = L.Rate / 50; for (int32 q = 0; q + h <= n / 2; q += h) { double e = 0; for (int32 z = 0; z < h; z++) e += double(p[q + z]) * p[q + z]; L.Loud.Add(FMath::Clamp(FMath::Sqrt(e / h) / 7000., 0., 1.)); } T.Say.FindOrAdd(FString(*k.Key)).Add(MoveTemp(L));
 	}
-	int32 n = 0; for (const auto& k : T.Say) n += k.Value.Num(); UE_LOG(LogTemp, Display, TEXT("DK talk: %d lines, %d questions"), n, T.Ask.Num()); return T;
+	int32 n = 0; for (const auto& k : T.Say) n += k.Value.Num(); UE_LOG(LogTemp, Display, TEXT("DK talk: %d lines, %d questions from %s"), n, T.Ask.Num(), *FPaths::GetCleanFilename(D)); return T;
 }
 
 ADkPerson::ADkPerson()
@@ -40,7 +47,7 @@ ADkPerson::ADkPerson()
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh")); Mesh->SetupAttachment(Cap); Mesh->SetRelativeLocationAndRotation(FVector(0, 0, -90), FRotator(0, -90, 0)); Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); Mesh->bEnableUpdateRateOptimizations = true; 
 	Voice = CreateDefaultSubobject<UAudioComponent>(TEXT("Voice")); Voice->SetupAttachment(Cap); Voice->SetRelativeLocation(FVector(10, 0, 72)); Voice->bAutoActivate = false; Voice->bOverrideAttenuation = true; Voice->AttenuationOverrides.bSpatialize = true; Voice->AttenuationOverrides.bAttenuate = true; Voice->AttenuationOverrides.AttenuationShapeExtents = FVector(260); Voice->AttenuationOverrides.FalloffDistance = 3200;
 }
-FString ADkPerson::Name() const { if (bCop) return TEXT("Betjenten"); static const TCHAR* N[] = { TEXT("B\u00f8rge"), TEXT("Kaj"), TEXT("Poul Erik"), TEXT("Svend"), TEXT("Verner"), TEXT("Bent"), TEXT("Jens Ole"), TEXT("Frede") }; return N[Who % 8]; }
+FString ADkPerson::Name() const { if (bCop) return TEXT("Betjenten"); static const TCHAR* N[] = { TEXT("B\u00f8rge"), TEXT("Kaj"), TEXT("Poul Erik"), TEXT("Svend"), TEXT("Verner"), TEXT("Bent"), TEXT("Jens Ole"), TEXT("Frede") }; const TArray<FString>& O = FDkTalk::At(GetActorLocation()).Names; return O.Num() ? O[Who % O.Num()] : FString(N[Who % 8]); }
 void ADkPerson::Anim(const TCHAR* N, float Rate) { Act = N; ActRate = Rate; }
 FVector2D ADkPerson::Point(float s, FVector2D* Dir) const
 { // a point on the pavement: the street line moved sideways by half the width and a bit
@@ -64,7 +71,7 @@ void ADkPerson::Stand(int32 InWho, int32 Look, const FVector& Feet, float InYaw)
 }
 void ADkPerson::Say(const FString& K, int32 Pick)
 {
-	const auto* L = FDkTalk::Get().Say.Find(K); if (!L || !L->Num()) return; int32 i = Pick; if (i < 0) { i = R.RandRange(0, L->Num() - 1); if (const int32* o = Last.Find(K)) if (*o == i) i = (i + 1) % L->Num(); } i %= L->Num(); Last.Add(K, i); Line = &(*L)[i]; LineT = 0; Voice->Stop(); USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this); W->SetSampleRate(Line->Rate); W->NumChannels = 1; W->Duration = INDEFINITELY_LOOPING_DURATION; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false; W->QueueAudio(Line->Pcm.GetData(), Line->Pcm.Num()); Voice->SetSound(W); Voice->SetPitchMultiplier(Pitch); Voice->Play();
+	const auto* L = FDkTalk::Lines(GetActorLocation(), K); if (!L || !L->Num()) return; int32 i = Pick; if (i < 0) { i = R.RandRange(0, L->Num() - 1); if (const int32* o = Last.Find(K)) if (*o == i) i = (i + 1) % L->Num(); } i %= L->Num(); Last.Add(K, i); Line = &(*L)[i]; LineT = 0; Voice->Stop(); USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this); W->SetSampleRate(Line->Rate); W->NumChannels = 1; W->Duration = INDEFINITELY_LOOPING_DURATION; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false; W->QueueAudio(Line->Pcm.GetData(), Line->Pcm.Num()); Voice->SetSound(W); Voice->SetPitchMultiplier(Pitch); Voice->Play();
 	Anim(K == TEXT("crash") || K == TEXT("close") ? TEXT("angry") : i % 2 ? TEXT("talk1") : TEXT("talk2")); UE_LOG(LogTemp, Display, TEXT("DK %s says (%s, %.1f s, sound %s): %s"), *Name(), *K, Line->Len / Pitch, Voice->IsPlaying() ? TEXT("on") : TEXT("off"), *Line->Text);
 }
 void ADkPerson::NextEdge()

@@ -4,12 +4,13 @@
 |---|---|---|---|
 | DHM/Terræn 0.4 m LiDAR, Klimadatastyrelsen, via Mapterhorn z16 tiles | Terrain | CC BY 4.0 | "Klimadatastyrelsen, Danmarks Højdemodel – Terræn"; © Mapterhorn |
 | OpenStreetMap, extract of Denmark from https://download.geofabrik.de | The large map (`atlas.py`): roads, bridges, tunnels, buildings, land use | ODbL 1.0 | © OpenStreetMap contributors; the extract by Geofabrik GmbH |
-| Natural Earth 1:10m land, lakes and borders, https://www.naturalearthdata.com | The map on M where no blocks are made yet, and the borders of countries on it | Public domain | Made with Natural Earth. Coarse: small islands and narrow waters are missing until a country is made |
+| Natural Earth 1:10m land, lakes and borders, https://www.naturalearthdata.com | The map on M where no blocks are made yet, and the borders of countries on it, and which country a place is in (admin 0, German view) | Public domain | Made with Natural Earth. Coarse: small islands and narrow waters are missing until a country is made |
 | OpenStreetMap via Overpass | Roads, footprints, land use, water, trees, addresses, rail | ODbL 1.0 | © OpenStreetMap contributors |
 | ambientCG | PBR textures (assets_src/tex) | CC0 1.0 | none required |
 | Khronos glTF "Car Concept" | Player car (candidate) | CC BY 4.0 | see assets_src/car/LICENSE.md; excludes logos |
 | Microsoft Rocketbox | Player and passers-by (Male_Adult 02, 03, 05, 08, 12, 13, 14) and their movements | MIT | see assets_src/licenses |
 | Piper voice da_DK-talesyntese-medium | Speech of passers-by and the daughter, generated locally by `pipeline/npc_voices.py` and `pipeline/girl_voices.py` (re-pitched with WORLD, BSD licence, tool only) | Training data CC0 (Språkbanken, Nasjonalbiblioteket); model card in tools/voice | none required |
+| Piper voice de_DE-thorsten-medium, https://github.com/thorstenMueller/Thorsten-Voice | Speech of people in Germany, generated locally by `pipeline/foreign_voices.py` | Training data CC0 | none required |
 | Wikimedia Commons photos of Næstved (111) | Reference for colours and façade details only; no picture is in the game | CC BY / CC BY-SA, a few public domain or "Attribution" | author and licence of each in data/photos/commons.json |
 | "Mercedes Benz CLA" by RADMATTER12 (Sketchfab) | The player car: split into body, glass and wheel, repainted silver, Danish number plate added (`pipeline/cla_build.py`). Changed versions of the model must keep this licence and credit | CC BY-SA 4.0 | assets_src/licenses/CLA-LICENSE.txt |
 | OpenStreetMap (same extract, `pipeline/sites.py`) | Runway, hangars, piers, moorings, 173 shops (name, kind, building) | ODbL 1.0 | © OpenStreetMap contributors. Boat positions, shop doors and all shop interiors are inferred, not real |

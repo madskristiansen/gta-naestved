@@ -68,7 +68,8 @@ bool DkGeo::SelfTest()
 	};
 	double most = 0, back = 0; for (const auto& k : K) { const FVector2D p(k[1], k[2]), q(k[3], k[4]); most = FMath::Max(most, FVector2D::Distance(FromLatLon(p, int32(k[0])), q)); const FVector2D r = ToLatLon(q, int32(k[0])); back = FMath::Max(back, FMath::Max(FMath::Abs(r.X - p.X), FMath::Abs(r.Y - p.Y)) * 111000); }
 	const bool ok = most < .002 && back < .002 && HomeZone(FVector2D(55.23, 11.76)) == 32 && HomeZone(FVector2D(55.68, 12.57)) == 32 && HomeZone(FVector2D(55.1, 14.9)) == 32 && HomeZone(FVector2D(55.6, 13)) == 33 && HomeZone(FVector2D(41.39, 2.17)) == 31 && HomeZone(FVector2D(55.75, 37.62)) == 37 && HomeZone(FVector2D(-33.9, 18.4)) == -34;
-	UE_LOG(LogTemp, Display, TEXT("DK geo test %s: %d places, %.2f mm there, %.2f mm back, grid north here %.2f"), ok ? TEXT("ok") : TEXT("FAILED"), int32(UE_ARRAY_COUNT(K)), most * 1000, back * 1000, GridNorth(FVector2D(55.23, 11.76), 32)); return ok;
+	UE_LOG(LogTemp, Display, TEXT("DK geo test %s: %d places, %.2f mm there, %.2f mm back, grid north here %.2f"), ok ? TEXT("ok") : TEXT("FAILED"), int32(UE_ARRAY_COUNT(K)), most * 1000, back * 1000, GridNorth(FVector2D(55.23, 11.76), 32));
+	FString Ls; for (const FVector2D& p : { FVector2D(55.23, 11.76), FVector2D(54.656, 11.349), FVector2D(54.5, 11.229), FVector2D(50.45, 30.5), FVector2D(48.85, 2.35), FVector2D(52.23, 21.01), FVector2D(41.39, 2.17) }) Ls += Land(FromLatLon(p, Frame().Zone)) + TEXT(" "); UE_LOG(LogTemp, Display, TEXT("DK geo lands %s: %s"), Ls == TEXT("dk dk de ua fr pl es ") ? TEXT("ok") : TEXT("FAILED"), *Ls); return ok;
 }
 FString DkGeo::RegionDir() { return DataDir() / TEXT("regions") / Region(); }
 static TArray<FDkTown>& DkTowns() { static TArray<FDkTown> L = [] { TArray<FDkTown> Q; TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (DkGeo::LoadGzJson(DkGeo::RegionDir() / TEXT("sites.json.gz"), J) && J->TryGetArrayField(TEXT("towns"), A)) for (const auto& v : *A) { const auto& a = v->AsArray(); Q.Add({ a[0]->AsString(), FVector2D(a[1]->AsNumber(), a[2]->AsNumber()), a[3]->AsNumber() }); } return Q; }(); return L; }
@@ -100,6 +101,27 @@ bool DkGeo::GzJson(const uint8* P, int64 N, TSharedPtr<FJsonObject>& Out)
 	if (!FCompression::UncompressMemory(NAME_Gzip, R.GetData(), (int64)Size, P, N)) return false;
 	return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Utf8(R.GetData(), Size)), Out) && Out.IsValid();
 }
+
+// ------------------------------------------------------------------ countries
+struct FDkLands
+{
+	int32 Rows = 0, Cols = 0, Num = 0; double W = 0, S = 0, Step = 1; TArray<FString> Names; TArray64<uint8> R; int64 At = 0;
+	FDkLands()
+	{ // see pipeline/dkgeo/lands.py for how it is laid out
+		TArray64<uint8> B; const FString P = DkGeo::DataDir() / TEXT("lands.gz"); if (!FFileHelper::LoadFileToArray(B, *P, FILEREAD_Silent) || B.Num() < 40) { UE_LOG(LogTemp, Display, TEXT("DK lands: no %s"), *P); return; } uint32 Size; FMemory::Memcpy(&Size, B.GetData() + B.Num() - 4, 4); if (Size < 64 || Size > (64u << 20)) return; R.SetNumUninitialized(Size);
+		if (!FCompression::UncompressMemory(NAME_Gzip, R.GetData(), int64(Size), B.GetData(), B.Num()) || FMemory::Memcmp(R.GetData(), "DKL1", 4)) return; int64 o = 4; auto Get = [&](auto& v) { FMemory::Memcpy(&v, R.GetData() + o, sizeof v); o += sizeof v; }; int32 r = 0; Get(r); Get(Cols); Get(W); Get(S); Get(Step); Get(Num); if (r < 1 || Num < 1 || Num > 255 || o + Num * 2 + (int64(r) + 1) * 4 > int64(Size)) return;
+		for (int32 i = 0; i < Num; i++) { TCHAR c[3] = { TCHAR(R[o + i * 2]), TCHAR(R[o + i * 2 + 1]), 0 }; Names.Add(c); } At = o + Num * 2; uint32 e; FMemory::Memcpy(&e, R.GetData() + At + int64(r) * 4, 4); if (At + (int64(r) + 1) * 4 + int64(e) * 3 == int64(Size)) Rows = r;
+	}
+	FString Of(const FVector2D& LL) const
+	{
+		const int32 y = FMath::FloorToInt((LL.X - S) / Step), x = FMath::FloorToInt((LL.Y - W) / Step); if (y < 0 || x < 0 || y >= Rows || x >= Cols) return FString(); uint32 a, b; FMemory::Memcpy(&a, R.GetData() + At + int64(y) * 4, 4); FMemory::Memcpy(&b, R.GetData() + At + int64(y) * 4 + 4, 4); const uint8* Q = R.GetData() + At + (int64(Rows) + 1) * 4;
+		while (b - a > 1) { const uint32 m = (a + b) / 2; if (Q[m * 3] + Q[m * 3 + 1] * 256 <= x) a = m; else b = m; } const int32 k = Q[a * 3 + 2]; return Names.IsValidIndex(k - 1) ? Names[k - 1] : FString();
+	}
+};
+FString DkGeo::Land(const FVector2D& EN) { static const FDkLands L; return L.Rows ? L.Of(ToLatLon(EN, Frame().Zone)) : FString(); }
+static const TCHAR* DkLandNames[][3] = { { TEXT("dk"), TEXT("Danmark"), TEXT("da") }, { TEXT("de"), TEXT("Tyskland"), TEXT("de") }, { TEXT("se"), TEXT("Sverige"), TEXT("sv") }, { TEXT("no"), TEXT("Norge"), TEXT("no") }, { TEXT("fi"), TEXT("Finland"), TEXT("fi") }, { TEXT("pl"), TEXT("Polen"), TEXT("pl") }, { TEXT("ua"), TEXT("Ukraine"), TEXT("uk") }, { TEXT("fr"), TEXT("Frankrig"), TEXT("fr") }, { TEXT("es"), TEXT("Spanien"), TEXT("es") }, { TEXT("pt"), TEXT("Portugal"), TEXT("pt") }, { TEXT("it"), TEXT("Italien"), TEXT("it") }, { TEXT("nl"), TEXT("Holland"), TEXT("nl") }, { TEXT("be"), TEXT("Belgien"), TEXT("fr") }, { TEXT("lu"), TEXT("Luxembourg"), TEXT("fr") }, { TEXT("ch"), TEXT("Schweiz"), TEXT("de") }, { TEXT("at"), TEXT("\u00d8strig"), TEXT("de") }, { TEXT("cz"), TEXT("Tjekkiet"), TEXT("cs") }, { TEXT("sk"), TEXT("Slovakiet"), TEXT("sk") }, { TEXT("hu"), TEXT("Ungarn"), TEXT("hu") }, { TEXT("ro"), TEXT("Rum\u00e6nien"), TEXT("ro") }, { TEXT("bg"), TEXT("Bulgarien"), TEXT("bg") }, { TEXT("gr"), TEXT("Gr\u00e6kenland"), TEXT("el") }, { TEXT("al"), TEXT("Albanien"), TEXT("sq") }, { TEXT("mk"), TEXT("Nordmakedonien"), TEXT("mk") }, { TEXT("xk"), TEXT("Kosovo"), TEXT("sq") }, { TEXT("rs"), TEXT("Serbien"), TEXT("sr") }, { TEXT("me"), TEXT("Montenegro"), TEXT("sr") }, { TEXT("ba"), TEXT("Bosnien-Hercegovina"), TEXT("bs") }, { TEXT("hr"), TEXT("Kroatien"), TEXT("hr") }, { TEXT("si"), TEXT("Slovenien"), TEXT("sl") }, { TEXT("gb"), TEXT("Storbritannien"), TEXT("en") }, { TEXT("ie"), TEXT("Irland"), TEXT("en") }, { TEXT("is"), TEXT("Island"), TEXT("is") }, { TEXT("ee"), TEXT("Estland"), TEXT("et") }, { TEXT("lv"), TEXT("Letland"), TEXT("lv") }, { TEXT("lt"), TEXT("Litauen"), TEXT("lt") }, { TEXT("by"), TEXT("Belarus"), TEXT("be") }, { TEXT("md"), TEXT("Moldova"), TEXT("ro") }, { TEXT("ru"), TEXT("Rusland"), TEXT("ru") }, { TEXT("tr"), TEXT("Tyrkiet"), TEXT("tr") }, { TEXT("li"), TEXT("Liechtenstein"), TEXT("de") }, { TEXT("mc"), TEXT("Monaco"), TEXT("fr") }, { TEXT("ad"), TEXT("Andorra"), TEXT("ca") }, { TEXT("sm"), TEXT("San Marino"), TEXT("it") }, { TEXT("va"), TEXT("Vatikanstaten"), TEXT("it") }, { TEXT("mt"), TEXT("Malta"), TEXT("mt") }, { TEXT("cy"), TEXT("Cypern"), TEXT("el") }, { TEXT("fo"), TEXT("F\u00e6r\u00f8erne"), TEXT("fo") } };
+FString DkGeo::LandName(const FString& Land) { for (const auto& n : DkLandNames) if (Land == n[0]) return n[1]; return Land.ToUpper(); }
+FString DkGeo::Speech(const FString& Land) { for (const auto& n : DkLandNames) if (Land == n[0]) return n[2]; return TEXT("en"); }
 
 void DkGeo::Sun(double Lat, double Lon, const FDateTime& Utc, double& Elev, double& Azim)
 {
