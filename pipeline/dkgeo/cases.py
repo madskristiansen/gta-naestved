@@ -43,6 +43,7 @@ CASES = {
     "tunnel-lip": ("done", "The ground rises to the lid before the mouth of a tunnel: a step across the road", "raster.mend, turned over", "A 7 in Hamburg", None),
     "house-over-tunnel": ("done", "A house stands over a tunnel: its walls went down through the tube", "mend.tubes: the part over the tube is a piece of its own that begins above the ceiling; paths inside the tube are cut", "Cologne", None),
     "parted-roof": ("done", "A house parted for a road kept its old roof, lying across the road", "mend.piece makes a roof for each part", "Cologne", None),
+    "tunnel-fork": ("open", "A tunnel divides under ground: taken for a mouth, so the ground comes down into the tube", "", "Planie-Tunnel in Stuttgart", None),
     "tunnel-twins": ("done", "Several tubes side by side: the wall around one mouth stood across the next", "build.prep: wings", "The Elbe tunnel", None),
     "bridge-fork": ("done", "Three bridges meet in the air where a motorway divides", "raster.bridge_ends takes no ground there", "A 49 at Kassel", None),
     "bridge-tree": ("done", "A forest grows through a bridge", "no forest within 3.5 m of a deck", "Le Perthus", None),

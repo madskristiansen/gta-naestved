@@ -13,6 +13,7 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `toll` | open | Toll plazas: the lanes fan out, their markings cross, no booths | - | Halsskov |
 | `ford` | open | Roads through water | - | - |
 | `left-hand` | open | Countries that drive on the left | - | - |
+| `tunnel-fork` | open | A tunnel divides under ground: taken for a mouth, so the ground comes down into the tube | - | Planie-Tunnel in Stuttgart |
 | `placement` | open | The line of the map is not the middle of the road (placement=right_of:1, common in Germany) | - | A 7 near Hannover: the two halves of the motorway lie too close |
 | `road-step` | open | A main road changes height more steeply than 14 % (found by geometry) | - | - |
 | `unknown` | open | A value of bridge, tunnel, bridge:structure or highway that no rule knows | - | - |
