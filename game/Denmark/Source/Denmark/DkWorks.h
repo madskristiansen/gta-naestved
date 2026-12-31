@@ -10,7 +10,7 @@ UCLASS() class ADkWorks : public AActor
 public:
 	ADkWorks() { PrimaryActorTick.bCanEverTick = true; } virtual void BeginPlay() override; virtual void Tick(float Dt) override; static ADkWorks* Get(const UObject* C);
 	/** Something was knocked over: it falls as a loose object and is put on the list. */ void Fell(const FIntPoint& Tile, const FIntVector& Key, FName Kind, const FTransform& Up, const struct FDkRam& R);
-	int32 Waiting() const { return Jobs.Num(); } void Test(class ADkPlayerController* PC, float Dt);
+	bool Has(const FIntPoint& Tile, const FIntVector& Key) const { for (const FJob& J : Jobs) if (J.Tile == Tile && J.Key == Key) return true; return false; } int32 Waiting() const { return Jobs.Num(); } void Test(class ADkPlayerController* PC, float Dt);
 private:
 	struct FJob { FIntPoint Tile; FIntVector Key; FName Kind; FTransform Up, From; TWeakObjectPtr<class UStaticMeshComponent> Body; float T = 0; bool bStill = false; }; TArray<FJob> Jobs;
 	enum EStep { Idle, Drive, Walk, Lift, Bolt, Pack }; EStep Step = Idle; float T = 0, Stuck = 0, Blink = 0, SendT = 0; int32 Mended = 0; FVector2D Road(const FVector& P) const;

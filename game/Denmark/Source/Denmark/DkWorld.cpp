@@ -115,6 +115,8 @@ void ADkWorld::GrowLawn()
 }
 
 /** Whatever a worker thread creates is kept alive by the engine until told otherwise: without this no tile mesh would ever be freed. */
+static void Release(UStaticMesh* M);
+void DkRelease(UStaticMesh* M) { Release(M); }
 static void Release(UStaticMesh* M) { if (!M) return; M->AtomicallyClearInternalFlags(EInternalObjectFlags::Async); ForEachObjectWithOuter(M, [](UObject* O) { O->AtomicallyClearInternalFlags(EInternalObjectFlags::Async); }, true, RF_NoFlags, EInternalObjectFlags::None); }
 void ADkWorld::Start(const FIntPoint& K, int32 Lod)
 {
@@ -217,6 +219,40 @@ void ADkWorld::Flat(FDkLive& L, FDkSoft& Q)
 { // pressed to the ground: a low rest of it stays
 	Q.bDown = true; FDkSection& S = L.Soft[Q.Cell]; const FVector3f d = Q.B - Q.A; const float l = FMath::Max(1.f, d.X * d.X + d.Y * d.Y); for (int32 i = Q.V0; i < Q.V1; i++) { FVector3f& p = S.P[i]; const float z = Q.A.Z + d.Z * FMath::Clamp(((p.X - Q.A.X) * d.X + (p.Y - Q.A.Y) * d.Y) / l, 0.f, 1.f); p.Z = z + 10 + (p.Z - z - 10) * (p.Z > z + 10 ? .07f : 1.f); }
 }
+void ADkWorld::Remesh(FDkLive& Q, const TSet<int32>& Ch)
+{
+	FDkLive* L = &Q; for (int32 i : Ch) { const FDkSection& S = L->Soft[i]; TArray<FVector> V, N; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); } TArray<FVector2D> U; for (const FVector2f& x : S.UV) U.Add(FVector2D(x)); TArray<FProcMeshTangent> G; for (const FVector3f& x : S.T) G.Add(FProcMeshTangent(FVector(x), false)); L->SoftC->UpdateMeshSection(i, V, N, U, S.C, G); L->bStakes = true; }
+}
+static FVector2D Foot(const FDkSoft& Q, const FVector& o, float k) { return DkGeo::ToEN(o + FVector(FMath::Lerp(Q.A, Q.B, k))); }
+void ADkWorld::Sink(const FIntPoint& K, bool bSeen)
+{
+	FDkLive* L = Tiles.Find(K); if (!L || L->Lod < 0 || L->Lod > 1) return; const FVector o = DkGeo::ToWorld(K.X * 500.0, K.Y * 500.0, 0); TSet<FIntPoint>& B = Bare.FindOrAdd(K); bool redo = false; for (auto It = B.CreateIterator(); It; ++It) if (!FDkDigStore::Open(FVector2D(It->X + .5, It->Y + .5))) { It.RemoveCurrent(); redo = true; } // filled in again: what grew there is back
+	auto Near = [&](const FVector2D& e, FVector2D& to) { FVector2D s(0, 0); for (int32 y = -2; y <= 2; y++) for (int32 x = -2; x <= 2; x++) if (FDkDigStore::Open(e + FVector2D(x, y))) s += FVector2D(x, y); to = s.Size() > .1 ? s.GetSafeNormal() : FVector2D(1, 0).GetRotated(e.X * 57 + e.Y * 131); };
+	for (FDkPost& P : L->Posts)
+	{
+		const FVector2D e = DkGeo::ToEN(P.P); const bool open = FDkDigStore::Open(e); const TPair<FIntPoint, FIntVector> Id(K, P.Key()); if (open && !P.bDown) { Fallen.FindOrAdd(K).Add(P.Key()); SunkPosts.Add(Id); Show(P, false); L->bStakes = true; if (ADkWorks* O = bSeen ? ADkWorks::Get(this) : nullptr) { FVector2D d; Near(e, d); FDkRam R; R.Pos = P.P; R.Dir = FVector(d.X, -d.Y, 0); R.Vel = R.Dir * 60; O->Fell(K, P.Key(), P.K, P.X(), R); } }
+		else if (!open && SunkPosts.Contains(Id)) { const ADkWorks* O = ADkWorks::Get(this); if (!P.bDown) SunkPosts.Remove(Id); else if (!O || !O->Has(K, P.Key())) { SunkPosts.Remove(Id); Raise(K, P.Key()); } }
+	}
+	TSet<int32> Ch; for (FDkSoft& Q : L->Softs) { bool in = false; FVector2D at; for (float k : { .15f, .5f, .85f }) if (!in) in = FDkDigStore::Open(at = Foot(Q, o, k)); if (!in || Q.bDown && !bSeen) continue; if (!Q.bDown) { Q.bDown = true; Fallen.FindOrAdd(K).Add(Q.Key()); } FDkSection& S = L->Soft[Q.Cell]; for (int32 i = Q.V0; i < Q.V1; i++) S.P[i] = Q.A - FVector3f(0, 0, 400); Ch.Add(Q.Cell); } if (Ch.Num() && L->SoftC) Remesh(*L, Ch);
+	if (FDkDigStore::Holes(K).Num()) for (auto& C : L->Comps) if (UHierarchicalInstancedStaticMeshComponent* H = Cast<UHierarchicalInstancedStaticMeshComponent>(C)) for (const TCHAR* N : { TEXT("tree_broad0"), TEXT("tree_broad1"), TEXT("tree_broad2"), TEXT("tree_conifer"), TEXT("tree_fruit") }) if (H->GetStaticMesh() == Prop(N))
+		for (int32 i = 0; i < H->GetInstanceCount(); i++)
+		{
+			FTransform X; H->GetInstanceTransform(i, X, true); if (X.GetScale3D().X < .01) continue; const FVector2D e = DkGeo::ToEN(X.GetLocation()); if (!FDkDigStore::Open(e)) continue; FTransform Z = X; Z.SetScale3D(FVector(.001)); H->UpdateInstanceTransform(i, Z, true, true, true); B.Add(FIntPoint(FMath::FloorToInt(e.X), FMath::FloorToInt(e.Y))); if (L->Lod == 0) redo = true; /* its trunk is still in the way */
+			if (!bSeen) continue; FVector2D d; Near(e, d); FTree& T = Felled.AddDefaulted_GetRef(); T.Foot = X.GetLocation(); T.Dir = FVector(d.X, -d.Y, 0); T.Yaw = X.Rotator().Yaw; T.S = X.GetScale3D().X; T.Tall = (FString(N).Contains(TEXT("fruit")) ? 360 : 900) * T.S; const ADkDig* G = ADkDig::Get(this); T.Deep = G ? G->Deep(e) * 100 : 100;
+			UStaticMeshComponent* Q = NewObject<UStaticMeshComponent>(this); Q->SetMobility(EComponentMobility::Movable); Q->SetStaticMesh(H->GetStaticMesh()); Q->SetCollisionEnabled(ECollisionEnabled::NoCollision); Q->SetupAttachment(RootComponent); Q->SetUsingAbsoluteLocation(true); Q->SetUsingAbsoluteRotation(true); Q->SetWorldTransform(X); Q->RegisterComponent(); T.C = Q; UE_LOG(LogTemp, Display, TEXT("DK fall: %s, %.1f m tall, over a hole %.1f m deep"), N, T.Tall / 100, T.Deep / 100);
+		}
+	if (redo) L->bStale = true;
+}
+bool ADkWorld::FindTree(const FVector& P, FVector& At) { double b = 1e18; for (auto& T : Tiles) if (T.Value.Lod == 0) for (auto& C : T.Value.Comps) if (auto* H = Cast<UHierarchicalInstancedStaticMeshComponent>(C)) for (const TCHAR* N : { TEXT("tree_broad0"), TEXT("tree_broad1"), TEXT("tree_broad2"), TEXT("tree_conifer") }) if (H->GetStaticMesh() == Prop(N)) for (int32 i = 0; i < H->GetInstanceCount(); i++) { FTransform X; H->GetInstanceTransform(i, X, true); const double d = FVector::DistSquared2D(X.GetLocation(), P); if (d < b && X.GetScale3D().X > .01) { b = d; At = X.GetLocation(); } } return b < 1e17; }
+void ADkWorld::Sinking(float Dt)
+{ // a tree turns about its foot, faster and faster, while the foot slides to the bottom of the hole, until its crown is on the ground
+	for (int32 i = Felled.Num(); i--;)
+	{
+		FTree& T = Felled[i]; UStaticMeshComponent* C = T.C.Get(); T.T += Dt; if (!C || T.T > 300 || T.T > 60 && FVector::Dist2D(T.Foot, View) > 40000) { if (C) C->DestroyComponent(); Felled.RemoveAt(i); continue; } if (T.bLies) continue;
+		T.V += 500 * Dt; T.Down = FMath::Min(T.Down + T.V * Dt, T.Deep); T.W += 981 * 1.5f / T.Tall * FMath::Sin(T.A) * Dt; T.A += T.W * Dt; const FVector top = T.Foot - FVector(0, 0, T.Down) + T.Dir * T.Tall * .8 * FMath::Sin(T.A) + FVector(0, 0, T.Tall * .8 * FMath::Cos(T.A)); double z; if (T.A > .7f && Ground(DkGeo::ToEN(top), z) && top.Z < z * 100 + T.Tall * .1 || T.A > 1.75f) { if (T.W > .35f) T.W *= -.18f; else { T.bLies = true; UE_LOG(LogTemp, Display, TEXT("DK fall: the tree lies at %.0f degrees after %.1f s"), FMath::RadiansToDegrees(T.A), T.T); } }
+		C->SetWorldLocationAndRotation(T.Foot - FVector(0, 0, T.Down), FQuat(FVector::CrossProduct(FVector::UpVector, T.Dir), T.A) * FRotator(0, T.Yaw, 0).Quaternion());
+	}
+}
 float ADkWorld::Plough(const FDkRam& R, float HalfLen)
 {
 	const double v = R.Vel.Size2D(); if (v < 25) return 0; float Kg = 0; const FVector2D e = DkGeo::ToEN(R.Pos); const FIntPoint c(FMath::FloorToInt(e.X / 500), FMath::FloorToInt(e.Y / 500)); FRandomStream Rnd(FMath::Rand());
@@ -230,13 +266,13 @@ float ADkWorld::Plough(const FDkRam& R, float HalfLen)
 			Kg += Q.bFence ? 10 : 16; Fallen.FindOrAdd(K).Add(Q.Key()); Ch.Add(Q.Cell); Flat(*L, Q); Ploughed++; const FVector u = FVector(Q.B - Q.A); if (FVector::DistSquared(m, View) < 1.5e8) for (int32 i = 0; i < (Q.bFence ? 5 : 14); i++)
 			{ FBit& B = Bits.AddDefaulted_GetRef(); B.K = Q.bFence; B.P = m + u * Rnd.FRandRange(-.5f, .5f) + FVector(0, 0, Q.H * Rnd.FRandRange(.2f, 1.f)); B.V = R.Vel * Rnd.FRandRange(.25f, .85f) + FVector(Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1), Rnd.FRandRange(.2f, 1.3f)) * FMath::Min(420., 120 + v * .3); B.W = FVector(Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1), Rnd.FRandRange(-1, 1)) * 500; B.R = FRotator(Rnd.FRandRange(-90, 90), Rnd.FRandRange(0, 360), 0); B.S = Rnd.FRandRange(.6f, 1.4f); B.T = 0; }
 		}
-		for (int32 i : Ch) { const FDkSection& S = L->Soft[i]; TArray<FVector> V, N; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); } TArray<FVector2D> U; for (const FVector2f& x : S.UV) U.Add(FVector2D(x)); TArray<FProcMeshTangent> G; for (const FVector3f& x : S.T) G.Add(FProcMeshTangent(FVector(x), false)); L->SoftC->UpdateMeshSection(i, V, N, U, S.C, G); L->bStakes = true; }
+		Remesh(*L, Ch);
 	}
 	if (Bits.Num() > 500) Bits.RemoveAt(0, Bits.Num() - 500); if (Kg > 0) UE_LOG(LogTemp, Display, TEXT("DK hedge: %.0f kg, %d pieces so far, %.0f km/h"), Kg, Ploughed, v * .036); return Kg;
 }
 void ADkWorld::Litter(float Dt)
 { // leaves and slats in the air, then on the ground for a while; and what has fallen stops nobody any more
-	static double Next = 0; if ((Next -= Dt) <= 0) { Next = .5; for (auto& T : Tiles) if (T.Value.bStakes && T.Value.Lod == 0) { T.Value.bStakes = false; Stakes(T.Value, T.Key); } }
+	Sinking(Dt); static double Next = 0; if ((Next -= Dt) <= 0) { Next = .5; for (auto& T : Tiles) if (T.Value.bStakes && T.Value.Lod == 0) { T.Value.bStakes = false; Stakes(T.Value, T.Key); } }
 	if (!Bits.Num() && !(BitC[0] && (BitC[0]->GetInstanceCount() || BitC[1]->GetInstanceCount()))) return;
 	if (!BitC[0]) for (int32 i = 0; i < 2; i++) { UInstancedStaticMeshComponent* I = NewObject<UInstancedStaticMeshComponent>(this); I->SetMobility(EComponentMobility::Movable); I->SetStaticMesh(Prop(i ? TEXT("slat") : TEXT("twig"))); I->SetCollisionEnabled(ECollisionEnabled::NoCollision); I->SetVisibleInRayTracing(false); I->SetupAttachment(RootComponent); I->RegisterComponent(); BitC[i] = I; }
 	Dt = FMath::Min(Dt, .05f); TArray<FTransform> X[2]; for (int32 i = Bits.Num(); i--;)
@@ -284,6 +320,7 @@ void ADkWorld::Finish(const FIntPoint& K, int32 Lod, TSharedPtr<FDkTile> D, TSha
 			P->CreateMeshSection(i, V, S.I, N, U, S.C, G, false); P->SetMaterial(i, Mat(i < FDkBuilt::Cells * FDkBuilt::Cells ? EDkMat::Hedge : EDkMat::Wood));
 		}
 	}
+	Sink(K, false);
 	if (Lod == 0) Stakes(*L, K);
 	MaxFinishMs = FMath::Max(MaxFinishMs, (FPlatformTime::Seconds() - t) * 1000);
 }

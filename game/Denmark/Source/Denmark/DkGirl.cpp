@@ -12,6 +12,7 @@
 #include "DkCraft.h"
 #include "DkGame.h"
 #include "DkNet.h"
+#include "DkNisse.h"
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "DkLife.h"
@@ -62,8 +63,8 @@ void ADkMate::Come(const FVector& F, float Y) { Trail.Reset(); Feet = F; Yaw = Y
 void ADkGirl::Say(const TCHAR* K, const TCHAR* Who)
 { // text and voice from data/world/npc (pipeline/girl_voices.py)
 	if (!Who && Kind != 1) return; auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); const TArray<FDkLine>* L = FDkTalk::Get().Say.Find(K); if (!PC || !L || !L->Num()) return; int32& o = Last.FindOrAdd(K, -1); o = o < 0 ? FMath::RandRange(0, L->Num() - 1) : (o + 1 + FMath::RandRange(0, FMath::Max(0, L->Num() - 2))) % L->Num(); const FDkLine& q = (*L)[o];
-	static const FString Nm = [] { FString S, N; FFileHelper::LoadFileToString(S, *FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")), FFileHelper::EHashOptions::None, FILEREAD_Silent); return FParse::Value(*S, TEXT("Daughter="), N) && !N.IsEmpty() ? N : FString(TEXT("Pigen")); }(); // her name stays on the player's own computer
-	PC->Toast = (Who ? FString(Who) : Nm) + TEXT(": ") + q.Text; PC->ToastT = FMath::Max(3.5f, q.Len + 1.5f); if (!Voice) { Voice = NewObject<UAudioComponent>(this); Voice->bAutoActivate = false; Voice->bAllowSpatialization = false; Voice->SetupAttachment(GetRootComponent()); Voice->RegisterComponent(); }
+	static const FString Nm = [] { FString S, N; FFileHelper::LoadFileToString(S, *FPaths::Combine(FPlatformMisc::GetEnvironmentVariable(TEXT("LOCALAPPDATA")), TEXT("Denmark/personal.ini")), FFileHelper::EHashOptions::None, FILEREAD_Silent); return FParse::Value(*S, TEXT("Daughter="), N) && !N.IsEmpty() ? N : FString(); }(); // her name stays on the player's own computer
+	PC->Toast = (Who ? FString(Who) : !Nm.IsEmpty() ? Nm : ADkNet::Get(this) ? FDkNisse::MateOf(ADkNet::Get(this)->Name, 1) : FString(TEXT("Pigen"))) + TEXT(": ") + q.Text; PC->ToastT = FMath::Max(3.5f, q.Len + 1.5f); if (!Voice) { Voice = NewObject<UAudioComponent>(this); Voice->bAutoActivate = false; Voice->bAllowSpatialization = false; Voice->SetupAttachment(GetRootComponent()); Voice->RegisterComponent(); }
 	Voice->Stop(); USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this); W->SetSampleRate(q.Rate); W->NumChannels = 1; W->Duration = INDEFINITELY_LOOPING_DURATION; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false; W->QueueAudio(q.Pcm.GetData(), q.Pcm.Num()); Voice->SetSound(W); Voice->SetVolumeMultiplier(1.3f); Voice->Play(); UE_LOG(LogTemp, Display, TEXT("DK girl says (%s, %.1f s, sound %s): %s"), K, q.Len, Voice->IsPlaying() ? TEXT("on") : TEXT("off"), *q.Text);
 }
 void ADkGirl::Tick(float Dt)

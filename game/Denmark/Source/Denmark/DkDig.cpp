@@ -16,11 +16,14 @@
 #include "ProceduralMeshComponent.h"
 
 using P3 = FVector3f; static constexpr uint8 Nature = 255; static constexpr int32 Earth = 100, Side = 20, Plot64 = 64;
-static TSet<FIntPoint> DigCut; static TMap<TWeakObjectPtr<const UPrimitiveComponent>, int32> DigBare; // game thread only: a tile gets its copy when its building starts
+static TSet<FIntPoint> DigCut, DigOpen; static TMap<TWeakObjectPtr<const UPrimitiveComponent>, int32> DigBare; // game thread only: a tile gets its copy when its building starts
 static FIntPoint TileOf(const FIntPoint& F) { return FIntPoint(FMath::FloorToInt(F.X / 25.), FMath::FloorToInt(F.Y / 25.)); }
-TSet<int32> FDkDigStore::Cut(const FIntPoint& T) { TSet<int32> S; for (const FIntPoint& f : DigCut) if (TileOf(f) == T) S.Add(f.X - T.X * 25 + 25 * (f.Y - T.Y * 25)); return S; }
+TSet<int32> FDkDigStore::Cut(const FIntPoint& T) { TSet<int32> S; for (const FIntPoint& f : DigCut) if (TileOf(f) == T) S.Add(f.X - T.X * 25 + 25 * (f.Y - T.Y * 25)); for (const FIntPoint& c : DigOpen) if (FMath::FloorToInt(c.X / 500.) == T.X && FMath::FloorToInt(c.Y / 500.) == T.Y) S.Add(1000 + c.X - T.X * 500 + 500 * (c.Y - T.Y * 500)); return S; }
+bool FDkDigStore::Open(const FVector2D& E) { return DigOpen.Num() && DigOpen.Contains(FIntPoint(FMath::FloorToInt(E.X), FMath::FloorToInt(E.Y))); }
+TArray<FIntPoint> FDkDigStore::Holes(const FIntPoint& T) { TArray<FIntPoint> R; for (const FIntPoint& c : DigOpen) if (FMath::FloorToInt(c.X / 500.) == T.X && FMath::FloorToInt(c.Y / 500.) == T.Y) R.Add(c); return R; }
+void FDkDigStore::Hole(const FIntPoint& C, bool b) { if (b) DigOpen.Add(C); else DigOpen.Remove(C); }
 void FDkDigStore::Set(const FIntPoint& F, bool b) { if (b) DigCut.Add(F); else DigCut.Remove(F); }
-void FDkDigStore::Clear() { DigCut.Empty(); DigBare.Empty(); }
+void FDkDigStore::Clear() { DigCut.Empty(); DigOpen.Empty(); DigBare.Empty(); }
 int32 FDkDigStore::Bare(const UPrimitiveComponent* C) { const int32* n = DigBare.Find(C); return n ? *n : 0; }
 
 static FColor DigCol(int32 r, int32 g, int32 b, uint8 a = 0) { FColor C = FLinearColor::FromSRGBColor(FColor(r, g, b)).ToFColor(false); C.A = a; return C; }
@@ -49,19 +52,19 @@ bool ADkDig::InHole(const FVector& P) const
 void ADkDig::Set(const FIntVector& C, uint8 What)
 {
 	const FIntPoint c(C.X, C.Y); if (What == Nature) { Cells.Remove(C); if (TArray<int32>* A = Cols.Find(c)) { A->Remove(C.Z); if (!A->Num()) Cols.Remove(c); } } else { Cells.Add(C, What); Cols.FindOrAdd(c).AddUnique(C.Z); }
-	for (int32 i = -1; i <= 1; i++) { Dirty.Add(Reg(C.X + i, C.Y)); Dirty.Add(Reg(C.X, C.Y + i)); } bSave = true; if (ADkWorld* W = ADkWorld::Get(this)) for (int32 j = 0; j < 2; j++) for (int32 i = 0; i < 2; i++) W->Mow(FVector2D(C.X + i, C.Y + j));
+	for (int32 i = -1; i <= 1; i++) { Dirty.Add(Reg(C.X + i, C.Y)); Dirty.Add(Reg(C.X, C.Y + i)); } bSave = bSpots = true; FDkDigStore::Hole(c, Gone(c.X, c.Y)); Sunk.FindOrAdd(FIntPoint(FMath::FloorToInt(C.X / 500.), FMath::FloorToInt(C.Y / 500.))) |= bLive; if (ADkWorld* W = ADkWorld::Get(this)) for (int32 j = 0; j < 2; j++) for (int32 i = 0; i < 2; i++) W->Mow(FVector2D(C.X + i, C.Y + j));
 }
 void ADkDig::Do(const FIntVector& C, uint8 What)
 { // here at once, for the others when the server has said yes
-	const uint8* o = Cells.Find(C); if ((o ? *o : Nature) == What) return; if (bShared) { const double t = FPlatformTime::Seconds(); if (FWait* w = Wait.Find(C)) { w->What = What; w->At = t; w->Sent = 0; } else Wait.Add(C, FWait{ What, o ? *o : Nature, o != nullptr, t, 0 }); } Set(C, What);
+	TGuardValue<bool> Lv(bLive, true); 	const uint8* o = Cells.Find(C); if ((o ? *o : Nature) == What) return; if (bShared) { const double t = FPlatformTime::Seconds(); if (FWait* w = Wait.Find(C)) { w->What = What; w->At = t; w->Sent = 0; } else Wait.Add(C, FWait{ What, o ? *o : Nature, o != nullptr, t, 0 }); } Set(C, What);
 }
 uint32 ADkDig::Land(int32 X, int32 Y, uint32 From, uint32 Upto, const FDkCell* C, int32 N)
 {
-	uint32& n = Have.FindOrAdd(FIntPoint(X, Y)); if (From != n) return n; if (!From) { TArray<FIntVector> Old; for (const auto& q : Cells) if (FMath::FloorToInt(double(q.Key.X) / Plot64) == X && FMath::FloorToInt(double(q.Key.Y) / Plot64) == Y && !Wait.Contains(q.Key)) Old.Add(q.Key); for (const FIntVector& q : Old) Set(q, Nature); }
+	uint32& n = Have.FindOrAdd(FIntPoint(X, Y)); if (From != n) return n; TGuardValue<bool> Lv(bLive, From > 0); if (!From) { TArray<FIntVector> Old; for (const auto& q : Cells) if (FMath::FloorToInt(double(q.Key.X) / Plot64) == X && FMath::FloorToInt(double(q.Key.Y) / Plot64) == Y && !Wait.Contains(q.Key)) Old.Add(q.Key); for (const FIntVector& q : Old) Set(q, Nature); }
 	for (int32 i = 0; i < N; i++) { const FIntVector c(C[i].X, C[i].Y, C[i].Z); if (C[i].What > 15 && C[i].What != Nature || FMath::FloorToInt(double(c.X) / Plot64) != X || FMath::FloorToInt(double(c.Y) / Plot64) != Y) continue; if (const FWait* w = Wait.Find(c)) { if (w->What != C[i].What) continue; Wait.Remove(c); } Set(c, C[i].What); } n = Upto; return n;
 }
 void ADkDig::Joined(bool bOther) { if (bOther) Empty(); Have.Empty(); }
-void ADkDig::Empty() { for (auto& m : Mesh) if (m.Value) m.Value->DestroyComponent(); Mesh.Empty(); Cells.Empty(); Cols.Empty(); Wait.Empty(); Have.Empty(); Dirty.Empty(); for (const FIntPoint& R : Held.Array()) { Leave(R); if (bOut) Take(R); } }
+void ADkDig::Empty() { for (auto& m : Mesh) if (m.Value) m.Value->DestroyComponent(); for (const auto& c : Cols) { FDkDigStore::Hole(c.Key, false); Sunk.FindOrAdd(FIntPoint(FMath::FloorToInt(c.Key.X / 500.), FMath::FloorToInt(c.Key.Y / 500.))); } bSpots = true; Mesh.Empty(); Cells.Empty(); Cols.Empty(); Wait.Empty(); Have.Empty(); Dirty.Empty(); for (const FIntPoint& R : Held.Array()) { Leave(R); if (bOut) Take(R); } }
 void ADkDig::Take(const FIntPoint& R) { if (Held.Contains(R)) return; Held.Add(R); FDkDigStore::Set(R, true); Dirty.Add(R); if (ADkWorld* W = ADkWorld::Get(this)) W->Redo(TileOf(R)); }
 void ADkDig::Leave(const FIntPoint& R) { Held.Remove(R); FDkDigStore::Set(R, false); if (ADkWorld* W = ADkWorld::Get(this)) W->Redo(TileOf(R)); }
 void ADkDig::Fields(ADkPlayerController* PC)
@@ -72,7 +75,7 @@ void ADkDig::Fields(ADkPlayerController* PC)
 }
 static void Fill(UProceduralMeshComponent* P, const FDkMeshes& M, ADkWorld* W, int32& i)
 {
-	for (const auto& s : M) { const FDkSection& S = s.Value; if (!S.I.Num()) continue; TArray<FVector> V, N; TArray<FVector2D> U; TArray<FProcMeshTangent> G; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); U.Reserve(S.P.Num()); G.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); U.Add(FVector2D(S.UV[j])); G.Add(FProcMeshTangent(FVector(S.T[j]), false)); } P->CreateMeshSection(i, V, S.I, N, U, S.C, G, false); P->SetMaterial(i++, W->Mat(s.Key)); }
+	for (const auto& s : M) { const FDkSection& S = s.Value; if (!S.I.Num()) continue; TArray<FVector> V, N; TArray<FVector2D> U; TArray<FProcMeshTangent> G; V.Reserve(S.P.Num()); N.Reserve(S.P.Num()); U.Reserve(S.P.Num()); G.Reserve(S.P.Num()); for (int32 j = 0; j < S.P.Num(); j++) { V.Add(FVector(S.P[j])); N.Add(FVector(S.N[j])); U.Add(FVector2D(S.UV[j])); G.Add(FProcMeshTangent(FVector(S.T[j]), false)); } TArray<FColor> K; K.Reserve(S.C.Num()); for (const FColor& c : S.C) { FColor q = FLinearColor(c.R / 255.f, c.G / 255.f, c.B / 255.f).ToFColor(true); q.A = c.A; K.Add(q); } /* as it happens to the colours of a tile when it is built: otherwise the field is darker than what is round it */ P->CreateMeshSection(i, V, S.I, N, U, K, G, false); P->SetMaterial(i++, W->Mat(s.Key)); }
 }
 /** What one can stand on, as one unseen section: every section with collision would be cooked anew for each that follows. */
 static void Firm(UProceduralMeshComponent* P, const FDkSection& S, int32& i) { if (!S.I.Num()) return; TArray<FVector> V; V.Reserve(S.P.Num()); for (const FVector3f& p : S.P) V.Add(FVector(p)); P->CreateMeshSection(i, V, S.I, {}, {}, {}, {}, true); P->SetMeshSectionVisible(i++, false); }
@@ -137,6 +140,7 @@ void ADkDig::Tick(float Dt)
 		TArray<FDkCell> S; for (auto It = Wait.CreateIterator(); It; ++It) { FWait& w = It->Value; if (t > w.At + 6) { const FIntVector c = It->Key; const uint8 was = w.bWas ? w.Was : Nature; It.RemoveCurrent(); Set(c, was); PC->Toast = TEXT("Det gik ikke igennem til de andre"); PC->ToastT = 3; continue; } if (t > w.Sent + .35 && S.Num() < 16) { w.Sent = t; S.Add({ It->Key.X, It->Key.Y, int16(It->Key.Z), w.What, 0 }); } } if (S.Num()) N->Dig(S);
 	}
 	if (t > SeeAt) { SeeAt = t + .2; Fields(PC); }
+	if (Sunk.Num() && t > SinkT) { SinkT = t + .4; for (const auto& s : Sunk) W->Sink(s.Key, s.Value); Sunk.Empty(); }
 	if (bOwn && bSave && t > SaveAt) { SaveAt = t + 10; Save(); }
 	if (Dirty.Num())
 	{ // nearest first, a few at a time
@@ -145,6 +149,12 @@ void ADkDig::Tick(float Dt)
 	Swing = FMath::Max(0.f, Swing - Dt * 2.6f); Cool -= Dt; ADkCharacter* Me = PC->Man(); const bool on = bOut && Me && PC->GetPawn() == Me; Hold(Me ? Me->GetMesh() : nullptr, on, bPick, Swing, Me ? Me->Size : 1); Help = FMath::Max(0.f, Help - Dt * 2.2f); for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) G->Spade(on, FMath::Clamp(Help, 0.f, 1.f)); if (Me) Me->GetCharacterMovement()->JumpZVelocity = on || InHole(Me->GetActorLocation()) ? 560 : 420; /* out of a hole one deep */ if (!on && Frame) Frame->SetVisibility(false);
 }
 
+const TArray<ADkDig::FSpot>& ADkDig::OnRoad(const FVector2D& Me)
+{ // worked out anew only when something was changed or we have moved on
+	const double t = FPlatformTime::Seconds(); if (t < SpotT || !bSpots && FVector2D::Distance(Me, SpotAt) < 60) return Spots; SpotT = t + .5; bSpots = false; SpotAt = Me; Spots.Reset(); ADkWorld* W = ADkWorld::Get(this);
+	for (const auto& c : Cols) { const FVector2D p(c.Key.X + .5, c.Key.Y + .5); if (FMath::Abs(p.X - Me.X) > 420 || FMath::Abs(p.Y - Me.Y) > 420) continue; const FIntPoint T(FMath::FloorToInt(p.X / 500), FMath::FloorToInt(p.Y / 500)); const auto D = W->Data(T); if (!D || D->Class(p.X - T.X * 500., p.Y - T.Y * 500.) < 128) continue; const int32 h = Top(c.Key.X, c.Key.Y); if (h < -9999) continue; bool in = Gone(c.Key.X, c.Key.Y) && At(FIntVector(c.Key.X, c.Key.Y, h)) == 0; for (int32 k = 1; k <= 2; k++) in |= At(FIntVector(c.Key.X, c.Key.Y, h + k)) != 0; if (in) Spots.Add({ p, h + 1. }); if (Spots.Num() >= 400) break; }
+	return Spots;
+}
 void ADkDig::Look(ADkPlayerController* PC, ADkCharacter* Me)
 { // the cell one looks at, and the one before it
 	bAim = bPut = false; FVector O; FRotator r; PC->GetPlayerViewPoint(O, r); const FVector F = r.Vector(), B = Me->GetActorLocation() + FVector(0, 0, 40); FCollisionQueryParams Q(NAME_None, true, Me); for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) Q.AddIgnoredActor(*G); FHitResult H; const double back = FMath::Max(0., (B - O) | F); if (!GetWorld()->LineTraceSingleByChannel(H, O + F * back, O + F * (back + 520), ECC_Visibility, Q) || !H.GetComponent()) return; const bool mine = H.GetComponent()->ComponentHasTag(TEXT("dug")), land = H.GetComponent()->ComponentHasTag(TEXT("ground")); if (!mine && !land) return;
@@ -201,4 +211,19 @@ void ADkDig::Press(ADkPlayerController* PC, float Dt)
 	if (At_(1)) Key(EKeys::I, true); if (At_(1.1f)) Key(EKeys::I, false); if (At_(4.8f)) Say(TEXT("after I")); if (At_(5)) Key(EKeys::LeftMouseButton, true); if (At_(13)) { Key(EKeys::LeftMouseButton, false); Say(TEXT("after 8 s of digging")); PC->Shot(TEXT("k_dug")); }
 	for (int32 i = 0; i < 2; i++) { if (At_(14 + i * .4f)) Key(EKeys::MouseScrollDown, true); if (At_(14.2f + i * .4f)) Key(EKeys::MouseScrollDown, false); } if (At_(15.5f)) { Say(TEXT("after two clicks of the wheel")); Key(EKeys::RightMouseButton, true); } if (At_(17)) { Key(EKeys::RightMouseButton, false); Say(TEXT("after building for 1.5 s")); PC->Shot(TEXT("k_built")); }
 	if (At_(18)) Key(EKeys::LeftMouseButton, true); if (At_(18.3f)) { Key(EKeys::LeftMouseButton, false); } if (At_(19)) { Say(TEXT("after one blow at it")); Key(EKeys::I, true); } if (At_(19.1f)) Key(EKeys::I, false); if (At_(20)) { Say(TEXT("after I")); FPlatformMisc::RequestExit(false); }
+}
+void ADkDig::TestFall(ADkPlayerController* PC, float Dt)
+{ // -DkFall: the ground is taken away under a lamp post and a tree, then half a street and at last the whole of it, with the traffic looking on
+	ADkCharacter* Me = PC->Man(); ADkWorld* W = ADkWorld::Get(this); if (!Me || !W) return; TestT += Dt; static FVector L, U; static AActor* Eye = nullptr; static FVector2D M, D2; static float Wd = 0; auto Next = [&] { TestI++; TestT = 0; }; auto Look = [&](const FVector& P, const FVector& At) { if (!Eye) { Eye = GetWorld()->SpawnActor<AActor>(); USceneComponent* C = NewObject<USceneComponent>(Eye); Eye->SetRootComponent(C); C->RegisterComponent(); } Eye->SetActorLocationAndRotation(P, (At - P).Rotation()); PC->SetViewTarget(Eye); };
+	auto Pit = [&](const FVector2D& c, float along, float across, const FVector2D& u, int32 deep) { TSet<FIntPoint> S; for (float a = -along; a <= along; a += .4f) for (float b = -across; b <= across; b += .4f) { const FVector2D p = c + u * a + FVector2D(-u.Y, u.X) * b; S.Add(FIntPoint(FMath::FloorToInt(p.X), FMath::FloorToInt(p.Y))); } for (const FIntPoint& p : S) { Take(Reg(p.X, p.Y)); const int32 t = Top(p.X, p.Y); for (int32 k = 0; k < deep; k++) Do(FIntVector(p.X, p.Y, t - k), 0); } };
+	if (TestI == 0) { if (TestT < 14 || W->Busy() > 2 && TestT < 60) return; if (!W->FindPost(TEXT("lamp"), Me->GetActorLocation(), 1500, L, U)) { UE_LOG(LogTemp, Warning, TEXT("DK fall test: no lamp")); TestI = 3; TestT = 0; return; } const FVector s(-U.Y, U.X, 0); Look(L + U * 800 + s * 500 + FVector(0, 0, 300), L + FVector(0, 0, 150)); Take(Reg(FMath::FloorToInt(DkGeo::ToEN(L).X), FMath::FloorToInt(DkGeo::ToEN(L).Y))); Next(); return; }
+	if (TestI == 1) { if (TestT > 3 && TestT - Dt <= 3) Pit(DkGeo::ToEN(L), .6f, .6f, FVector2D(1, 0), 2); if (TestT > 4.4f && TestT - Dt <= 4.4f) PC->Shot(TEXT("f_lamp1")); if (TestT > 9) { PC->Shot(TEXT("f_lamp2")); UE_LOG(LogTemp, Display, TEXT("DK fall test: lamp lies %d"), int32(W->Lies(TEXT("lamp"), L))); Next(); } return; }
+	if (TestI == 2) { if (TestT < 1) return; FVector T; if (!W->FindTree(L, T)) { UE_LOG(LogTemp, Warning, TEXT("DK fall test: no tree")); TestI = 3; TestT = 0; return; } L = T; const FVector away = (T - Me->GetActorLocation()).GetSafeNormal2D(); Look(T - away * 1700 + FVector(0, 0, 500), T + FVector(0, 0, 250)); const FVector2D e = DkGeo::ToEN(T); Take(Reg(FMath::FloorToInt(e.X), FMath::FloorToInt(e.Y))); TestI = 21; TestT = 0; return; }
+	if (TestI == 21) { if (TestT > 3 && TestT - Dt <= 3) Pit(DkGeo::ToEN(L), 1, 1, FVector2D(1, 0), 2); if (TestT > 5 && TestT - Dt <= 5) PC->Shot(TEXT("f_tree1")); if (TestT > 10) { PC->Shot(TEXT("f_tree2")); TestI = 3; TestT = 0; } return; }
+	if (TestI == 3)
+	{
+		if (TestT < 1) return; TArray<int32> E; W->Nav.EdgesNear(PC->EN(), 260, E); float best = 0; int32 k = -1; for (int32 e : E) { const FDkEdge& G = W->Nav.Edges[e]; const float s = G.Speed * FMath::Min(G.Len, 160.f) * (G.bCar && !G.OneWay && !G.bRoundabout && G.Cls != TEXT("service") && G.Cls != TEXT("track") && !G.Name.IsEmpty() && G.Width >= 5 && G.Deck.Num() < 2); if (s > best) { best = s; k = e; } } if (k < 0) { UE_LOG(LogTemp, Warning, TEXT("DK fall test: no street")); FPlatformMisc::RequestExit(false); TestI = 9; return; } const FDkEdge& G = W->Nav.Edges[k]; M = G.Spot(G.Len / 2); D2 = (G.Spot(G.Len / 2 + 1) - M).GetSafeNormal(); Wd = G.Width; UE_LOG(LogTemp, Display, TEXT("DK fall test: %s, %.1f m wide, at %.0f,%.0f"), *G.Name, Wd, M.X, M.Y); double z; W->Ground(M, z); const FVector q = DkGeo::ToWorld(M.X, M.Y, z), u(D2.X, -D2.Y, 0), s(-u.Y, u.X, 0); Me->SetActorLocation(q + s * (Wd * 50 + 350) + u * 300 + FVector(0, 0, 120), false, nullptr, ETeleportType::TeleportPhysics); Look(q + s * (Wd * 50 + 500) - u * 1300 + FVector(0, 0, 750), q); TestI = 4; TestT = 0; return;
+	}
+	if (TestI == 4) { if (TestT > 5 && TestT - Dt <= 5) { const FVector2D r(D2.Y, -D2.X); Pit(M + r * Wd / 4, 1.5f, 1, D2, 2); UE_LOG(LogTemp, Display, TEXT("DK fall test: half the street is gone, %d spots on roads"), OnRoad(PC->EN()).Num()); } if (int32(TestT / 9) != int32((TestT - Dt) / 9) && TestT > 10) PC->Shot(FString::Printf(TEXT("f_half%d"), int32(TestT / 9))); if (TestT > 60) Next(); return; }
+	if (TestI == 5) { if (TestT - Dt <= 0) { Pit(M, 1.5f, Wd / 2 + .5f, D2, 2); UE_LOG(LogTemp, Display, TEXT("DK fall test: the whole street is gone")); } if (int32(TestT / 9) != int32((TestT - Dt) / 9)) PC->Shot(FString::Printf(TEXT("f_full%d"), int32(TestT / 9))); if (TestT > 50) { UE_LOG(LogTemp, Display, TEXT("DK fall test: done, %d spots on roads, %s"), OnRoad(PC->EN()).Num(), *W->Stats()); FPlatformMisc::RequestExit(false); TestI = 9; } }
 }

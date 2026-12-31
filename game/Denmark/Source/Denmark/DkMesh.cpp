@@ -402,9 +402,9 @@ FVector DkPostSize(FName K)
 { // what gives way to a car: thickness (cm), height (cm), what it takes from the car (kg)
 	static const TMap<FName, FVector> M = { { TEXT("lamp"), FVector(14, 600, 25) }, { TEXT("traffic_signals"), FVector(14, 330, 25) }, { TEXT("flagpole"), FVector(11, 900, 12) }, { TEXT("bollard"), FVector(14, 95, 9) }, { TEXT("sign_post"), FVector(9, 300, 12) }, { TEXT("give_way"), FVector(6, 290, 5) }, { TEXT("stop"), FVector(6, 290, 5) }, { TEXT("bus_stop"), FVector(7, 280, 8) }, { TEXT("post_box"), FVector(42, 140, 15) }, { TEXT("waste_basket"), FVector(46, 85, 6) }, { TEXT("bench"), FVector(60, 90, 18) } }; const FVector* V = M.Find(K); return V ? *V : FVector::ZeroVector;
 }
-static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O)
+static void Props(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Cut)
 {
-	auto Put = [&](const FString& K, float x, float y, float yaw, float s, float r = 0) { const float z = T.Height(x, y); O.Inst.FindOrAdd(FName(*K)).Add({ V3(x * 100, -y * 100, z * 100), -FMath::RadiansToDegrees(yaw), s }); if (Lod == 0 && r > 0 && DkPostSize(FName(*K)).IsZero()) /* those that give way are kept apart, see ADkWorld::Stakes */ O.Collision.Box(V3(x, y, z + 1.5f), V3(r, r, 1.6f), yaw, FColor::White); };
+	auto Put = [&](const FString& K, float x, float y, float yaw, float s, float r = 0) { if (Cut && K[0] == TEXT('t') && Cut->Contains(1000 + FMath::FloorToInt(x) + 500 * FMath::FloorToInt(y))) return; /* somebody has dug it up */ const float z = T.Height(x, y); O.Inst.FindOrAdd(FName(*K)).Add({ V3(x * 100, -y * 100, z * 100), -FMath::RadiansToDegrees(yaw), s }); if (Lod == 0 && r > 0 && DkPostSize(FName(*K)).IsZero()) /* those that give way are kept apart, see ADkWorld::Stakes */ O.Collision.Box(V3(x, y, z + 1.5f), V3(r, r, 1.6f), yaw, FColor::White); };
 	for (const auto& pv : T.Prp)
 	{
 		const auto& p = pv->AsObject(); const FString K = Str(p, TEXT("k")); const float x = Num(p, TEXT("x")), y = Num(p, TEXT("y")), a = Num(p, TEXT("a")), s = Num(p, TEXT("s"), 1), hg = Num(p, TEXT("hgt")); const uint32 h = GetTypeHash(FIntPoint(x * 10, y * 10));
@@ -487,7 +487,7 @@ void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Sk
 	if (Lod == 0) for (const auto& M : { EDkMat::Terrain, EDkMat::Asphalt, EDkMat::AsphaltLight, EDkMat::Cycle, EDkMat::Sidewalk, EDkMat::Gravel, EDkMat::Paving, EDkMat::Ballast, EDkMat::Driveway, EDkMat::Concrete }) if (const FDkSection* Q = O.M.Find(M)) { if (M == EDkMat::Terrain) O.GroundTris = Q->I.Num() / 3; O.Collision.Append(*Q); }
 	if (Lod == 0) O.Collision.Append(O.Slopes); for (auto& k : O.Kerbs) O.M.FindOrAdd(k.Key).Append(k.Value); O.Kerbs.Empty();
 	if (T.WI.Num()) { FDkSection& W = O.M.FindOrAdd(EDkMat::Water); for (int32 i = 0; i < T.WV.Num(); i++) W.Vert(V3(T.WV[i].X, T.WV[i].Y, T.WZ[i]), V3(0, 0, 1), V2(T.WV[i].X, -T.WV[i].Y), S(30, 42, 40)); for (int32 i = 0; i + 2 < T.WI.Num(); i += 3) W.Tri(T.WI[i], T.WI[i + 1], T.WI[i + 2]); }
-	if (Part != 1) for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); Lines(T, Lod, O); Props(T, Lod, O);
+	if (Part != 1) for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); Lines(T, Lod, O); Props(T, Lod, O, Cut);
 	for (auto It = O.M.CreateIterator(); It; ++It) { if (!It->Value.I.Num()) It.RemoveCurrent(); else O.Tris += It->Value.I.Num() / 3; }
 }
 

@@ -251,6 +251,11 @@ Traffic, police and road workers are put on a street at a place measured along i
 - Missing: lit lamps on lamp masts at night, observation towers and bell towers of their own (now a short lattice mast and a short chimney).
 
 ## Status 2026-12-31, build 30
+### Nisser, and what holes do
+- Nisser live in gardens and woods: about every other square of 110 m has a family of one to five. Age, sex, height (34 to 86 cm), face, beard, hair, hat, clothes, colours and what they carry are all drawn from one number, so no two are alike, and everybody sees the same ones in the same place. They walk about at home, talk (F), complain about holes and hop out of the way of cars: they are never hurt. A figure has about 35,000 triangles and is put together on a worker thread.
+- Who has not chosen a name is given one of theirs, from the key that says who the player is; a button makes another. The companion's name follows from the player's, so no packet had to be changed.
+- Traffic sees holes, blocks and fallen trees on the road: round them when the other lane is free, back and turn when it is not. Who does not manage falls in. The autopilot looks at the same list. Lamp posts, signs, trees, hedges and fences give way when the metre they stand on is dug up; the council puts posts up again when the hole has been filled.
+- Run: `-DkNisse`, `-DkFall`. Not tried: a car that falls in was not seen to happen by itself, the autopilot at a hole, the names with other players, how the voices sound.
 ### Digging and building
 - I takes out a spade (a pickaxe for hard blocks): left button digs, right button builds, the wheel chooses among ten kinds of blocks. The companion has a small spade and takes the piece beside when three or more are dug in a row. Everybody on the server sees holes, buildings and who is digging, and they stay.
 - Run: `-DkDig` alone, `-DkDig -DkPress` (keys and mouse), a restart with the cells still there, and with a second player played by a script on a server of our own: both saw each other's cells, 118 of 118. A field takes at most 6 ms to make. Not tried: two real games at once, many hundred buildings in one place, digging inside houses or on bridges (not possible: only bare ground and roads), other cars than ours at a hole.

@@ -1,4 +1,5 @@
 #include "DkWorks.h"
+#include "DkDig.h"
 #include "DkBreak.h"
 #include "DkGame.h"
 #include "DkGeo.h"
@@ -74,15 +75,15 @@ void ADkWorks::Tick(float Dt)
 	Super::Tick(Dt); auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); ADkWorld* W = ADkWorld::Get(this); if (!PC || !PC->bStarted || !W) return; const FVector2D Me = PC->EN(); T += Dt; Blink += Dt; SendT -= Dt; static const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("DkWorks"));
 	for (int32 i = Jobs.Num(); i--;)
 	{
-		FJob& J = Jobs[i]; J.T += Dt; UStaticMeshComponent* B = J.Body.Get(); if (B && !J.bStill) { const FVector p = B->GetComponentLocation(); double z; if (W->Ground(DkGeo::ToEN(p), z) && p.Z < z * 100 - 150) { B->SetPhysicsLinearVelocity(FVector::ZeroVector); B->SetWorldLocation(FVector(p.X, p.Y, z * 100 + 25), false, nullptr, ETeleportType::TeleportPhysics); } if (J.T > 12 || J.T > 3 && B->GetPhysicsLinearVelocity().Size() < 4) { J.bStill = true; B->SetSimulatePhysics(false); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
-		if (J.T > 90 && FVector2D::Distance(DkGeo::ToEN(J.Up.GetLocation()), Me) > 380 && !(i == 0 && Step >= Walk)) Mend(i); // done while we were elsewhere
+		FJob& J = Jobs[i]; J.T += Dt; UStaticMeshComponent* B = J.Body.Get(); if (B && !J.bStill) { const FVector p = B->GetComponentLocation(); double z; if (W->Ground(DkGeo::ToEN(p), z) && p.Z < z * 100 - (FDkDigStore::Open(DkGeo::ToEN(p)) ? 4000 : 150)) { B->SetPhysicsLinearVelocity(FVector::ZeroVector); B->SetWorldLocation(FVector(p.X, p.Y, z * 100 + 25), false, nullptr, ETeleportType::TeleportPhysics); } if (J.T > 12 || J.T > 3 && B->GetPhysicsLinearVelocity().Size() < 4) { J.bStill = true; B->SetSimulatePhysics(false); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); } }
+		if (J.T > 90 && !FDkDigStore::Open(DkGeo::ToEN(J.Up.GetLocation())) && FVector2D::Distance(DkGeo::ToEN(J.Up.GetLocation()), Me) > 380 && !(i == 0 && Step >= Walk)) Mend(i); // done while we were elsewhere
 	}
 	if (ADkRoadCar* A = Truck.Get()) { const double t = FMath::Frac(Blink * 1.15); const float g = A->bWork ? FMath::Exp(-FMath::Square((float(t) - .5f) / .11f)) : 0; if (Lamp.IsValid()) Lamp->SetIntensity(g * 160); if (Amber) Amber->SetScalarParameterValue(TEXT("Glow"), g * 45); }
 	if (Step != Idle && (!Truck.IsValid() || Truck->bLoose || !Jobs.Num() && Step < Pack)) { UE_LOG(LogTemp, Display, TEXT("DK works: truck lost, another one will come")); Leave(); SendT = 20; return; }
 	if (Step > Drive && Step < Pack && (!Crew[0].IsValid() || Crew[0]->bDown) && (!Crew[1].IsValid() || Crew[1]->bDown)) { UE_LOG(LogTemp, Display, TEXT("DK works: nobody left to do the work")); Jobs[0].bStill = true; Leave(); SendT = 45; return; }
 	if (Step == Idle)
 	{
-		if (SendT > 0 || !Jobs.Num()) return; SendT = .5f; int32 b = -1; for (int32 i = 0; i < Jobs.Num() && b < 0; i++) if (Jobs[i].bStill && Jobs[i].T > (bTest ? 6 : 25) && FVector2D::Distance(DkGeo::ToEN(Jobs[i].Up.GetLocation()), Me) < 260) b = i; if (b < 0) return; Jobs.Swap(0, b);
+		if (SendT > 0 || !Jobs.Num()) return; SendT = .5f; int32 b = -1; for (int32 i = 0; i < Jobs.Num() && b < 0; i++) if (Jobs[i].bStill && !FDkDigStore::Open(DkGeo::ToEN(Jobs[i].Up.GetLocation())) /* nothing to stand on yet */ && Jobs[i].T > (bTest ? 6 : 25) && FVector2D::Distance(DkGeo::ToEN(Jobs[i].Up.GetLocation()), Me) < 260) b = i; if (b < 0) return; Jobs.Swap(0, b);
 		if (Send(Road(Jobs[0].Up.GetLocation()))) { Step = Drive; T = Stuck = 0; if (FVector2D::Distance(DkGeo::ToEN(Jobs[0].Up.GetLocation()), Me) < 150) { PC->Toast = TEXT("Kommunen er p\u00e5 vej for at rydde op"); PC->ToastT = 4; } } return;
 	}
 	FJob* J = Jobs.Num() ? &Jobs[0] : nullptr;
