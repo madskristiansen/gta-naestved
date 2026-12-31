@@ -35,6 +35,7 @@ Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing o
 - **Dykning:** Hop i. Tag en dyb indånding. Der ligger 33 ting på bunden, og folk siger, at én af dem er en guldring. Hvem smider en guldring i vandet? Vi finder ud af det.
 - **Hele Danmark på motorvej:** Storebælt, Lillebælt, tunnelen ved Aalborg. Kortet kommer af sig selv, mens du kører. Lange broer. De længste. De hænger endda sammen med jorden nu.
 - **Fugle:** Vi har fugle nu. Ænder, måger, krager, gæs. Før havde vi ingen fugle. Nul. En katastrofe. Nu har vi de bedste.
+- **Skovl:** Tryk **I**, og grav et hul. Et stort hul. Byg et hus ved siden af, i mursten, i glas, hvad du vil. Alle kan se det. Det bliver der. Ingen byggetilladelse. Kommunen er rasende.
 - **Zoo:** Dyrene har overtaget. De gør det faktisk fremragende. Bedre end ventet.
 
 ## Vær med

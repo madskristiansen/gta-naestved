@@ -1,4 +1,5 @@
 #include "DkGirl.h"
+#include "DkDig.h"
 #include "DkFerry.h"
 #include "DkAqua.h"
 #include "DkDive.h"
@@ -92,4 +93,5 @@ void ADkMate::Tick(float Dt)
 {
 	Super::Tick(Dt); if (IsA<ADkGirl>()) return; const ADkGuest* G = Of.Get(); if (!G) { Destroy(); return; } if (Kind <= 0 || !G->bAny || G->S.Kind) { SetActorHiddenInGame(true); Feet = FVector::ZeroVector; Trail.Reset(); return; } SetActorHiddenInGame(false); const FTransform X = G->Stands(); Follow(X.GetLocation() - FVector(0, 0, 90), X.GetUnitAxis(EAxis::X), (G->S.Flags & 1) != 0, Dt);
 }
+void ADkMate::Spade(bool bOn, float Sw) { if (Mesh) ADkDig::Hold(Mesh, bOn && !bSeat && Kind > 0 && !IsHidden(), false, Sw, Size * (Kind == 1 ? .72f : 1)); }
 void ADkGirl::BeginPlay() { Super::BeginPlay(); const FDkLook K = FDkLook::Load(); bFancy = (K.Mate & 128) != 0; Become(K.Mate & 127); }

@@ -1,11 +1,11 @@
-"""The shared, persistent world: passes players' movements on to each other and remembers broken houses, players, their cars and moved planes and boats.
+"""The shared, persistent world: passes players' movements on to each other and remembers broken houses, holes and buildings, players, their cars and moved planes and boats.
 python denmark_server.py [--port 7787] [--data ./world] [--players 16]     Access code: environment variable DENMARK_CODE (or DENMARK_CODE_FILE). Python 3.9+, no packages.
 Everything from outside is checked for size, numbers and rate before use. Protocol: game/Denmark/Source/Denmark/DkNet.cpp"""
 import argparse, hashlib, hmac, math, os, secrets, signal, socket, sqlite3, struct, sys, time
 from pathlib import Path
-MAGIC = 0x584E4B44; PROTO = 4   # MAGIC, the header, JOIN's first two bytes, TOKEN and OLD never change; PROTO goes up when anything else does (check_sync.py)
-JOIN, TOKEN, WELCOME, STATE, HIT, AIR, BYE, NAME, FULL, SAVED, THING, ACK, DENY, OLD = range(1, 15)
-HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B4B8s"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); GHOST0, GHOSTS, AWAY = 17, 24, 8
+MAGIC = 0x584E4B44; PROTO = 5   # MAGIC, the header, JOIN's first two bytes, TOKEN and OLD never change; PROTO goes up when anything else does (check_sync.py)
+JOIN, TOKEN, WELCOME, STATE, HIT, AIR, BYE, NAME, FULL, SAVED, THING, ACK, DENY, OLD, DIG, LAND, HAVE = range(1, 18)
+HEAD = struct.Struct("<IBBI"); ST = struct.Struct("<BBBh3f3f3ff3f3ff3f3f3f4B4B8s"); HT = struct.Struct("<I9f4f"); CR = struct.Struct("<h6f"); CE = struct.Struct("<iihBB"); LA = struct.Struct("<iiI"); GHOST0, GHOSTS, AWAY = 17, 24, 8; CHUNK, KINDS, NATURE = 64, 16, 255   # a cell of 1 m: east, north, height, what is in it now (0 nothing, 255 as it was from the start), spare
 PLATE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00c6\u00d8\u00c50123456789".encode("latin-1"); GREW = {113: b"\xff\x32\x37\x01", 117: bytes(8)}   # what a state kept by an older version (its length) lacks at the end
 def grown(b):
     """A place from an older version of the server, in today's form."""
@@ -22,18 +22,20 @@ def blow(b):
     h = HT.unpack(b); return h if fine(h[1:4] + h[12:13], 4e8) and fine(h[4:7], 1.01) and fine(h[7:10], 2e4) and fine(h[10:14:3], 400) and fine(h[11:12], 400) else None
 def clean(b): return "".join(c for c in b[:60].decode("utf8", "ignore") if c.isalnum() or c in " -_.")[:20].strip() or "Spiller"
 class Peer:
-    def __init__(s, addr, id, key, name): s.addr, s.id, s.key, s.name, s.heard, s.seq, s.state, s.ack, s.sent, s.sentat, s.mine, s.first, s.budget, s.thing, s.placed = addr, id, key, name, time.monotonic(), 0, None, 0, 0, 0., set(), 0, 200., 0, False; s.blows, s.blowat = 400., s.heard
+    def __init__(s, addr, id, key, name): s.addr, s.id, s.key, s.name, s.heard, s.seq, s.state, s.ack, s.sent, s.sentat, s.mine, s.first, s.budget, s.thing, s.placed = addr, id, key, name, time.monotonic(), 0, None, 0, 0, 0., set(), 0, 200., 0, False; s.blows, s.blowat = 400., s.heard; s.land, s.told, s.dug, s.dugat = {}, {}, 40., s.heard
 class World:
     def __init__(w, port, data, players, code, bind="0.0.0.0", rebuild=0, per_ip=4):
         w.rebuild, w.per_ip, w.again, w.joins, w.new, w.blows, w.bans = rebuild, per_ip, False, {}, {}, {}, set()
         w.code, w.players, w.dir = code.encode(), min(players, GHOST0 - 1), Path(data); w.dir.mkdir(parents=True, exist_ok=True); w.db = d = sqlite3.connect(w.dir / "world.db"); d.execute("pragma journal_mode=wal")
-        d.executescript("create table if not exists meta(k text primary key, v); create table if not exists hits(n integer primary key, who text, t real, b blob); create table if not exists players(key text primary key, name text, seen real, b blob); create table if not exists crafts(id integer primary key, b blob);")
+        d.executescript("create table if not exists meta(k text primary key, v); create table if not exists hits(n integer primary key, who text, t real, b blob); create table if not exists players(key text primary key, name text, seen real, b blob); create table if not exists crafts(id integer primary key, b blob); create table if not exists cells(x integer, y integer, z integer, what integer, who text, t real, primary key(x,y,z)) without rowid;")
         if rebuild and d.execute("delete from hits where t<?", (time.time() - rebuild * 86400,)).rowcount: d.execute("delete from meta where k='world'")   # repaired houses: everybody starts again from the new list
         d.execute("delete from players where seen<?", (time.time() - 90 * 86400,))
         r = d.execute("select v from meta where k='world'").fetchone(); w.id = r[0] if r else secrets.randbits(31) | 1; d.execute("insert or replace into meta values('world',?)", (w.id,)); d.commit()
         w.hits = [(who, b, 0) for who, b in d.execute("select who,b from hits order by n")]; w.crafts = dict(d.execute("select id,b from crafts")); w.saved = {k: [n, t, b] for k, n, t, b in ((k, n, t, grown(b)) for k, n, t, b in d.execute("select key,name,seen,b from players")) if state(b)}
+        w.cells, w.piles, w.newcells, w.digs = {}, {}, {}, {}   # what is in a cell; the changes of a square of 64 m in order; not yet saved; today by address
+        for x, y, z, what in d.execute("select x,y,z,what from cells"): w.cells[x, y, z] = what; w.piles.setdefault((x // CHUNK, y // CHUNK), []).append(CE.pack(x, y, z, what, 0))
         w.fresh, w.dirty, w.moved, w.peers, w.ghosts, w.wrong, w.secret = len(w.hits), set(), set(), {}, {}, {}, secrets.token_bytes(16); w.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); w.so.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20); w.so.bind((bind, port)); w.so.settimeout(.02); w.stop = False; w.n = w.serial = 0; w.day = None; w.banned(); w.haunt()
-        w.log(f"world {w.id}: {len(w.hits)} blows, {len(w.saved)} players, {len(w.crafts)} moved craft; version {PROTO}, port {w.so.getsockname()[1]}, room for {w.players}, {'with' if code else 'WITHOUT'} access code")
+        w.log(f"world {w.id}: {len(w.hits)} blows, {len(w.saved)} players, {len(w.crafts)} moved craft, {len(w.cells)} cells dug or built; version {PROTO}, port {w.so.getsockname()[1]}, room for {w.players}, {'with' if code else 'WITHOUT'} access code")
     def banned(w):
         """ban.txt in the data folder: an address or the first 8+ characters of a player's mark from the log, one a line."""
         f = w.dir / "ban.txt"
@@ -97,6 +99,29 @@ class World:
             h = blow(b)
             if h and h[0] not in p.mine and len(w.hits) < 60000 and w.allowed(p, h): p.mine.add(h[0]); w.hits.append((p.key, b, p.first))
         elif t == ACK and n <= len(w.hits): p.ack = max(p.ack, n)
+        elif t == DIG and 0 < len(b) <= 16 * CE.size and len(b) % CE.size == 0:
+            for c in CE.iter_unpack(b): w.dig(p, *c[:4])
+        elif t == HAVE and len(b) <= 40 * LA.size and len(b) % LA.size == 0:
+            for x, y, k in LA.iter_unpack(b):
+                if k <= len(w.piles.get((x, y), ())): p.land[x, y] = max(k, p.land.get((x, y), 0))
+    def at(w, p):
+        """Where the player is: east, north, height in metres. The game sends centimetres from a fixed point, y to the south."""
+        s = ST.unpack(p.state); i = (14, 4, 21)[s[0]]; return 676000 + s[i] / 100, 6126000 - s[i + 1] / 100, s[i + 2] / 100
+    def dig(w, p, x, y, z, what):
+        """A cell has to be within reach of the player, who gets 40 at once and then 8 a second; an address gets 40000 a day."""
+        now = time.monotonic(); p.dug = min(40., p.dug + 8 * (now - p.dugat)); p.dugat = now; ip = p.addr[0]; k = x, y, z
+        if not p.state or not (what < KINDS or what == NATURE) or w.cells.get(k, NATURE) == what: return
+        if p.dug < 1 or w.digs.get(ip, 0) >= 40000 or (k not in w.cells and len(w.cells) >= 3000000): return
+        if math.dist((x + .5, y + .5, z + .5), w.at(p)) > 14: return
+        p.dug -= 1; w.digs[ip] = w.digs.get(ip, 0) + 1; w.cells[k] = what; w.newcells[k] = (what, p.key); w.piles.setdefault((x // CHUNK, y // CHUNK), []).append(CE.pack(x, y, z, what, 0))
+    def show(w, p, now):
+        """The holes and buildings around the player, nearest first, until the game says it has them."""
+        x, y, _ = w.at(p); x, y = int(x // CHUNK), int(y // CHUNK); left = 3
+        for c in sorted(((i, j) for i in range(x - 4, x + 5) for j in range(y - 4, y + 5) if (i, j) in w.piles), key=lambda c: (c[0] - x) ** 2 + (c[1] - y) ** 2):
+            L = w.piles[c]; have = p.land.get(c, 0); upto, when = p.told.get(c, (0, 0.))
+            if have >= len(L) or (upto > have and now < when + .5): continue
+            w.send(p.addr, LAND, 0, have, struct.pack("<ii", *c) + b"".join(L[have:have + 80])); p.told[c] = min(len(L), have + 80), now; left -= 1
+            if not left: return
     def called(w, n):
         """No two with the same name at a time."""
         used = {q.name.casefold() for q in w.peers.values()}; return next(x for x in [n] + [f"{n[:17]} {i}" for i in range(2, 99)] if x.casefold() not in used)
@@ -117,6 +142,7 @@ class World:
             p.budget = min(300., p.budget + 150 * dt)
             if p.sent > p.ack and now > p.sentat + .6: p.sent = p.ack   # not confirmed: once more from there
             for i in range(max(p.sent, p.ack), min(len(w.hits), p.ack + 200, p.sent + 12 if p.sent > p.ack else p.ack + 12)): _, b, own = w.hits[i]; w.send(p.addr, HIT, p.id if own == p.first else 63, i + 1, b); p.sent = i + 1; p.sentat = now
+            if w.n % 2 == 0 and w.piles and p.state: w.show(p, now)
             if w.n % 5 == 0 and w.crafts: L = sorted(w.crafts); p.thing += 1; w.send(p.addr, THING, 0, 0, w.crafts[L[p.thing % len(L)]])
         if w.n % 40 == 0:   # the name of a player also goes to that player: a sign of life for somebody who is alone
             for i, k in w.ghosts.items(): b, nm = w.parked(k), w.saved[k][0].encode(); [(w.send(q.addr, STATE, i, w.n, b), w.send(q.addr, NAME, i, 0, nm)) for q in w.peers.values()]
@@ -127,9 +153,9 @@ class World:
                 if w.out(p.addr[0], p.key): w.send(p.addr, DENY); w.leave(p, "banned")
         if w.rebuild and w.n > 72000 and w.n % 1200 == 0 and time.strftime("%H") == "05" and w.db.execute("select 1 from hits where t<? limit 1", (time.time() - w.rebuild * 86400,)).fetchone(): w.again = w.stop = True   # mend the old damage while most are asleep
     def save(w):
-        d = w.db; t = time.time(); d.executemany("insert into hits(who,t,b) values(?,?,?)", [(k, t, b) for k, b, _ in w.hits[w.fresh:]]); w.fresh = len(w.hits); d.executemany("insert or replace into players values(?,?,?,?)", [(k, *w.saved[k]) for k in w.dirty]); d.executemany("insert or replace into crafts values(?,?)", [(i, w.crafts[i]) for i in w.moved]); d.commit(); w.dirty.clear(); w.moved.clear(); day = time.strftime("%Y-%m-%d")
+        d = w.db; t = time.time(); d.executemany("insert into hits(who,t,b) values(?,?,?)", [(k, t, b) for k, b, _ in w.hits[w.fresh:]]); w.fresh = len(w.hits); d.executemany("insert or replace into players values(?,?,?,?)", [(k, *w.saved[k]) for k in w.dirty]); d.executemany("insert or replace into crafts values(?,?)", [(i, w.crafts[i]) for i in w.moved]); d.executemany("insert or replace into cells values(?,?,?,?,?,?)", [(*k, *v, t) for k, v in w.newcells.items()]); w.newcells.clear(); d.commit(); w.dirty.clear(); w.moved.clear(); day = time.strftime("%Y-%m-%d")
         if day != w.day:   # one copy a day, a week back
-            w.day = day; w.blows.clear(); c = sqlite3.connect(w.dir / f"backup-{day}.db"); d.backup(c); c.close(); [q.unlink() for q in sorted(w.dir.glob("backup-*.db"))[:-7]]
+            w.day = day; w.blows.clear(); w.digs.clear(); c = sqlite3.connect(w.dir / f"backup-{day}.db"); d.backup(c); c.close(); [q.unlink() for q in sorted(w.dir.glob("backup-*.db"))[:-7]]
     def run(w):
         nxt = time.monotonic()
         while not w.stop:
@@ -139,12 +165,13 @@ class World:
             if time.monotonic() >= nxt: nxt = max(nxt + .05, time.monotonic() - .2); w.tick()
         [w.send(p.addr, BYE, 0) for p in w.peers.values()]; w.save(); w.db.close(); w.log("saved and closed")
 if __name__ == "__main__":
-    q = argparse.ArgumentParser(); q.add_argument("--port", type=int, default=7787); q.add_argument("--data", default="world"); q.add_argument("--players", type=int, default=16); q.add_argument("--bind", default="0.0.0.0"); q.add_argument("--rebuild", type=float, default=0, help="mend houses after this many days, at start and at 5 in the morning (0: never)"); q.add_argument("--per-ip", type=int, default=4, help="players at a time from one address"); q.add_argument("--forget", metavar="MARK", help="undo all damage by this player and stop; the server must not be running"); q.add_argument("--open", action="store_true", help="allow running without an access code"); o = q.parse_args()
+    q = argparse.ArgumentParser(); q.add_argument("--port", type=int, default=7787); q.add_argument("--data", default="world"); q.add_argument("--players", type=int, default=16); q.add_argument("--bind", default="0.0.0.0"); q.add_argument("--rebuild", type=float, default=0, help="mend houses after this many days, at start and at 5 in the morning (0: never)"); q.add_argument("--per-ip", type=int, default=4, help="players at a time from one address"); q.add_argument("--forget", metavar="MARK", help="undo all damage, holes and buildings by this player and stop; the server must not be running"); q.add_argument("--open", action="store_true", help="allow running without an access code"); o = q.parse_args()
     if o.forget:
         if len(o.forget) < 8 or not all(c in "0123456789abcdef" for c in o.forget): sys.exit("At least 8 characters of the mark from the log.")
         d = sqlite3.connect(Path(o.data) / "world.db"); n = d.execute("delete from hits where who like ?", (o.forget + "%",)).rowcount
+        c = d.execute("delete from cells where who like ?", (o.forget + "%",)).rowcount if d.execute("select 1 from sqlite_master where name='cells'").fetchone() else 0
         if n: d.execute("delete from meta where k='world'")
-        d.commit(); d.close(); sys.exit(f"{n} blows undone")
+        d.commit(); d.close(); sys.exit(f"{n} blows undone, {c} cells as they were")
     f = os.environ.get("DENMARK_CODE_FILE"); code = (Path(f).read_text(encoding="utf8") if f else os.environ.get("DENMARK_CODE", "")).strip()
     if not code and not o.open: sys.exit("Set DENMARK_CODE, or use --open on a closed network.")
     W = None

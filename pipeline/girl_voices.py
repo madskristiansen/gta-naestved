@@ -12,6 +12,7 @@ T = {
  "girl_ride": ["Juhuuu! | Juhuu!", "Igen! Igen, far!", "Se mig, far! Uden hænder!", "Det kilder i maven!", "Aaah! Det går stærkt! | Ah! Det går stærkt!", "Kan vi prøve den en gang til?"],
  "girl_boat": ["Må jeg styre, far?", "Se, far, en svane!", "Vandet er koldt!", "Sejler vi helt til Sverige?"],
  "girl_ferry": ["Sejler vi nu, far?", "Kan vi se Tyskland herfra?", "Må vi få en is på færgen?", "Må vi gå op på soldækket?", "Må jeg komme over i legerummet?", "Kan vi tage i Lalandia bagefter?"],
+ "girl_dig": ["Må jeg også grave?", "Skal vi grave helt til Kina?", "Skal vi bygge et slot, far?", "Hvad nu hvis vi finder en skat?", "Vi kan bygge et hus til mig!"],
  "girl_ice": ["Mmm! Tak, far!", "Må jeg få en slikkepind bagefter?", "Det er den bedste is i hele verden!"],
  "girl_fly": ["Jeg kan se vores hus!", "Bilerne ligner legetøj!", "Mine ører siger pop!", "Er vi oppe i skyerne nu?"],
  "girl_walk": ["Far, må vi få en is?", "Vent på mig!", "Hvor skal vi hen?", "Skal vi løbe om kap?", "Må vi gå i Bilka?", "Jeg vil gerne i Lalandia, far!", "Skal jeg skifte tøj? Tryk på G! | Skal jeg skifte tøj? Tryk på ge!"],

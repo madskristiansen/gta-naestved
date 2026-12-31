@@ -71,16 +71,16 @@ static float RenderDrop(const FDkTile& T, int32 i, int32 j, int32 St, float D)
 	return 0;
 }
 /** How far each ground point has to sink so that no grass comes through the paving over it: a few centimetres at most. Well inside wide roads the ground keeps clear by more. */
-static TArray<float> Sink(const FDkTile& T)
+static TArray<float> Sink(const FDkTile& T, const FBox2f* Only = nullptr)
 {
 	const int32 N = T.N; TArray<float> D; D.SetNumZeroed(N * N); float most = 0; for (const FDkSurface& F : T.Surfaces) for (int32 t = 0; t + 2 < F.I.Num(); t += 3)
 	{
-		const V2 a = F.V[F.I[t]], b = F.V[F.I[t + 1]], c = F.V[F.I[t + 2]]; const float za = T.Height(a.X, a.Y), zb = T.Height(b.X, b.Y), zc = T.Height(c.X, c.Y), dz = LayerZ(F.Layer); const int32 k = FMath::Clamp(FMath::CeilToInt(FMath::Max3((b - a).Size(), (c - b).Size(), (a - c).Size()) / .5f), 1, 12);
+		const V2 a = F.V[F.I[t]], b = F.V[F.I[t + 1]], c = F.V[F.I[t + 2]]; if (Only && (FMath::Max3(a.X, b.X, c.X) < Only->Min.X || FMath::Min3(a.X, b.X, c.X) > Only->Max.X || FMath::Max3(a.Y, b.Y, c.Y) < Only->Min.Y || FMath::Min3(a.Y, b.Y, c.Y) > Only->Max.Y)) continue; const float za = T.Height(a.X, a.Y), zb = T.Height(b.X, b.Y), zc = T.Height(c.X, c.Y), dz = LayerZ(F.Layer); const int32 k = FMath::Clamp(FMath::CeilToInt(FMath::Max3((b - a).Size(), (c - b).Size(), (a - c).Size()) / .5f), 1, 12);
 		for (int32 i = 0; i <= k; i++) for (int32 j = 0; j <= k - i; j++) { const float u = float(i) / k, v = float(j) / k; const V2 p = a + (b - a) * u + (c - a) * v; const float e = T.Height(p.X, p.Y) - (za + (zb - za) * u + (zc - za) * v + dz) + .012f; if (e <= 0) continue; const float gx = FMath::Clamp(p.X / 2, 0.f, N - 1.001f), gy = FMath::Clamp(p.Y / 2, 0.f, N - 1.001f); const int32 x = int32(gx), y = int32(gy); const bool lo = gx - x >= gy - y; for (int32 q : { y * N + x, (y + 1) * N + x + 1, lo ? y * N + x + 1 : (y + 1) * N + x }) D[q] = FMath::Max(D[q], FMath::Min(e, .25f)); }
 	}
 	for (int32 y = 1; y + 1 < N; y++) for (int32 x = 1; x + 1 < N; x++) { bool all = true; for (int32 j = -1; j <= 1 && all; j++) for (int32 i = -1; i <= 1; i++) all &= (T.C[(y + j) * N + x + i] & 128) != 0; if (all) D[y * N + x] = .25f; } return D;
 }
-static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O)
+static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O, const TSet<int32>* Cut)
 {
 	const TArray<float> Sk = St == 1 ? Sink(T) : TArray<float>();
 	const int32 M = (T.N - 1) / St + 1; const int32 Base = O.P.Num();
@@ -90,10 +90,10 @@ static void Terrain(const FDkTile& T, int32 St, float Drop, FDkSection& O)
 		const float z = T.H[gj * T.N + gi] - (St == 1 ? Sk[gj * T.N + gi] : Edge ? 0 : RenderDrop(T, gi, gj, St, Drop));
 		O.Vert(V3(x, y, z), T.Normal(x, y), V2(x, -y), ClassColor(T.C[gj * T.N + gi] & 63));
 	}
-	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; if (((T.C[(j * T.N + i) * St] | T.C[(j * T.N + i + 1) * St] | T.C[((j + 1) * T.N + i) * St] | T.C[((j + 1) * T.N + i + 1) * St]) & 64) && St == 1) continue; /* the mouth of a tunnel */ O.TriUp(a, b, d); O.TriUp(a, d, c); }
+	for (int32 j = 0; j + 1 < M; j++) for (int32 i = 0; i + 1 < M; i++) { const int32 a = Base + j * M + i, b = a + 1, c = a + M, d = c + 1; if (Cut && St == 1 && Cut->Contains(i / 10 + 25 * (j / 10))) continue; if (((T.C[(j * T.N + i) * St] | T.C[(j * T.N + i + 1) * St] | T.C[((j + 1) * T.N + i) * St] | T.C[((j + 1) * T.N + i + 1) * St]) & 64) && St == 1) continue; /* the mouth of a tunnel */ O.TriUp(a, b, d); O.TriUp(a, d, c); }
 	for (int32 s = 0; s < 4; s++) for (int32 k = 0; k + 1 < M; k++) // border skirts hide cracks between detail levels
 	{
-		auto G = [&](int32 q) { return s == 0 ? q : s == 1 ? (M - 1) * M + q : s == 2 ? q * M : q * M + M - 1; }; const int32 a = Base + G(k), b = Base + G(k + 1);
+		auto G = [&](int32 q) { return s == 0 ? q : s == 1 ? (M - 1) * M + q : s == 2 ? q * M : q * M + M - 1; }; if (Cut && St == 1) { const int32 e = (M - 2) / 10; if (Cut->Contains(s == 0 ? k / 10 : s == 1 ? k / 10 + 25 * e : s == 2 ? 25 * (k / 10) : e + 25 * (k / 10))) continue; } const int32 a = Base + G(k), b = Base + G(k + 1);
 		auto L = [&](int32 v) { O.T.Add(V3(O.T[v])); O.N.Add(V3(O.N[v])); O.UV.Add(V2(O.UV[v])); O.UV1.Add(V2(0, 0)); O.C.Add(FColor(O.C[v])); return O.P.Add(O.P[v] - V3(0, 0, 200.f * St)); }; const int32 c = L(a), d = L(b);
 		O.I.Append({ a, b, d, a, d, c, a, d, b, a, c, d });
 	}
@@ -103,17 +103,41 @@ static FColor LayerCol(uint32 L)
 {
 	switch (L) { case 0: return S(74, 74, 76); case 1: return S(88, 88, 88); case 2: return S(84, 80, 80); case 3: return S(146, 142, 136); case 4: return S(142, 130, 110); case 5: return S(146, 136, 124); case 6: return S(112, 104, 96); case 7: return S(150, 148, 144); } return S(138, 128, 120);
 }
-static void Surfaces(const FDkTile& T, int32 Lod, FDkBuilt& O)
+/** Cuts what lies on the ground along the lines of a grid of S metres and keeps the squares that Keep wants. */
+struct FCutter
 {
+	float S = 1; FBox2f In; bool bPiece = false; TFunction<bool(int32, int32)> Keep; bool At(const V2& p) const { return p.X >= In.Min.X && p.Y >= In.Min.Y && p.X < In.Max.X && p.Y < In.Max.Y && Keep(FMath::FloorToInt(p.X / S), FMath::FloorToInt(p.Y / S)); }
+	/** 0: nothing of this box stays, 1: some, 2: all. */ int32 Of(const V2& Lo, const V2& Hi) const
+	{
+		if (Hi.X < In.Min.X || Hi.Y < In.Min.Y || Lo.X > In.Max.X || Lo.Y > In.Max.Y) return bPiece ? 0 : 2; bool all = !bPiece || Lo.X >= In.Min.X && Lo.Y >= In.Min.Y && Hi.X <= In.Max.X && Hi.Y <= In.Max.Y, any = false; const V2 a = V2::Max(Lo, In.Min), b = V2::Min(Hi, In.Max - V2(.001f, .001f)); for (int32 y = FMath::FloorToInt(a.Y / S); y <= FMath::FloorToInt(b.Y / S); y++) for (int32 x = FMath::FloorToInt(a.X / S); x <= FMath::FloorToInt(b.X / S); x++) (Keep(x, y) ? any : all) = Keep(x, y); return !any ? 0 : all ? 2 : 1;
+	}
+	void Tri(const V2& A, const V2& B, const V2& C, TArray<V2>& Out) const
+	{
+		const V2 lo = V2::Max(V2::Min(V2::Min(A, B), C), In.Min), hi = V2::Min(V2::Max(V2::Max(A, B), C), In.Max - V2(.001f, .001f)); TArray<V2, TInlineAllocator<12>> P, Q; for (int32 y = FMath::FloorToInt(lo.Y / S); y <= FMath::FloorToInt(hi.Y / S); y++) for (int32 x = FMath::FloorToInt(lo.X / S); x <= FMath::FloorToInt(hi.X / S); x++) if (Keep(x, y))
+		{
+			P = { A, B, C }; for (int32 s = 0; s < 4 && P.Num() > 2; s++) { const float lim = s == 0 ? x * S : s == 1 ? -(x + 1) * S : s == 2 ? y * S : -(y + 1) * S; auto D = [&](const V2& p) { return (s == 0 ? p.X : s == 1 ? -p.X : s == 2 ? p.Y : -p.Y) - lim; }; Q.Reset(); for (int32 i = 0; i < P.Num(); i++) { const V2 p = P[i], q = P[(i + 1) % P.Num()]; const float a = D(p), b = D(q); if (a >= 0) Q.Add(p); if ((a >= 0) != (b >= 0)) Q.Add(p + (q - p) * (a / (a - b))); } P = Q; }
+			for (int32 i = 1; i + 1 < P.Num(); i++) if (FMath::Abs((P[i] - P[0]) ^ (P[i + 1] - P[0])) > 1e-5f) Out.Append({ P[0], P[i], P[i + 1] });
+		}
+	}
+	void Edge(const V2& p, const V2& q, TArray<FVector4f>& Out) const
+	{
+		TArray<float, TInlineAllocator<48>> t = { 0, 1 }; for (int32 k = 0; k < 2; k++) { const float a = k ? p.Y : p.X, d = (k ? q.Y : q.X) - a; if (FMath::Abs(d) < 1e-4f) continue; for (int32 g = FMath::CeilToInt(FMath::Min(a, a + d) / S); g * S <= FMath::Max(a, a + d); g++) t.Add(FMath::Clamp((g * S - a) / d, 0.f, 1.f)); } t.Sort();
+		int32 from = -1; for (int32 i = 0; i < t.Num(); i++) { const bool in = i + 1 < t.Num() && (t[i + 1] - t[i] < 1e-5f ? from >= 0 : At(p + (q - p) * ((t[i] + t[i + 1]) / 2))); if (in && from < 0) from = i; if (!in && from >= 0) { const V2 a = p + (q - p) * t[from], b = p + (q - p) * t[i]; Out.Add(FVector4f(a.X, a.Y, b.X, b.Y)); from = -1; } }
+	}
+};
+static void Surfaces(const FDkTile& T, int32 Lod, FDkBuilt& O, const FCutter* Cu = nullptr)
+{
+	TArray<V2> Bits; auto Three = [](const V2& a, const V2& b, const V2& c, V2& lo, V2& hi) { lo = V2::Min(V2::Min(a, b), c); hi = V2::Max(V2::Max(a, b), c); };
 	for (const FDkSurface& F : T.Surfaces)
 	{
 		if (Lod == 2 && F.Layer > 1) continue;
 		FDkSection& D = O.M.FindOrAdd(LayerMat(F.Layer)); const float dz = LayerZ(F.Layer) + (Lod == 2 ? .25f : 0); const FColor c = LayerCol(F.Layer); const int32 b = D.P.Num();
-		for (const V2& v : F.V) D.Vert(V3(v.X, v.Y, T.Height(v.X, v.Y) + dz), T.Normal(v.X, v.Y), V2(v.X, -v.Y), c);
-		for (int32 i = 0; i + 2 < F.I.Num(); i += 3) D.TriUp(b + F.I[i], b + F.I[i + 1], b + F.I[i + 2]);
+		auto Put = [&](const V2& v) { return D.Vert(V3(v.X, v.Y, T.Height(v.X, v.Y) + dz), T.Normal(v.X, v.Y), V2(v.X, -v.Y), c); }; if (!Cu || !Cu->bPiece) for (const V2& v : F.V) Put(v);
+		for (int32 i = 0; i + 2 < F.I.Num(); i += 3) { if (Cu) { const V2& p = F.V[F.I[i]], & q = F.V[F.I[i + 1]], & r = F.V[F.I[i + 2]]; V2 lo, hi; Three(p, q, r, lo, hi); const int32 k = Cu->Of(lo, hi); if (k == 0) continue; if (k == 1 || Cu->bPiece) { Bits.Reset(); if (k == 1) Cu->Tri(p, q, r, Bits); else Bits = { p, q, r }; for (int32 j = 0; j < Bits.Num(); j += 3) { const int32 x = Put(Bits[j]), y = Put(Bits[j + 1]), z = Put(Bits[j + 2]); D.TriUp(x, y, z); } continue; } } D.TriUp(b + F.I[i], b + F.I[i + 1], b + F.I[i + 2]); }
 		if (Lod == 2) continue;
 		const bool kerb = F.Layer == 3 || F.Layer == 2 || F.Layer == 7; FDkSection& K = O.Kerbs.FindOrAdd(kerb ? EDkMat::Concrete : LayerMat(F.Layer)); const FColor kc = !kerb ? c : S(150, 147, 142);
-		for (const FVector4f& e : F.Edges)
+		TArray<FVector4f> Left; if (Cu) for (const FVector4f& e : F.Edges) { const V2 p(e.X, e.Y), q(e.Z, e.W); const int32 k = Cu->Of(V2::Min(p, q), V2::Max(p, q)); if (k == 2) Left.Add(e); else if (k == 1) Cu->Edge(p, q, Left); }
+		for (const FVector4f& e : Cu ? Left : F.Edges)
 		{
 			const V2 p(e.X, e.Y), q(e.Z, e.W); const V2 d = (q - p).GetSafeNormal(); const V3 n(d.Y, -d.X, 0); // surface lies on the left
 			const V3 a(p.X, p.Y, T.Height(p.X, p.Y) + dz), g(q.X, q.Y, T.Height(q.X, q.Y) + dz), dn(0, 0, -(dz + .35f)); K.Quad(a, g, g + dn, a + dn, n, kc); if (Lod == 0 && F.Layer != 6 && F.Layer != 7) { const float r = .12f + dz * 3.2f; const V3 ao(p.X + n.X * r, p.Y + n.Y * r, T.Height(p.X + n.X * r, p.Y + n.Y * r) - .01f), go(q.X + n.X * r, q.Y + n.Y * r, T.Height(q.X + n.X * r, q.Y + n.Y * r) - .01f); O.Slopes.Quad(a, g, go, ao, (n * dz + V3(0, 0, r)).GetSafeNormal(), kc); } else if (Lod == 0) O.Slopes.Quad(a, g, g + dn, a + dn, n, kc);
@@ -124,8 +148,20 @@ static void Surfaces(const FDkTile& T, int32 Lod, FDkBuilt& O)
 	FDkSection& W = O.M.FindOrAdd(EDkMat::Marking);
 	for (int32 i = 0; i + 3 < T.Marks.Num(); i += 4)
 	{
+		if (Cu) { V2 lo, hi, l2, h2; Three(T.Marks[i], T.Marks[i + 1], T.Marks[i + 2], lo, hi); Three(T.Marks[i], T.Marks[i + 2], T.Marks[i + 3], l2, h2); const int32 k = Cu->Of(V2::Min(lo, l2), V2::Max(hi, h2)); if (k == 0) continue; if (k == 1) { Bits.Reset(); Cu->Tri(T.Marks[i], T.Marks[i + 1], T.Marks[i + 2], Bits); Cu->Tri(T.Marks[i], T.Marks[i + 2], T.Marks[i + 3], Bits); for (int32 j = 0; j < Bits.Num(); j += 3) { int32 w[3]; for (int32 m = 0; m < 3; m++) { const V2& p = Bits[j + m]; w[m] = W.Vert(V3(p.X, p.Y, T.Height(p.X, p.Y) + .035f), T.Normal(p.X, p.Y), V2(p.X, -p.Y), S(226, 226, 220)); } W.TriUp(w[0], w[1], w[2]); } continue; } }
 		int32 v[4]; for (int32 k = 0; k < 4; k++) { const V2& p = T.Marks[i + k]; v[k] = W.Vert(V3(p.X, p.Y, T.Height(p.X, p.Y) + .035f), T.Normal(p.X, p.Y), V2(p.X, -p.Y), S(226, 226, 220)); } W.Tri(v[0], v[1], v[2]); W.Tri(v[0], v[2], v[3]);
 	}
+}
+
+void DkGroundPiece(const FDkTile& T, int32 Field, const TSet<int32>& Gone, FDkBuilt& O)
+{
+	const int32 x0 = Field % 25 * 20, y0 = Field / 25 * 20, N = T.N; FDkSection& D = O.M.FindOrAdd(EDkMat::Terrain); const FBox2f B(V2(x0 - 4, y0 - 4), V2(x0 + 24, y0 + 24)); const TArray<float> Sk = Sink(T, &B);
+	auto Col = [&](int32 i, int32 j) { return ClassColor(T.C[j * N + i] & 63); }; for (int32 y = 0; y <= 20; y++) for (int32 x = 0; x <= 20; x++)
+	{ // a point between two of the map's lies halfway, so that the seams fit
+		const int32 X = x0 + x, Y = y0 + y, i = X / 2, j = Y / 2, i2 = i + (X & 1), j2 = j + (Y & 1); const float z = (T.H[j * N + i] - Sk[j * N + i] + T.H[j2 * N + i2] - Sk[j2 * N + i2]) / 2; const FColor a = Col(i, j), b = Col(i2, j2); D.Vert(V3(X, Y, z), T.Normal(X, Y), V2(X, -Y), FColor((a.R + b.R) / 2, (a.G + b.G) / 2, (a.B + b.B) / 2, (a.A + b.A) / 2));
+	}
+	for (int32 y = 0; y < 20; y++) for (int32 x = 0; x < 20; x++) { const int32 X = x0 + x, Y = y0 + y, i = X / 2, j = Y / 2; if (Gone.Contains(X + 500 * Y) || (T.C[j * N + i] | T.C[j * N + i + 1] | T.C[(j + 1) * N + i] | T.C[(j + 1) * N + i + 1]) & 64) continue; const int32 a = y * 21 + x; if ((X ^ Y) & 1) { D.TriUp(a, a + 1, a + 21); D.TriUp(a + 1, a + 22, a + 21); } else { D.TriUp(a, a + 1, a + 22); D.TriUp(a, a + 22, a + 21); } }
+	O.GroundTris = D.I.Num() / 3; FCutter Cu; Cu.bPiece = true; Cu.In = FBox2f(V2(x0, y0), V2(x0 + 20, y0 + 20)); if (Gone.Num()) Cu.Keep = [&](int32 x, int32 y) { return !Gone.Contains(x + 500 * y); }; else { Cu.S = 20; Cu.Keep = [](int32, int32) { return true; }; } Surfaces(T, 0, O, &Cu);
 }
 
 // ------------------------------------------------------------------ buildings
@@ -443,12 +479,12 @@ bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& H)
 	for (auto& K : O.M) if (K.Value.I.Num()) { K.Value.Sub = 0; H.M.Add(K.Key, MoveTemp(K.Value)); } return true;
 }
 
-void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Skip, int32 Part)
+void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Skip, int32 Part, const TSet<int32>* Cut)
 {
 	O.M.Reserve(64); // sections are held by reference while others are added: the map must never move them
 	if (Part == 2) { for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); for (auto It = O.M.CreateIterator(); It; ++It) { if (!It->Value.I.Num()) It.RemoveCurrent(); else O.Tris += It->Value.I.Num() / 3; } return; }
-	Terrain(T, Lod == 0 ? 1 : Lod == 1 ? 2 : 5, Lod == 0 ? .25f : Lod == 1 ? .4f : .9f, O.M.FindOrAdd(EDkMat::Terrain)); Surfaces(T, Lod, O);
-	if (Lod == 0) for (const auto& M : { EDkMat::Terrain, EDkMat::Asphalt, EDkMat::AsphaltLight, EDkMat::Cycle, EDkMat::Sidewalk, EDkMat::Gravel, EDkMat::Paving, EDkMat::Ballast, EDkMat::Driveway, EDkMat::Concrete }) if (const FDkSection* Q = O.M.Find(M)) O.Collision.Append(*Q);
+	Terrain(T, Lod == 0 ? 1 : Lod == 1 ? 2 : 5, Lod == 0 ? .25f : Lod == 1 ? .4f : .9f, O.M.FindOrAdd(EDkMat::Terrain), Lod == 0 && Cut && Cut->Num() ? Cut : nullptr); if (Lod == 0 && Cut && Cut->Num()) { O.Cut = *Cut; FCutter Cu; Cu.S = 20; Cu.In = FBox2f(V2(0, 0), V2(500, 500)); Cu.Keep = [Cut](int32 x, int32 y) { return !Cut->Contains(x + 25 * y); }; Surfaces(T, Lod, O, &Cu); } else Surfaces(T, Lod, O);
+	if (Lod == 0) for (const auto& M : { EDkMat::Terrain, EDkMat::Asphalt, EDkMat::AsphaltLight, EDkMat::Cycle, EDkMat::Sidewalk, EDkMat::Gravel, EDkMat::Paving, EDkMat::Ballast, EDkMat::Driveway, EDkMat::Concrete }) if (const FDkSection* Q = O.M.Find(M)) { if (M == EDkMat::Terrain) O.GroundTris = Q->I.Num() / 3; O.Collision.Append(*Q); }
 	if (Lod == 0) O.Collision.Append(O.Slopes); for (auto& k : O.Kerbs) O.M.FindOrAdd(k.Key).Append(k.Value); O.Kerbs.Empty();
 	if (T.WI.Num()) { FDkSection& W = O.M.FindOrAdd(EDkMat::Water); for (int32 i = 0; i < T.WV.Num(); i++) W.Vert(V3(T.WV[i].X, T.WV[i].Y, T.WZ[i]), V3(0, 0, 1), V2(T.WV[i].X, -T.WV[i].Y), S(30, 42, 40)); for (int32 i = 0; i + 2 < T.WI.Num(); i += 3) W.Tri(T.WI[i], T.WI[i + 1], T.WI[i + 2]); }
 	if (Part != 1) for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); Lines(T, Lod, O); Props(T, Lod, O);

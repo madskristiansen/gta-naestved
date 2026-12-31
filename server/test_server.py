@@ -8,7 +8,7 @@ def start(*more, code=CODE):
     p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("denmark_server.py")), "--port", str(PORT), "--data", tmp.name, "--bind", "127.0.0.1", *(more or ("--per-ip", "99"))], env={**os.environ, "DENMARK_CODE": code, "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)); time.sleep(.8); return p
 def end(p, hard=False): p.kill() if hard else p.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM); p.wait(10)
 class P:
-    def __init__(s, name, key, code=CODE, loss=0., proto=D.PROTO): s.proto, s.old = proto, None; s.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.so.bind(("127.0.0.1", 0)); s.so.setblocking(False); s.name, s.key, s.code, s.loss, s.token, s.id, s.seq, s.k, s.world, s.saved, s.denied, s.hits, s.got, s.names, s.byes, s.things, s.full = name, key, code, loss, 0, None, 0, 0, None, None, False, {}, {}, {}, [], {}, False
+    def __init__(s, name, key, code=CODE, loss=0., proto=D.PROTO): s.proto, s.old = proto, None; s.so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.so.bind(("127.0.0.1", 0)); s.so.setblocking(False); s.name, s.key, s.code, s.loss, s.token, s.id, s.seq, s.k, s.world, s.saved, s.denied, s.hits, s.got, s.names, s.byes, s.things, s.full = name, key, code, loss, 0, None, 0, 0, None, None, False, {}, {}, {}, [], {}, False; s.land = {}
     def tx(s, t, n=0, d=b""): s.so.sendto(D.HEAD.pack(D.MAGIC, t, s.id or 0, n) + d, A)
     def rx(s):
         while True:
@@ -26,8 +26,12 @@ class P:
             elif t == D.STATE: s.got[i] = D.ST.unpack(b)
             elif t == D.NAME: s.names[i] = b.decode()
             elif t == D.BYE: s.byes.append(i); s.got.pop(i, None)
+            elif t == D.LAND:
+                c = struct.unpack("<ii", b[:8]); L = s.land.setdefault(c, []); L += list(D.CE.iter_unpack(b[8:])) if n == len(L) else []; s.tx(D.HAVE, 0, D.LA.pack(*c, len(L)))
             elif t == D.THING: q = D.CR.unpack(b); s.things[q[0]] = q
     def join(s): s.tx(D.JOIN, s.token, struct.pack("<H", s.proto) + hmac.new(s.code.encode(), struct.pack("<I", s.token), "sha1").digest() + s.key + s.name.encode())
+    def dig(s, *c): s.tx(D.DIG, 0, b"".join(D.CE.pack(*q, 0) for q in c))
+    def cells(s): return {q[:3]: q[3] for L in s.land.values() for q in L}
     def ack(s):
         n = 0
         while n + 1 in s.hits: n += 1
@@ -60,6 +64,12 @@ try:
     end(sv); q = sqlite3.connect(Path(tmp.name) / "world.db"); q.execute("update players set b=substr(b,1,113)"); q.commit(); q.close()   # as an older server left it
     sv = start(); a2 = P("Anna", b"A" * 16); c = P("Ny", b"D" * 16); run([a2, c], 4); check("after a restart: same world, own place and car back", a2.world == world and a2.saved and a2.saved[4:7] == (111., 222., 333.) and a2.saved[30] == 5); check("after a restart: a new player gets all damage", c.ack() == n and c.saved is None and [c.hits[i][1] for i in range(1, n + 1)] == [b.hits[i][1] for i in range(1, n + 1)]); check("the plane is still there", 7 in c.things)
     c.hit(9999.); run([a2, c], 11); end(sv, True); sv = start(); e = P("Efter", b"E" * 16); run([e], 4); check("after a crash of the server nothing older than 10 s is lost", e.ack() == n + 1)
+    # digging and building: the test players stand at 1, 2, 3 cm from the fixed point
+    e.loss = .4; g = P("Graver", b"G" * 16); run([e, g], 1.5); X, Y = 676000, 6125999; g.dig((X, Y, -1, 0), (X + 1, Y, -1, 0), (X, Y, 0, 3)); g.dig((X + 500, Y, 0, 3), (X, Y, 900, 3), (X, Y, 1, 77)); g.tx(D.DIG, 0, b"x" * 13); run([e, g], 3)
+    check("holes and buildings are seen by others, also with 40% loss; nothing out of reach or unknown", e.cells() == g.cells() == {(X, Y, -1): 0, (X + 1, Y, -1): 0, (X, Y, 0): 3})
+    for i in range(200): g.dig((X - 1 - i % 5, Y - 1 - i // 5 % 5, i // 25, 1))
+    run([e, g], 4); k = len(g.cells()); check(f"nobody digs without end ({k - 3} of 200 at once)", 35 < k - 3 < 80 and e.cells() == g.cells()); g.dig((X, Y, 0, 255)); run([e, g], 10.5); check("a cell can be put back", e.cells()[X, Y, 0] == 255)
+    end(sv); sv = start(); e, h = P("Efter", b"E" * 16), P("Senere", b"H" * 16); run([e, h], 4); check("they are there after a restart, also for somebody new", h.cells() == g.cells()); h.tx(D.BYE); run([e], .3); n = e.ack() - 1
     many = [P(f"S{i}", bytes([i + 100]) * 16) for i in range(18)]; run([e] + many, 3); check("at most 16 at a time", sum(p.id is not None for p in many) == 15 and any(p.full for p in many)); k = len(e.hits); [e.hit(1., 1) for _ in range(2000)]; run([e], 5); check(f"a flood is cut off ({len(e.hits) - k} of 2000 let through)", len(e.hits) - k < 600); check("a daily copy is kept", len(list(Path(tmp.name).glob("backup-*.db"))) >= 1)
     # open to everybody: ordinary limits, no access code
     end(sv); tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); sv = start("--open", code="")

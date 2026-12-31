@@ -249,3 +249,13 @@ Traffic, police and road workers are put on a street at a place measured along i
 ### Masts (2026-12-30)
 - Lamp mast, lattice mast, chimney and water tower have a shape each; all four seen in the game in the first map. Blocks made before today do not say which kind a mast is: there a mast without a height is a lamp mast.
 - Missing: lit lamps on lamp masts at night, observation towers and bell towers of their own (now a short lattice mast and a short chimney).
+
+## Status 2026-12-31, build 30
+### Digging and building
+- I takes out a spade (a pickaxe for hard blocks): left button digs, right button builds, the wheel chooses among ten kinds of blocks. The companion has a small spade and takes the piece beside when three or more are dug in a row. Everybody on the server sees holes, buildings and who is digging, and they stay.
+- Run: `-DkDig` alone, `-DkDig -DkPress` (keys and mouse), a restart with the cells still there, and with a second player played by a script on a server of our own: both saw each other's cells, 118 of 118. A field takes at most 6 ms to make. Not tried: two real games at once, many hundred buildings in one place, digging inside houses or on bridges (not possible: only bare ground and roads), other cars than ours at a hole.
+- Known: traffic drives over holes as if they were not there, people turn back at them. Trees, lamps and fences stay in the air when dug under. What is built where the car stands at the start pushes it aside and dents it. In a game hosted by a player on the local network everybody has holes of their own.
+### The way on the map
+- Over the small map and on M: kilometres left along the road, time of arrival, time left, how far we have come and how fast. The time follows the speed limits and is corrected by how it went over the last five minutes. On foot it is reckoned at walking pace.
+### Roads of Denmark, after mending
+- 195,244 km of road in the box of Denmark (northern Germany included) driven on paper again: 902 places with a house across (879 on service roads), 469 steps, 143 low bridges, 81 in water. Of the steps 204 and of the low bridges 96 are not on service roads or tracks: those are next.

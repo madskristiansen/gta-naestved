@@ -1,4 +1,5 @@
 #include "DkPeople.h"
+#include "DkDig.h"
 #include "DkShip.h"
 #include "DkPolice.h"
 #include "DkLife.h"
@@ -47,7 +48,7 @@ FVector2D ADkPerson::Point(float s, FVector2D* Dir) const
 }
 bool ADkPerson::Free(const FVector2D& P) const
 { // room for a body here? (fences, hedges, walls, houses, parked things)
-	double z; if (!ADkWorld::Get(this)->Ground(P, z)) return true; FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (PC->GetPawn()) Q.AddIgnoredActor(PC->GetPawn()); return !GetWorld()->OverlapAnyTestByObjectType(DkGeo::ToWorld(P.X, P.Y, z) + FVector(0, 0, 95), FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeCapsule(30, 55), Q);
+	double z; if (!ADkWorld::Get(this)->Ground(P, z)) return true; if (const ADkDig* G = ADkDig::Get(this)) if (G->Open(P)) return false; FCollisionQueryParams Q; Q.AddIgnoredActor(this); if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (PC->GetPawn()) Q.AddIgnoredActor(PC->GetPawn()); return !GetWorld()->OverlapAnyTestByObjectType(DkGeo::ToWorld(P.X, P.Y, z) + FVector(0, 0, 95), FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeCapsule(30, 55), Q);
 }
 bool ADkPerson::Clear(float s) { static const float O[] = { 1.05f, .5f, 0.f, -.6f, 1.8f }; for (float o : O) { Off = o; if (Free(Point(s))) return true; } return false; }
 void ADkPerson::Setup(int32 InWho, int32 Look, int32 InEdge, float At, bool bForward)
@@ -90,7 +91,7 @@ void ADkPerson::Tick(float Dt)
 	}
 	double z = 0; if (!bPost && W->Ground(DkGeo::ToEN(L), z))
 	{ // paving lies up to a kerb's height over the bare terrain, so feel for the surface itself
-		if ((SoleT -= Dt) <= 0) { SoleT = .06f; FHitResult H; Sole = GetWorld()->LineTraceSingleByObjectType(H, FVector(L.X, L.Y, z * 100 + 75), FVector(L.X, L.Y, z * 100 - 60), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .6f ? H.ImpactPoint.Z - z * 100 : 0; } HopT = FMath::Max(0.f, HopT - Dt); L.Z = FMath::FInterpTo(L.Z, z * 100 + 90 + Sole + (HopT > 0 ? 75 : 0), Dt, 14);
+		if ((SoleT -= Dt) <= 0) { SoleT = .06f; FHitResult H; const ADkDig* Dg = ADkDig::Get(this); const float low = Dg && Dg->Open(DkGeo::ToEN(L)) ? 1200 : 60; Sole = GetWorld()->LineTraceSingleByObjectType(H, FVector(L.X, L.Y, z * 100 + 75), FVector(L.X, L.Y, z * 100 - low), FCollisionObjectQueryParams(ECC_WorldStatic)) && H.ImpactNormal.Z > .6f ? H.ImpactPoint.Z - z * 100 : 0; } HopT = FMath::Max(0.f, HopT - Dt); L.Z = FMath::FInterpTo(L.Z, z * 100 + 90 + Sole + (HopT > 0 ? 75 : 0), Dt, 14);
 	} { const FVector2D o(GetActorLocation()); const float v = FVector2D::Distance(o, FVector2D(L)) / FMath::Max(Dt, .001f); if (UDkAnim* A = UDkAnim::On(Mesh)) { if (bSit) { A->Sit = 1; A->Lift = 0; A->Knee = 74; } if (Act == TEXT("walk") || Act == TEXT("run")) A->Gait(FMath::Min(v, 600.f), Dt); else A->Play(*Act, Dt, ActRate); } } const float turn = FMath::FindDeltaAngleDegrees(Yaw, want); Yaw = FRotator::NormalizeAxis(Yaw + FMath::Clamp(turn * 5 * Dt, -Dt * (t < DodgeT + .55 ? 900 : bCop ? 420 : 200), Dt * (t < DodgeT + .55 ? 900 : bCop ? 420 : 200))); SetActorLocationAndRotation(L, FRotator(0, Yaw, 0));
 }
 

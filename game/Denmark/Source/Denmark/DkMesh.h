@@ -31,12 +31,13 @@ struct FDkInstance { FVector3f P; float Yaw = 0, S = 1; };
 /** Everything built off-thread for one tile at one detail level (0 = full, 1 = medium, 2 = far). */
 struct FDkBuilt
 {
-	FDkMeshes M, Kerbs; TArray<FDkSection> Soft; TArray<FDkSoft> Softs; static constexpr int32 Cells = 8; /* hedges, then fences, in Cells x Cells fields each, so that little has to be changed when something breaks */ FDkSection Collision, Walls, Slopes; /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
+	FDkMeshes M, Kerbs; TArray<FDkSection> Soft; TArray<FDkSoft> Softs; static constexpr int32 Cells = 8; /* hedges, then fences, in Cells x Cells fields each, so that little has to be changed when something breaks */ FDkSection Collision, Walls, Slopes; int32 GroundTris = 0; /* the first of the collision: bare ground */ TSet<int32> Cut; /* fields of 20 m left to ADkDig */ /* ground etc., buildings */ TMap<FName, TArray<FDkInstance>> Inst;
 	class UStaticMesh* Mesh = nullptr; TArray<EDkMat> Slots; int32 Tris = 0;
 };
 /** Lawn or meadow at this terrain class: height factor, 0 = no grass. Col gets the matching ground colour. */
 float DkGrass(uint8 Class, FLinearColor& Col);
-void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& Out, const TSet<int32>* Skip = nullptr, int32 Part = 0); // Part: 0 everything, 1 all but buildings, 2 only buildings
+void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& Out, const TSet<int32>* Skip = nullptr, int32 Part = 0, const TSet<int32>* Cut = nullptr); // Part: 0 everything, 1 all but buildings, 2 only buildings
+/** The ground and paving of one field of 20 x 20 m (east + 25 * north) in pieces of 1 m, without the columns that are Gone (east + 500 * north). */ void DkGroundPiece(const FDkTile& T, int32 Field, const TSet<int32>& Gone, FDkBuilt& Out);
 /** One building as a shell that can be broken: outer walls in small pieces, an inner leaf, floor, ceiling and furniture places. */
 struct FDkFurniture { FName Kind; FVector3f P; float Yaw = 0; };
 struct FDkHouse

@@ -111,9 +111,9 @@ int32 FDkNav::Nearest(const FVector2D& P, const FVector2D& Dir, float MaxD, bool
 	return best;
 }
 
-bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PE, float& Metres, float& Seconds, bool* bFar, bool bLines) const
+bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>& Path, TArray<int32>& PE, float& Metres, float& Seconds, bool* bFar, bool bLines, TArray<int32>* Of) const
 {
-	Path.Reset(); PE.Reset(); FVector2D sa, sb; bool exact = false; if (bFar) *bFar = false; int32 ea = Nearest(From, FVector2D::ZeroVector, 600, true, false, &sa, nullptr, FString(), 2), eb = Nearest(To, FVector2D::ZeroVector, 600, true, false, &sb, nullptr, FString(), 3);
+	Path.Reset(); PE.Reset(); if (Of) Of->Reset(); auto Mark = [&](int32 e) { if (Of) while (Of->Num() < Path.Num()) Of->Add(e); }; FVector2D sa, sb; bool exact = false; if (bFar) *bFar = false; int32 ea = Nearest(From, FVector2D::ZeroVector, 600, true, false, &sa, nullptr, FString(), 2), eb = Nearest(To, FVector2D::ZeroVector, 600, true, false, &sb, nullptr, FString(), 3);
 	if (FarEdges && (ea < 0 || eb < 0 || !Edges[eb].bMain))
 	{ // from or to a place that is not here yet: the nearest point of a main road will do until it is
 		auto Main = [&](const FVector2D& p, FVector2D& s) { TArray<int32> L; double b = 1e18; int32 k = -1; for (float r : { 2000.f, 15000.f }) { FarNear(p, r, L); for (int32 i : L) for (int32 j = 0; j + 1 < Edges[i].P.Num(); j++) { const FVector2D q = FMath::ClosestPointOnSegment2D(p, Edges[i].P[j], Edges[i].P[j + 1]); const double d = FVector2D::Distance(p, q); if (d < b) { b = d; k = i; s = q; } } if (k >= 0 && b < r) break; } return b < 15000 ? k : -1; };
@@ -127,7 +127,7 @@ bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>
 	auto Along = [](const FDkEdge& E, const FVector2D& p) { double l = 0, bl = 0, bd = 1e18; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const FVector2D s = E.P[k + 1] - E.P[k]; const double L = s.Size(), t = FMath::Clamp(FVector2D::DotProduct(p - E.P[k], s) / FMath::Max(1e-6, s.SizeSquared()), 0.0, 1.0), d = (p - E.P[k] - s * t).Size(); if (d < bd) { bd = d; bl = l + L * t; } l += L; } return bl; };
 	auto Part = [](const FDkEdge& E, double a, double b) { TArray<FVector2D> R; const bool rev = a > b; if (rev) Swap(a, b); auto At = [&](double q) { for (int32 k = 0; k + 1 < E.P.Num(); k++) { const double L = (E.P[k + 1] - E.P[k]).Size(); if (q <= L || k + 2 == E.P.Num()) return FMath::Lerp(E.P[k], E.P[k + 1], FMath::Clamp(q / FMath::Max(L, 1e-6), 0.0, 1.0)); q -= L; } return E.P.Last(); }; R.Add(At(a)); double l = 0; for (int32 k = 0; k < E.P.Num(); k++) { if (k) l += (E.P[k] - E.P[k - 1]).Size(); if (l > a + .1 && l < b - .1) R.Add(E.P[k]); } R.Add(At(b)); if (rev) Algo::Reverse(R); return R; };
 	const FDkEdge &A = Edges[ea], &B = Edges[eb]; const double la = Along(A, sa), lb = Along(B, sb);
-	if (ea == eb && (A.OneWay == 0 || (A.OneWay > 0) == (lb >= la))) { Path = Part(A, la, lb); PE.Add(ea); }
+	if (ea == eb && (A.OneWay == 0 || (A.OneWay > 0) == (lb >= la))) { Path = Part(A, la, lb); PE.Add(ea); Mark(ea); }
 	else
 	{
 		TArray<double> G; G.Init(1e18, Nodes.Num()); TArray<int32> Prev; Prev.Init(-1, Nodes.Num()); struct Q { double f; int32 n; bool operator<(const Q& o) const { return f < o.f; } }; TArray<Q> H; auto Heu = [&](int32 n) { return (FVector2D(Nodes[n]) - sb).Size() / 36.0; };
@@ -138,9 +138,9 @@ bool FDkNav::Route(const FVector2D& From, const FVector2D& To, TArray<FVector2D>
 			Q q; H.HeapPop(q); if (q.f >= best) break; if (Done[q.n]) continue; Done[q.n] = true; if (q.n == B.A && B.OneWay >= 0 && G[q.n] + lb / 10 < best) { best = G[q.n] + lb / 10; end = q.n; } if (q.n == B.B && B.OneWay <= 0 && G[q.n] + (B.Len - lb) / 10 < best) { best = G[q.n] + (B.Len - lb) / 10; end = q.n; }
 			for (int32 f = 0; f < 2; f++) if (f == 0 || OutFar.IsValidIndex(q.n)) for (int32 e : f ? OutFar[q.n] : Out[q.n]) { const FDkEdge& E = Edges[e]; const int32 m = E.A == q.n ? E.B : E.A; const double g = G[q.n] + Time(E) * (!f ? 1 : Real(E.A) && Real(E.B) ? 4 : 1.05) /* where the real roads have come, not the line on the large map: it cuts corners */; if (g < G[m]) { G[m] = g; Prev[m] = e; H.HeapPush({ g + Heu(m), m }); } }
 		}
-		if (end < 0) return exact && Route(From, To, Path, PE, Metres, Seconds, bFar, true); TArray<int32> Es; int32 n = end; while (Prev[n] >= 0) { const int32 e = Prev[n]; Es.Add(e); n = Edges[e].A == n ? Edges[e].B : Edges[e].A; } Algo::Reverse(Es);
-		Path = Part(A, la, n == A.B && A.OneWay >= 0 ? A.Len : 0); PE.Add(ea); for (int32 e : Es) { const FDkEdge& E = Edges[e]; if (E.A == n) { for (int32 k = 1; k < E.P.Num(); k++) Path.Add(E.P[k]); n = E.B; } else { for (int32 k = E.P.Num() - 2; k >= 0; k--) Path.Add(E.P[k]); n = E.A; } PE.Add(e); }
-		const TArray<FVector2D> L = Part(B, n == B.A ? 0 : B.Len, lb); for (int32 k = 1; k < L.Num(); k++) Path.Add(L[k]); PE.Add(eb);
+		if (end < 0) return exact && Route(From, To, Path, PE, Metres, Seconds, bFar, true, Of); TArray<int32> Es; int32 n = end; while (Prev[n] >= 0) { const int32 e = Prev[n]; Es.Add(e); n = Edges[e].A == n ? Edges[e].B : Edges[e].A; } Algo::Reverse(Es);
+		Path = Part(A, la, n == A.B && A.OneWay >= 0 ? A.Len : 0); PE.Add(ea); Mark(ea); for (int32 e : Es) { const FDkEdge& E = Edges[e]; if (E.A == n) { for (int32 k = 1; k < E.P.Num(); k++) Path.Add(E.P[k]); n = E.B; } else { for (int32 k = E.P.Num() - 2; k >= 0; k--) Path.Add(E.P[k]); n = E.A; } PE.Add(e); Mark(e); }
+		const TArray<FVector2D> L = Part(B, n == B.A ? 0 : B.Len, lb); for (int32 k = 1; k < L.Num(); k++) Path.Add(L[k]); PE.Add(eb); Mark(eb);
 	}
 	Metres = 0; for (int32 k = 1; k < Path.Num(); k++) Metres += (Path[k] - Path[k - 1]).Size(); Seconds = 0; for (int32 e : PE) { Seconds += Time(Edges[e]); if (bFar && Edges[e].bFar) *bFar = true; } return Path.Num() > 1;
 }
