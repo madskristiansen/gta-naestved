@@ -97,7 +97,7 @@ def work(root, b, quays):
     decks = []   # [line, points, heights, width, tile, index]
     for k, t in T.items():
         for i, l in enumerate(t["L"]):
-            if l["k"] == "bridge" and len(l["p"]) > 1 and len(l["p"][0]) > 2: p = np.array(l["p"], float); q = p[:, :2] + np.array(k) * TILE; decks.append([LineString(q), q, p[:, 2].copy(), l.get("w", 6), k, i])
+            if l["k"] == "bridge" and len(l["p"]) > 1 and len(l["p"][0]) > 2: p = np.array(l["p"], float); q = p[:, :2] + np.array(k) * TILE; math.dist(q.min(0), q.max(0)) > .1 and decks.append([LineString(q), q, p[:, 2].copy(), l.get("w", 6), k, i])
     near = [q for q in quays if (np.array(q) > lo_).all() and (np.array(q) < hi_).all()]
     for d in decks:   # a deck that ends at a quay above another road is the way to the upper car deck
         for q in near:
