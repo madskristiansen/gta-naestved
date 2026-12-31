@@ -55,10 +55,10 @@ void ADkDig::Do(const FIntVector& C, uint8 What)
 { // here at once, for the others when the server has said yes
 	const uint8* o = Cells.Find(C); if ((o ? *o : Nature) == What) return; if (bShared) { const double t = FPlatformTime::Seconds(); if (FWait* w = Wait.Find(C)) { w->What = What; w->At = t; w->Sent = 0; } else Wait.Add(C, FWait{ What, o ? *o : Nature, o != nullptr, t, 0 }); } Set(C, What);
 }
-uint32 ADkDig::Land(int32 X, int32 Y, uint32 From, const FDkCell* C, int32 N)
+uint32 ADkDig::Land(int32 X, int32 Y, uint32 From, uint32 Upto, const FDkCell* C, int32 N)
 {
 	uint32& n = Have.FindOrAdd(FIntPoint(X, Y)); if (From != n) return n; if (!From) { TArray<FIntVector> Old; for (const auto& q : Cells) if (FMath::FloorToInt(double(q.Key.X) / Plot64) == X && FMath::FloorToInt(double(q.Key.Y) / Plot64) == Y && !Wait.Contains(q.Key)) Old.Add(q.Key); for (const FIntVector& q : Old) Set(q, Nature); }
-	for (int32 i = 0; i < N; i++) { const FIntVector c(C[i].X, C[i].Y, C[i].Z); if (C[i].What > 15 && C[i].What != Nature || FMath::FloorToInt(double(c.X) / Plot64) != X || FMath::FloorToInt(double(c.Y) / Plot64) != Y) continue; if (const FWait* w = Wait.Find(c)) { if (w->What != C[i].What) continue; Wait.Remove(c); } Set(c, C[i].What); } n += N; return n;
+	for (int32 i = 0; i < N; i++) { const FIntVector c(C[i].X, C[i].Y, C[i].Z); if (C[i].What > 15 && C[i].What != Nature || FMath::FloorToInt(double(c.X) / Plot64) != X || FMath::FloorToInt(double(c.Y) / Plot64) != Y) continue; if (const FWait* w = Wait.Find(c)) { if (w->What != C[i].What) continue; Wait.Remove(c); } Set(c, C[i].What); } n = Upto; return n;
 }
 void ADkDig::Joined(bool bOther) { if (bOther) Empty(); Have.Empty(); }
 void ADkDig::Empty() { for (auto& m : Mesh) if (m.Value) m.Value->DestroyComponent(); Mesh.Empty(); Cells.Empty(); Cols.Empty(); Wait.Empty(); Have.Empty(); Dirty.Empty(); for (const FIntPoint& R : Held.Array()) { Leave(R); if (bOut) Take(R); } }
