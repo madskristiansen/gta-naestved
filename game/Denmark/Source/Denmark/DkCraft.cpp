@@ -181,6 +181,6 @@ void ADkSites::Tick(float Dt)
 		if (I.bMade && d > (I.Kind == 4 ? 900 : 1900)) { if (I.Craft.IsValid()) { if (I.Craft->Away() || I.Craft->GetController()) continue; Crafts.Remove(I.Craft.Get()); I.Craft->Destroy(); } for (auto& c : I.Made) if (c.IsValid()) c->DestroyComponent(); I.Made.Empty(); I.bMade = false; }
 	}
 }
-ADkCraft* ADkSites::Near(const FVector& P) const { ADkCraft* R = nullptr; double b = 1e9; for (ADkCraft* C : Crafts) if (IsValid(C) && !C->GetController() && !C->bTaken) { FVector q; C->Box->GetClosestPointOnCollision(P, q); const double d = FVector::Dist(q, P); if (d < 330 && d < b) { b = d; R = C; } } return R; }
+ADkCraft* ADkSites::Near(const FVector& P) const { ADkCraft* R = nullptr; double b = 1e9; for (ADkCraft* C : Crafts) if (IsValid(C) && !C->GetController() && !C->bTaken) { FVector q; C->Box->GetClosestPointOnCollision(P, q); const double d = FVector::Dist(q, P); if (d < (C->Id >= 2800 && C->Id < 4000 ? 720 : 330) && d < b) { b = d; R = C; } } return R; }
 ADkPlane* ADkSites::FirstPlane() const { for (ADkCraft* C : Crafts) if (ADkPlane* P = Cast<ADkPlane>(C)) return P; return nullptr; }
 ADkBoat* ADkSites::Boat(const FString& K, const FVector2D& EN) const { ADkBoat* R = nullptr; double b = 1e9; for (ADkCraft* C : Crafts) if (ADkBoat* P = Cast<ADkBoat>(C)) if (P->Kind == K) { const double d = (DkGeo::ToEN(P->GetActorLocation()) - EN).Size(); if (d < b) { b = d; R = P; } } return R; }

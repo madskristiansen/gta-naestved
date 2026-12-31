@@ -4,11 +4,13 @@
 #include "DkDig.h"
 #include "DkGame.h"
 #include "DkGeo.h"
+#include "DkGirl.h"
 #include "DkHeli.h"
 #include "DkLife.h"
 #include "DkPawns.h"
 #include "DkWorld.h"
 #include "Engine/Texture2D.h"
+#include "EngineUtils.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
@@ -128,8 +130,24 @@ bool FDkBag::Use(ADkPlayerController* PC, ADkDig* D)
 	if (h.K == DkI::Kit) { ADkCar* C = PC->Car(); if (!C || FVector::Dist(C->GetActorLocation(), P) > 450) Say(TEXT("G\u00e5 hen til bilen med v\u00e6rkt\u00f8jskassen")); else if (!C->Dents || C->Dents->Blows == 0) Say(TEXT("Bilen fejler ikke noget")); else { C->Dents->Mend(); Used(); Say(TEXT("S\u00e5 er bilen rettet op")); } return true; }
 	if (h.K < DkI::Car) return false; const bool car = h.K < DkI::Craft; const int32 k = h.K - DkI::Craft; const FDkModel* M = car ? &FDkModel::Get(h.K - DkI::Car) : nullptr; const float half = car ? M->HalfL : k == DkMade::Plane ? 380 : k == DkMade::Heli ? 200 : k == DkMade::Sail ? 460 : 300, side = car ? M->HalfW : k == DkMade::Plane ? 560 : k == DkMade::Heli ? 120 : 120;
 	if (!car && k >= DkMade::Motor)
-	{ // the first water before us
-		for (float d = 200; d < 1500; d += 100) { const FVector p = P + f * (d + half); double wl, wn; if (!W->Water(DkGeo::ToEN(P + f * d), wn) || !W->Water(DkGeo::ToEN(p), wl)) continue; const FVector at(p.X, p.Y, wl * 100); const int32 id = DkMade::Free(PC->Sites, k); if (id < 0) return true; ADkCraft* C = DkMade::Make(PC->GetWorld(), id, at, Y); if (!C) return true; Own.Add({ id, at, Y }); S[At].Less(); bDirty = true; Say(Name(h.K) + TEXT(" er sat i vandet")); UE_LOG(LogTemp, Display, TEXT("DK make: %s %d in the water"), *Name(h.K), id); return true; } Say(TEXT("St\u00e5 ved vandet og se ud over det")); return true;
+	{ // the nearest place where the whole hull is afloat, beside us rather than before us if that is nearer, and near enough to step aboard
+		const float hl = k == DkMade::Sail ? 460 : k == DkMade::Dinghy ? 210 : 320, hw = k == DkMade::Sail ? 150 : k == DkMade::Dinghy ? 85 : 120; bool wet = false; const double t0 = FPlatformTime::Seconds(); FCollisionQueryParams Qb; Qb.AddIgnoredActor(Me); for (TActorIterator<ADkGirl> g(PC->GetWorld()); g; ++g) Qb.AddIgnoredActor(*g); // on a grid of half a metre: is it water, and deep enough
+		TMap<FIntPoint, bool> Seen; auto Deep = [&](const FVector& p) { const FIntPoint g(FMath::RoundToInt(p.X / 50), FMath::RoundToInt(p.Y / 50)); if (const bool* b = Seen.Find(g)) return *b; const FVector c(g.X * 50., g.Y * 50., 0); double l; FHitResult h; return Seen.Add(g, W->Water(DkGeo::ToEN(c), l) && !PC->GetWorld()->LineTraceSingleByChannel(h, c + FVector(0, 0, l * 100 + 60), c + FVector(0, 0, l * 100 - (k == DkMade::Dinghy ? 45 : 60)), ECC_Vehicle, Qb)); };
+		for (const double reach : { 320., 700. }) // rather close by; ADkSites::Near lets one board a boat of one's making a little farther out, for shallow shores
+		{
+		float best = 0; FVector at = P; FRotator Rb = Y;
+		for (float d = 100; d < 1500; d += 40) for (int32 t = 0; t < 5; t++)
+		{
+			const FVector p = P + f.RotateAngleAxis((t + 1) / 2 * (t % 2 ? 14 : -14), FVector::UpVector) * d; double wl = 0; if (!W->Water(DkGeo::ToEN(p), wl)) continue; wet = true; if (!Deep(p)) continue; FRotator R = Y; float far = 0;
+			for (int32 a = 0; a < 24; a++) { // the bow towards the most open water, or away from us where all is open
+			const FRotator Rt(0, Y.Yaw + (a + 1) / 2 * (a % 2 ? 15 : -15), 0); const FVector u = Rt.Vector(), v(-u.Y, u.X, 0);
+			bool ok = true; for (int32 m = -2; m < 3 && ok; m++) for (int32 n = -1; n < 2 && ok; n++) ok = Deep(p + u * (m * .5f * (hl + 60)) + v * (n * (hw + 50))); if (!ok) continue; const FVector o = P - p; const double gx = FMath::Max(0., FMath::Abs(o | u) - hl), gy = FMath::Max(0., FMath::Abs(o | v) - hw), gz = FMath::Max(0., P.Z - wl * 100 - 40); if (gx * gx + gy * gy + gz * gz > reach * reach) continue; float q = hl + 100; while (q < 4000 && Deep(p + u * q) && Deep(p + u * q + v * (hw + 50)) && Deep(p + u * q - v * (hw + 50))) q += 150; if (q > far + 100) { far = q; R = Rt; } }
+			if (far <= 0) continue;
+			const FVector to(p.X, p.Y, wl * 100); if (far - d <= best || PC->GetWorld()->OverlapBlockingTestByChannel(to + FVector(0, 0, 70), R.Quaternion(), ECC_Vehicle, FCollisionShape::MakeBox(FVector(hl, hw, 50)), Qb)) continue; best = far - d; at = to; Rb = R;
+		}
+		if (best <= 0) continue; const int32 id = DkMade::Free(PC->Sites, k); if (id < 0) return true; ADkCraft* C = DkMade::Make(PC->GetWorld(), id, at, Rb); if (!C) return true; Own.Add({ id, at, Rb }); S[At].Less(); bDirty = true; Say(Name(h.K) + TEXT(" er sat i vandet. Tryk E for at g\u00e5 om bord")); UE_LOG(LogTemp, Display, TEXT("DK make: %s %d in the water, reach %.0f, score %.0f m, %d looked at, %.0f ms"), *Name(h.K), id, reach, best / 100, Seen.Num(), (FPlatformTime::Seconds() - t0) * 1000); return true;
+		}
+		Say(wet ? TEXT("Her er for lavt eller smalt til den b\u00e5d. Pr\u00f8v helt ude ved kanten eller et andet sted") : TEXT("St\u00e5 ved vandet og se ud over det")); return true;
 	}
 	const FVector p = P + f * (half + 160); double z; if (!W->Ground(DkGeo::ToEN(p), z)) return true; FCollisionQueryParams Q; Q.AddIgnoredActor(Me); const FVector mid(p.X, p.Y, z * 100 + 130); if (double w; W->Water(DkGeo::ToEN(p), w) || PC->GetWorld()->OverlapBlockingTestByChannel(mid, Y.Quaternion(), ECC_Vehicle, FCollisionShape::MakeBox(FVector(half, side, 70)), Q)) { Say(TEXT("Her er ikke plads. Find et fladt sted uden noget i vejen")); return true; }
 	if (car)
