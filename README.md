@@ -36,6 +36,7 @@ Du skal bruge Windows 10 eller 11, et grafikkort med DirectX 12 og ray tracing o
 - **Hele Danmark på motorvej:** Storebælt, Lillebælt, tunnelen ved Aalborg. Kortet kommer af sig selv, mens du kører. Lange broer. De længste. De hænger endda sammen med jorden nu.
 - **Fugle:** Vi har fugle nu. Ænder, måger, krager, gæs. Før havde vi ingen fugle. Nul. En katastrofe. Nu har vi de bedste.
 - **Skovl:** Tryk **I**, og grav et hul. Et stort hul. Byg et hus ved siden af, i mursten, i glas, hvad du vil. Alle kan se det. Det bliver der. Ingen byggetilladelse. Kommunen er rasende. Graver du under et træ, falder træet. Graver du i vejen, vender bilerne om. Meget kloge biler.
+- **Lav alt selv:** Fæld et træ. Lav planker. Lav et arbejdsbord. Grav efter jern, og byg en bil, et fly eller en HELIKOPTER. Ud af et træ! Det kan ingen andre. **Tab** er tasken med alle opskrifterne. Der er ingen våben, for vi er meget fredelige. De fredeligste.
 - **Nisser:** Vi har nisser. De bedste nisser. Pigenisser, drengenisser, gamle nisser, ingen er ens. De bor i haven og i skoven. Tryk **F**, og snak med dem. De har været her i trehundrede år, siger de selv.
 - **Zoo:** Dyrene har overtaget. De gør det faktisk fremragende. Bedre end ventet.
 

@@ -251,6 +251,14 @@ Traffic, police and road workers are put on a street at a place measured along i
 - Missing: lit lamps on lamp masts at night, observation towers and bell towers of their own (now a short lattice mast and a short chimney).
 
 ## Status 2026-12-31, build 30
+### The bag, and making things
+- By the well-known rules of worlds of blocks: 36 slots of 64, nine at hand, a grid of 2 x 2 in the bag and 3 x 3 at a bench, an oven (10 s a piece, coal lasts 80 s), chests, five tiers of pick, spade, axe and sickle that wear out, hardness and time as there. Left, right, shift, dragging, double click and the number keys do what one expects. No weapons, hunger or enemies. The names, pictures and all recipes beyond the basic ones are our own.
+- 64 recipes, among them all 16 cars, the plane, a helicopter, three boats, a lamp for the forehead and a tool box that mends the car. The list beside the bag shows what can be made now and lays it out at a click.
+- Trees give logs and fall. Clay and sand lie in the uppermost metres, then rock with coal, copper, oil shale (rubber), iron, quartz, gold and diamond, deeper and deeper, in lumps that show in the walls and are the same for everybody. A sickle takes straw from grass.
+- "Frit byggeri" in the panel is the old way: every block, without end.
+- The bag, ovens and chests are kept on the player's own machine (`DkBag.bin`): in the shared world others see a chest but not what is in it. Craft made by players have numbers from 2000, and are seen by others once they have been flown or sailed. A made car takes the place of one's own; the old one stays as one to borrow.
+- What comes loose goes straight into the bag instead of lying on the ground. A block that the server refuses is lost from the bag.
+- Run: `-DkMake`. Not tried: boats made by hand, the tool box, the sickle, playing from the first tree to a car by hand.
 ### Nisser, and what holes do
 - Nisser live in gardens and woods: about every other square of 110 m has a family of one to five. Age, sex, height (34 to 86 cm), face, beard, hair, hat, clothes, colours and what they carry are all drawn from one number, so no two are alike, and everybody sees the same ones in the same place. They walk about at home, talk (F), complain about holes and hop out of the way of cars: they are never hurt. A figure has about 35,000 triangles and is put together on a worker thread.
 - Who has not chosen a name is given one of theirs, from the key that says who the player is; a button makes another. The companion's name follows from the player's, so no packet had to be changed.
