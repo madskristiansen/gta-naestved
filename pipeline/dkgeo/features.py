@@ -44,7 +44,7 @@ def parse(elements):
         elif el["type"] == "relation":
             for i, m in enumerate(el.get("members", [])):
                 if m["type"] == "way" and m.get("geometry") is not None and len(m["geometry"]): add((k, i), m["geometry"])
-    a = np.array(coords); xy = np.column_stack(TO_UTM.transform(a[:, 0], a[:, 1]))
+    a = np.array(coords, float).reshape(-1, 2); xy = np.column_stack(TO_UTM.transform(a[:, 0], a[:, 1]))
     out = []
     for el in elements:
         k = (el["type"], el["id"]); t = el.get("tags", {})

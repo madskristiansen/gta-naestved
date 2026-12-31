@@ -11,7 +11,6 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `small-tunnel` | open | Minor roads and paths in tunnels are left out: a gap in the street | - | - |
 | `covered` | open | Roads through or under buildings | - | - |
 | `toll` | open | Toll plazas: the lanes fan out, their markings cross, no booths | - | Halsskov |
-| `ferry` | open | The way goes by ferry | - | - |
 | `ford` | open | Roads through water | - | - |
 | `left-hand` | open | Countries that drive on the left | - | - |
 | `placement` | open | The line of the map is not the middle of the road (placement=right_of:1, common in Germany) | - | A 7 near Hannover: the two halves of the motorway lie too close |
@@ -24,9 +23,10 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `suspension` | done | Bridges that hang in cables | carriers: cables and hangers between pylons | Storebælt |
 | `bridge-height` | done | Nothing says how high a long bridge is | spans in atlas.py: clearance from the sea chart, else from bank to bank | Storebælt |
 | `bridge-ridge` | done | The elevation model has a long bridge as a ridge, which also lifts the sea | raster.under_high | Storebælt |
-| `bridge-bank` | done | The opening for the street below is dug into the end of the street above, a hole of a few metres where the deck ends | raster.clear_bridges: the first 15 m after a bridge are left as they were, except where a street lies below | Aalborg, Østre Alle |
+| `bridge-bank` | done | The bank up to a long bridge was taken for a ridge under it: the deck hung in the air | raster.under_high keeps it; check_decks.py measures all ends | Lillebælt |
 | `nameless` | done | Motorways often have no name: the game started beside or under them | ADkPlayerController::Begin | Storebælt |
 | `road-tunnel` | done | Main roads in tunnels | bores in atlas.py, raster.dig: tube, mouths, a hole in the ground; the game knows it is not under water | Guldborgsund |
+| `ferry` | done | The way goes by ferry | ferries.py and DkFerry: ships by length, quays, departures, rooms on board | Rødby |
 | `no-walking` | done | People walked on the motorway | FDkEdge::Fast in the game | Halsskov |
 | `roadless` | done | Small islands with houses and not one road | build.prep and raster.condition_roads do without | Smålandsfarvandet |
 | `lanes` | done | Cars drove on the line between the lanes of a one-way road | FDkEdge::Right in the game | Halsskov |
@@ -39,5 +39,11 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `bridge-tree` | done | A forest grows through a bridge | no forest within 3.5 m of a deck | Le Perthus |
 | `bridge-side` | done | The railing of a deck stands in the carriageway beside it | build.prep leaves it out where the other is at the same height | C-33 in Barcelona |
 | `bridge-hump` | done | A road under a bridge climbs the bank of the bridge on both sides and drops 2 to 4 m into the opening, as a coarse elevation model mixes the two | raster.below: within 110 m of the bridge the road keeps to the lower hull of its heights, over the joints of its ways; what joins it comes down with it | Aalborg, motorway under a bridge |
+| `bridge-cut` | done | The opening for the street below is dug into the end of the street above, a hole of a few metres where the deck ends | raster.clear_bridges: the first 15 m after a bridge are left as they were, except where a street lies below | Aalborg, Østre Alle |
 | `median` | done | The strip between the two carriageways of a motorway was paved over where it is narrower than 5 m, by the rounding of kerb corners | roads.medians: grass between two carriageways that go opposite ways, and a guard rail in the middle of fast ones | Sydmotorvejen near Næstved |
 | `mast-kinds` | done | Every mast, chimney and water tower was the same concrete pole, though more than half of the masts of a country carry lamps | build: ty, what the map says of its type; DkMesh.Props: lamp mast, lattice mast, chimney or water tower, with a lamp mast where nothing is said | Aarhus, a car park full of chimneys |
+| `quay-mound` | done | At a quay with two storeys the elevation model has the upper ramp as a mound on the lower road | FDkFerryStore::Cut takes it away; two ramps, one for each car deck | Rødby |
+| `ditch-bridge` | done | A short bridge ends at the bottom of the ditch it crosses, as its end in the map lies there: steps of 2 to 3 m | mend.py on the finished blocks: deck and ground raised to where the road goes on | Næstvedvej near Lundby |
+| `low-deck` | done | A bridge hangs so low over a road that no car gets under | mend.py: the road goes down under it | Copenhagen |
+| `house-on-minor-road` | done | A house, fence or hedge stands across a small road | mend.py: the house is parted, the others get a gap; a road that ends inside, as in a garage, is left | Lundby |
+| `road-in-water` | done | A road runs through what the map or the elevation model says is water | mend.py: raised to 0.6 m over it | Rødby |

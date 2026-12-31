@@ -1,4 +1,5 @@
 #include "DkWorld.h"
+#include "DkFerry.h"
 #include "DkAtlas.h"
 #include "DkNet.h"
 #include "DkBreak.h"
@@ -119,7 +120,7 @@ void ADkWorld::Start(const FIntPoint& K, int32 Lod)
 	FDkLive& L = Tiles[K]; L.bBusy = true; L.bStale = false; Running++; const TSet<int32> Skip = Broken.FindRef(K); L.Pending = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); L.Pending->bAllowCPUAccess = false; L.Pending->NeverStream = true; UStaticMesh* M = L.Pending; UStaticMesh* M2 = nullptr; if (Lod == 0) { L.Pending2 = M2 = NewObject<UStaticMesh>(this, NAME_None, RF_Transient); M2->NeverStream = true; } /* nearby buildings in a mesh of their own, quick to redo when one is broken into */ TSharedPtr<FDkTile> D = L.Data; TWeakObjectPtr<ADkWorld> W(this);
 	Async(EAsyncExecution::ThreadPool, [W, K, Lod, M, M2, D, Skip, Al = Alive]() mutable
 	{
-		TSharedPtr<FDkBuilt> B, B2; const double t = FPlatformTime::Seconds(); if (!D) { D = MakeShared<FDkTile>(); if (!D->Load(K.X, K.Y)) D.Reset(); }
+		TSharedPtr<FDkBuilt> B, B2; const double t = FPlatformTime::Seconds(); if (D && !D->bCut && FDkFerryStore::At(K)) D.Reset(); /* the ferries were read after the ground */ if (!D) { D = MakeShared<FDkTile>(); if (!D->Load(K.X, K.Y)) D.Reset(); }
 		if (D && *Al) { B = MakeShared<FDkBuilt>(); DkBuildTile(*D, Lod, *B, &Skip, M2 ? 1 : 0); DkFillMesh(M, { &B->M }, B->Slots); B->M.Empty(); if (M2) { B2 = MakeShared<FDkBuilt>(); DkBuildTile(*D, 0, *B2, &Skip, 2); if (B2->M.Num()) DkFillMesh(M2, { &B2->M }, B2->Slots); B2->M.Empty(); B->Walls.Append(B2->Walls); B->Tris += B2->Tris; } } const double ms = (FPlatformTime::Seconds() - t) * 1000;
 		AsyncTask(ENamedThreads::GameThread, [W, K, Lod, D, B, B2, ms, M, M2]() { if (W.IsValid()) { Release(M); Release(M2); } if (ADkWorld* S = W.Get()) { S->Running--; S->LastBuildMs = ms; S->Finish(K, Lod, D, B, B2); } });
 	});

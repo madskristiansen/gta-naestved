@@ -24,7 +24,7 @@ struct FDkSurface { uint32 Layer = 0; TArray<FVector2f> V; TArray<uint32> I; TAr
 
 struct FDkTile
 {
-	int32 X = 0, Y = 0, N = 0;
+	int32 X = 0, Y = 0, N = 0; bool bCut = false; /* the quays of the big ferries in it have been seen to */
 	TArray<float> H; TArray<uint8> C;
 	TArray<FDkSurface> Surfaces;
 	TArray<FVector2f> WV; TArray<float> WZ; TArray<uint32> WI;

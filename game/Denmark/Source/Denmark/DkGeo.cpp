@@ -1,5 +1,6 @@
 #include "DkGeo.h"
 #include "DkAtlas.h"
+#include "DkFerry.h"
 #include "DkPark.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -188,7 +189,7 @@ bool FDkTile::Load(int32 TX, int32 TY)
 	{ // ground far from where one is meant to be, every 4 m: filled in, so that all else can count on 2 m
 		constexpr int32 W = 251; TArray<float> h; TArray<uint8> c; h.SetNumUninitialized(W * W); c.SetNumUninitialized(W * W); for (int32 j = 0; j < W; j++) for (int32 i = 0; i < W; i++) { const int32 a = j / 2 * 126 + i / 2, x = i & 1, y = (j & 1) * 126; h[j * W + i] = (H[a] + H[a + x] + H[a + y] + H[a + x + y]) / 4; c[j * W + i] = C[a]; } H = MoveTemp(h); C = MoveTemp(c); N = W;
 	}
-	CalmWater(*this); return N > 1 && C.Num() == N * N;
+	CalmWater(*this); if (N < 2 || C.Num() != N * N) return false; FDkFerryStore::Cut(*this); return true;
 }
 
 float FDkTile::Height(float x, float y) const

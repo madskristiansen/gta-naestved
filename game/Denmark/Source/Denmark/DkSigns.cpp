@@ -49,7 +49,7 @@ static FRWLock SignLock; static TMap<FIntPoint, TArray<TSharedPtr<const FDkSign>
 TArray<TSharedPtr<const FDkSign>> FDkSignStore::At(const FIntPoint& T) { FReadScopeLock L(SignLock); return SignMap.FindRef(T); }
 void FDkSignStore::Read(const TSharedPtr<FJsonObject>& J, TArray<FIntPoint>& Tiles)
 {
-	FDkFerryStore::Read(J); FDkAquaStore::Read(J, Tiles); const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (!J || !J->TryGetArrayField(TEXT("s"), A)) return; TMap<FIntPoint, TArray<TSharedPtr<const FDkSign>>> M; auto Strs = [](const TSharedPtr<FJsonValue>& v) { TArray<FString> R; for (const auto& s : v->AsArray()) R.Add(s->AsString()); return R; };
+	FDkFerryStore::Read(J, Tiles); FDkAquaStore::Read(J, Tiles); const TArray<TSharedPtr<FJsonValue>>* A = nullptr; if (!J || !J->TryGetArrayField(TEXT("s"), A)) return; TMap<FIntPoint, TArray<TSharedPtr<const FDkSign>>> M; auto Strs = [](const TSharedPtr<FJsonValue>& v) { TArray<FString> R; for (const auto& s : v->AsArray()) R.Add(s->AsString()); return R; };
 	for (const auto& v : *A)
 	{
 		const auto& a = v->AsArray(); if (a.Num() < 9) continue; TSharedPtr<FDkSign> S = MakeShared<FDkSign>(); S->EN = FVector2D(a[0]->AsNumber(), a[1]->AsNumber()); S->Dir = float(a[2]->AsNumber()); S->Kind = int32(a[3]->AsNumber()); S->Land = a[4]->AsString(); { static const FString As = [] { FString l; FParse::Value(FCommandLine::Get(), TEXT("DkLand="), l); return l; }(); if (!As.IsEmpty()) S->Land = As; }  S->Num = a[5]->AsString(); S->Name = a[6]->AsString(); S->M = int32(a[8]->AsNumber());

@@ -279,6 +279,7 @@ void ADkPlayerController::EnterExit()
 	else if (Me && Dive && Dive->On() && !NearCraft) { }
 	else if (Me && Park && Park->On()) Park->Use(Me);
 	else if (Me && Aqua && Aqua->On()) Aqua->Use(Me);
+	else if (Me && Ferries && Ferries->Use(Me)) { }
 	else if (Me && Mast && Mast->Use(Me)) { Toast.Reset(); }
 	else if (Me && Shops && Shops->Use(Me)) { Toast.Reset(); }
 	else if (Me && !NearCraft && Park && Park->Use(Me)) { }

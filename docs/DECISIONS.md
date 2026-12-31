@@ -37,3 +37,8 @@ A sign 1500 m before an exit must know what lies beyond the edge of a cell, and 
 ## Ferries and water parks lie in the files of the signs (2026-12-30)
 They too cross the edges of the blocks and are few. An older game reads the signs and passes over the rest, so the files can be published before the game. A ferry's place is worked out from the common clock, so nothing is sent between the players. A car on board is held to the deck while the ship moves: wheels that roll on a moving ship end in the sea.
 
+## Roads are mended in the finished blocks (2026-12-31)
+`pipeline/dkgeo/check_roads.py` drives every road for cars in the blocks on paper and counts what stops a car: steps, low bridges, water, houses, fences and hedges. `pipeline/dkgeo/mend.py` changes heights, decks and what stands across, block by block, with a margin so that neighbours agree at the seam. It is a step after the build and not a part of it: a country takes a day to build and a couple of hours to mend, and a better rule can be used on what is already made. Every country goes through both before it is published.
+
+## The inside of a ferry is only made when one is near (2026-12-31)
+Walls, stairs and windows belong to the ship; tables, goods and people are made when the player comes near and taken away again. He is carried with the ship by the game itself and not by the physics engine, which blurred him and left him behind in a jump. Nothing of it is sent between the games.
