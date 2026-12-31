@@ -2,7 +2,7 @@
 
     python -m dkgeo.lands <ne_10m_admin_0_countries_deu.geojson> <lands.gz> [--box W,S,E,N]
 
-A net of 0.01 degrees of latitude and longitude (1.1 km north to south, 0.6 km east to west in Denmark), so it does not care which zone the map is in and
+A net of 0.0025 degrees of latitude and longitude (280 m north to south, 160 m east to west in Denmark), so it does not care which zone the map is in and
 can cover the whole earth. The sea belongs to the nearest country up to about 60 km out, 0 beyond. The borders are Natural Earth's as seen from
 Germany, which are those most of the world recognises. File: gzip of "DKL1", rows, columns, west, south, step (doubles), number of countries, two
 letters each from number 1, where each row's runs begin (uint32, rows + 1), then runs of (first column uint16, country uint8), rows from the south."""
@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-STEP, BAND, EDGE, SEA = .01, 500, 100, 60   # degrees; rows done at once, rows more on either side, km
+STEP, BAND, EDGE, SEA = .0025, 500, 230, 60   # degrees; rows done at once, rows more on either side, km
 
 
 def rings(g): return [r for p in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]) for r in p[:1]], [r for p in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]) for r in p[1:]]
@@ -33,7 +33,7 @@ def make(src, to, box):
                 y = (r[:, 1] - s) / STEP - lo
                 if y.max() < 0 or y.min() > h: continue
                 d.polygon(list(zip(((r[:, 0] - w) / STEP - .5).tolist(), (y - .5).tolist())), fill=k)
-        a = np.array(im); lat = np.radians(s + (b + BAND / 2) * STEP); dist, (iy, ix) = ndimage.distance_transform_edt(a == 0, sampling=(1.11, 1.11 * np.cos(lat)), return_indices=True); near = a[iy, ix]; near[dist > SEA] = 0
+        a = np.array(im); lat = np.radians(s + (b + BAND / 2) * STEP); dist, (iy, ix) = ndimage.distance_transform_edt(a == 0, sampling=(111 * STEP, 111 * STEP * np.cos(lat)), return_indices=True); near = a[iy, ix]; near[dist > SEA] = 0
         for r in near[EDGE:EDGE + min(BAND, rows - b)]:
             i = np.flatnonzero(np.diff(r)) + 1; i = np.concatenate([[0], i]); run.append(np.rec.fromarrays([i.astype("<u2"), r[i]], dtype=[("x", "<u2"), ("k", "u1")]).tobytes()); start.append(start[-1] + len(i))
     raw = b"DKL1" + struct.pack("<iidddi", rows, cols, w, s, STEP, len(L)) + "".join(L).encode() + np.array(start, "<u4").tobytes() + b"".join(run); z = gzip.compress(raw, 9, mtime=0); Path(to).write_bytes(z)
