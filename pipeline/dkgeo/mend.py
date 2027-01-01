@@ -247,6 +247,12 @@ def work(root, b, quays, only=False):
             if joint[round(e[q][0]), round(e[q][1])] < 2: j = m[np.abs(da[m] - v) < 2.6]; p[j] = np.interp(da[j], s, decks[i][2]) - .07; od[j] = False; z[j] = np.where(ok[j], g[j], 0)
     ch = np.where(~od & ok & (np.abs(p - g) > .07))[0]; done["metres"] += len(ch); out = {}
     if len(ch):
+        # the last 60 m of a way down to a tunnel: a street beside or above it, made even here, must not lift the ground in its lane
+        mo = np.array([np.array(l["p"][0][:2], float) + np.array(k) * TILE for k, t in T.items() for l in t["L"] if l["k"] == "portal"]).reshape(-1, 2); dn = []
+        for n, (e, q) in enumerate(E if len(mo) else []):
+            for v in (q[0], q[-1]):
+                if not e.get("t") and np.hypot(*(mo - v).T).min() < 1.5: c = np.where(ei == n)[0]; dn += c[np.hypot(*(X[c] - v).T) < 60].tolist()
+        dn = np.array(sorted(set(dn)), int); Kd = cKDTree(X[dn]) if len(dn) else None
         fl = np.where(~od)[0]; Q = cKDTree(X[fl]); chg = np.zeros(base, bool); chg[ch] = True; Kc = cKDTree(X[ch])
         for k, t in T.items():
             if not (b[0] * 10 <= k[0] < b[0] * 10 + 10 and b[1] * 10 <= k[1] < b[1] * 10 + 10): continue
@@ -254,7 +260,9 @@ def work(root, b, quays, only=False):
             if not len(c): continue
             I = np.arange(n) * st; gx, gy = np.meshgrid(I + o[0], I + o[1]); P = np.column_stack([gx.ravel(), gy.ravel()]); m = Kc.query(P, distance_upper_bound=16)[0] < 16; ix = np.where(m)[0]; dist, j = Q.query(P[ix]); j = fl[j]; use = chg[j] & (dist < W[j] / 2 + 5.5); ix, dist, j = ix[use], dist[use], j[use]
             if not len(ix): continue
-            h = t["h"].copy().ravel(); f = np.clip((dist - W[j] / 2 - 1.2) / 4.2, 0, 1); f = f * f * (3 - 2 * f); h[ix] = p[j] * (1 - f) + h[ix] * f; out.setdefault(k, {})["h"] = h.reshape(n, n)
+            h = t["h"].copy().ravel(); f = np.clip((dist - W[j] / 2 - 1.2) / 4.2, 0, 1); f = f * f * (3 - 2 * f); v = p[j] * (1 - f) + h[ix] * f
+            if Kd is not None: dd, jd = Kd.query(P[ix], distance_upper_bound=12); q = np.isfinite(dd); jd = dn[np.where(q, jd, 0)]; q &= dd < W[jd] / 2 + 1.8; done["way down"] += int((q & (v > np.maximum(h[ix], p[jd]) + .05)).sum()); v = np.where(q, np.minimum(v, np.maximum(h[ix], p[jd])), v)
+            h[ix] = v; out.setdefault(k, {})["h"] = h.reshape(n, n)
     for i, h in newd.items():
         k, n = decks[i][4:6]
         if b[0] * 10 <= k[0] < b[0] * 10 + 10 and b[1] * 10 <= k[1] < b[1] * 10 + 10:
