@@ -1,15 +1,15 @@
 {
- "build": 35,
- "version": "0.35",
- "notes": "Klar til hele Tyskland: Autopiloten finder vej fra den gade, du holder på, også langt hjemmefra. Ved grænsen står det blå skilt med stjernerne og landets navn, og grænsen ligger nu præcis, hvor den gør i virkeligheden. Selve kortet over resten af Tyskland følger lige efter.",
+ "build": 36,
+ "version": "0.36",
+ "notes": "Tunneler, der deler sig under jorden, får ikke længere en mur, hvor rørene mødes. De rettede tunneler i Tyskland kommer med kortet lige efter.",
  "server": "46.62.206.5:7787",
  "parts": [
   {
    "name": "game.zip",
-   "tree": "757c782cc0e30844fe0240efc7ab194fd059ac01e48c632a5cd814368e0623bc",
-   "sha256": "2b714614451b936df4f475897086a595ae45abd149e675edb00b8e923cccc114",
-   "size": 151646486,
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v35/game.zip"
+   "tree": "942deb2f6ab2f65c1856353e2a26d2c990f0bdc6af44a993e53ed5c01de1e1ef",
+   "sha256": "f0347e705015ea141226602924c620cbae0642615be0997a207d90acd4845c50",
+   "size": 151646455,
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v36/game.zip"
   },
   {
    "name": "engine.zip",
@@ -36,21 +36,41 @@
  "patches": [
   {
    "name": "game.zip",
-   "from": "9af34ac98edcd50bf03a2fe98825cafe6aff06aa64d5a7d51432374e86a5a16a",
-   "file": "game-from-9af34ac98e.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v35/game-from-9af34ac98e.dkp",
-   "size": 8406180,
-   "sha256": "32b807bd5fad3b16a3192502be538a39afa80addcdca6fb7473b3fce045fb17f",
+   "from": "757c782cc0e30844fe0240efc7ab194fd059ac01e48c632a5cd814368e0623bc",
+   "file": "game-from-757c782cc0.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v36/game-from-757c782cc0.dkp",
+   "size": 4148028,
+   "sha256": "b07725f9c777dd55d9cdab9b063e56cd7c07ee427c50d2c7573536220949e221",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 139776,
-     "sha256": "93c4a719c95df15cb4c2199b7fbcb3f836542c546ed16a8f30991d853d1d0839"
+     "sha256": "76f238951b7e9993a82eadfc7fe2a44ac18d4f0e2f1b66f5251bb2ca850270ef"
     },
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
      "size": 371043840,
-     "sha256": "16427b6d6e7c01c9c7a81f4ecf66207ad226895eae16e038ae985305fb9302a2"
+     "sha256": "dc96e979d03337fd2cd13464f1656b15196da77694d774be86a38dafa189ca7f"
+    }
+   ]
+  },
+  {
+   "name": "game.zip",
+   "from": "9af34ac98edcd50bf03a2fe98825cafe6aff06aa64d5a7d51432374e86a5a16a",
+   "file": "game-from-9af34ac98e.dkp",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v36/game-from-9af34ac98e.dkp",
+   "size": 8887384,
+   "sha256": "7ad8bfb3bb63bac12fab828a707b96616c8939e51e4282d7c4510e5f9f7bbea9",
+   "files": [
+    {
+     "p": "Denmark.exe",
+     "size": 139776,
+     "sha256": "76f238951b7e9993a82eadfc7fe2a44ac18d4f0e2f1b66f5251bb2ca850270ef"
+    },
+    {
+     "p": "Denmark/Binaries/Win64/Denmark.exe",
+     "size": 371043840,
+     "sha256": "dc96e979d03337fd2cd13464f1656b15196da77694d774be86a38dafa189ca7f"
     }
    ]
   },
@@ -58,14 +78,14 @@
    "name": "game.zip",
    "from": "10c3359170503d5a89659abb85e9e8e7384fc9e2ea39b56d0db5923af47f714c",
    "file": "game-from-10c3359170.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v35/game-from-10c3359170.dkp",
-   "size": 16043871,
-   "sha256": "f6c68d40ef3b2556ec3ddf80d4b3738e6881624ac963c76f9e070ce5a56d34a0",
+   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v36/game-from-10c3359170.dkp",
+   "size": 16017854,
+   "sha256": "5d6c8ab486d496de7759f460c2f64e1dd7078cd0b3dc0c73c576d81582c10060",
    "files": [
     {
      "p": "Denmark.exe",
      "size": 139776,
-     "sha256": "93c4a719c95df15cb4c2199b7fbcb3f836542c546ed16a8f30991d853d1d0839"
+     "sha256": "76f238951b7e9993a82eadfc7fe2a44ac18d4f0e2f1b66f5251bb2ca850270ef"
     },
     {
      "p": "LICENSES.md",
@@ -75,32 +95,7 @@
     {
      "p": "Denmark/Binaries/Win64/Denmark.exe",
      "size": 371043840,
-     "sha256": "16427b6d6e7c01c9c7a81f4ecf66207ad226895eae16e038ae985305fb9302a2"
-    }
-   ]
-  },
-  {
-   "name": "game.zip",
-   "from": "aea030bb87e521a7095673fa4ce24e7fa5cbe01294e9544e95a696a1c2a30445",
-   "file": "game-from-aea030bb87.dkp",
-   "url": "https://github.com/madskristiansen/gta-naestved/releases/download/v35/game-from-aea030bb87.dkp",
-   "size": 15853506,
-   "sha256": "dc3488af1675a34a37f238c9bfb66cfa1f569e27ea97c1637be71ef99e867dbc",
-   "files": [
-    {
-     "p": "Denmark.exe",
-     "size": 139776,
-     "sha256": "93c4a719c95df15cb4c2199b7fbcb3f836542c546ed16a8f30991d853d1d0839"
-    },
-    {
-     "p": "LICENSES.md",
-     "size": 10339,
-     "sha256": "d3f5d65ebb0050b9413510cf82aea0a09c604b0eaef283efe78d213bde722979"
-    },
-    {
-     "p": "Denmark/Binaries/Win64/Denmark.exe",
-     "size": 371043840,
-     "sha256": "16427b6d6e7c01c9c7a81f4ecf66207ad226895eae16e038ae985305fb9302a2"
+     "sha256": "dc96e979d03337fd2cd13464f1656b15196da77694d774be86a38dafa189ca7f"
     }
    ]
   },
