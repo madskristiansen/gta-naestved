@@ -23,6 +23,7 @@ public:
 	/** Which road to take from a junction towards a place, by time; Came: the road one comes from, turning round costs extra. Sec: the time it takes. */ int32 Toward(int32 Node, int32 Came, const FVector2D& To, float* Sec = nullptr) const;
 	TArray<FDkPlace> Search(const FString& Q, int32 Max) const;
 	/** Main roads of the whole world map, for planning beyond what is loaded. */ void AddFar(const FDkNavPart& N); void FarNear(const FVector2D& EN, float R, TArray<int32>& OutE) const; int32 FarEdges = 0; /** Towns of the large map, the biggest first. */ TArray<FDkPlace> Big;
+	/** No place for people on foot: a motorway, a car tunnel of some length, and the ramps with its name. */ bool NoFoot(int32 Edge) const;
 	/** Inside a road tunnel; Z in metres. */ bool Tunnel(const FVector2D& EN, double Z) const;
 	void EdgesNear(const FVector2D& EN, float R, TArray<int32>& OutE) const;
 private:

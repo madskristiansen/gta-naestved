@@ -1,11 +1,15 @@
 """Danish building model from footprints. Everything not in the source data is inferred
 deterministically and marked as such (src.height / src.style = 'osm' | 'inferred')."""
+import json
 import math
+from pathlib import Path
 import numpy as np
 from shapely.geometry import Polygon, Point, box
 from shapely import STRtree, affinity
 from .roads import num
 
+
+SEEN = json.loads((Path(__file__).parent / "seen.json").read_text())   # walls as they are on open street pictures (docs/SOURCES.md): {id in OpenStreetMap: kind of wall}
 
 def h01(*k):
     """Deterministic hash -> [0,1)."""
@@ -142,6 +146,7 @@ def classify(feats, core, addr_pts):
             parts = [ins] if ins.geom_type == "Polygon" else list(getattr(ins, "geoms", []))
             if use in ("hall", "civic", "house") and dc < 260: use = "town"; fl = max(2, 2 + (r("fl") < .45)); eave = 3.1 * fl + .3; pitch = 45; wall = ["plaster_white", "plaster_yellow", "brick_red", "plaster_red", "brick_yellow", "brick_red", "plaster_grey"][int(r("w") * 7)]
             roof, rmat = "skirt", "tile_red" if r("r") < .8 else "tile_black"; inset = [q for q in parts if q.area > 1]
+        if str(f.id) in SEEN: wall, ss = SEEN[str(f.id)], "photo"
         out.append(dict(id=f.id, use=use, name=t.get("name", ""), p=p, fl=fl, eave=round(eave, 2), roof=roof, pitch=round(pitch, 1), wall=wall, rmat=rmat,
                         rects=rects, inset=inset, tower=tower, seed=int(r("seed") * 2 ** 31), open=kind in ("roof", "carport"), addr=has_addr, src=dict(footprint="osm", height=hs, style=ss)))
     return out

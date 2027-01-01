@@ -23,7 +23,7 @@ UCLASS() class ADkPolice : public AActor
 public:
 	enum EWhat { Speeding, Person, Crash, House, Theft, Num };
 	ADkPolice() { PrimaryActorTick.bCanEverTick = true; } virtual void BeginPlay() override; virtual void Tick(float Dt) override; static ADkPolice* Get(const UObject* C);
-	/** Something punishable happened; Seen: a patrol saw it, else somebody has to ring first. */ void Report(EWhat W, bool bSeen = false);
+	/** Something punishable happened; Seen: a patrol saw it, else somebody has to ring first. */ void Report(EWhat W, bool bSeen = false); /** They give up. */ void Forget() { Clear(); }
 	/** Paints a road car as a patrol car, with lamps. */ static void Livery(class ADkRoadCar* A); static void Livery(class ADkCar* A);
 	struct FFine { int32 Kr = 0; int32 What = 0; /* 0 fine, 1 klip, 2 betinget, 3 ubetinget */ bool bMad = false; }; static FFine Speed(int32 Limit, float Kmh);
 	int32 Wanted = 0; bool bSee = false; float Unseen = 0, BoxT = 0; TArray<FString> Box; FString Station; int32 Paid = 0, Klip = 0; TArray<FVector2D> Cars() const; void Test(class ADkPlayerController* PC, float Dt);

@@ -267,11 +267,11 @@ def settle(made):
             for k in range(1, m - 1): eq(2, 0, (o[i] + k - 1, 1), (o[i] + k, -2), (o[i] + k + 1, 1))
             for e in (0, 1):
                 a = o[i] + (m - 1) * e
-                if made[i][5][e]: eq(300, want[a], (a, 1)); continue
+                if made[i][5][e]: eq(2 if made[i][11][e] else 300, want[a], (a, 1)); continue
                 j, f = at[made[i][4][e]][0]; b = o[j] + (len(X[j]) - 1) * f
                 if a != b: eq(300, 0, (a, 1), (b, -1))
                 for k in (range(m - 2, 0, -1) if e else range(1, m - 1)):   # away from the fork until nothing is beside it any more
-                    if made[i][5][1 - e] and abs(x[k] - L * e) > L * .7: break
+                    if made[i][5][1 - e] and not made[i][11][1 - e] and abs(x[k] - L * e) > L * .7: break
                     c = line.interpolate(x[k]); near = []
                     for j in (S[q] for q in tree.query(c.buffer(w + 12))):
                         if j == i: continue
@@ -342,14 +342,17 @@ def bores(main):
         za, zb = [mouth(line, e) if open_[e] else deep[tip[e]] for e in (0, 1)]; s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s]); k_ = max(.055, abs(zb - za) / L * 1.02)
         room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - k_ * s, zb - k_ * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb
         made.append([id0, chain, C, line, tip, open_, s, z, wide - 2, room, s])
+    tr = STRtree([m[3] for m in made]) if made else None
+    for m in made:   # a mouth that lies against the side of another tube follows that one, and the road outside is led down to it (raster.sink)
+        c = [Point(m[3].coords[-e]) for e in (0, 1)]; m.append([bool(m[5][e]) and any(made[j] is not m and made[j][3].distance(c[e]) < m[8] + made[j][8] + 1 and 4 < (v := made[j][3].project(c[e])) < made[j][3].length - 4 and m[7][-e] - np.interp(v, made[j][6], made[j][7]) < 4 for j in tr.query(c[e].buffer(m[8] + 12))) for e in (0, 1)])
     settle(made)
-    for id0, chain, C, line, tip, open_, s, z, *_ in made:
+    for id0, chain, C, line, tip, open_, s, z, _, _, _, low in made:
         L = line.length; o = 0
         say(f"  tunnel {ways[id0][1].get('name', '')} {ways[id0][1].get('ref', '')}: {L:.0f} m, {z[0]:.0f} - {z.min():.0f} - {z[-1]:.0f} m")
         for k, ((i, r), c) in enumerate(zip(chain, C)):
-            l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0 and open_[0], k == len(chain) - 1 and open_[1]); o += l
-            if r: d, zz, ends = (l - d)[::-1], zz[::-1], ends[::-1]
-            out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], land(min(j for j, _ in chain))), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends)
+            l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0 and open_[0], k == len(chain) - 1 and open_[1]); sunk = (k == 0 and low[0], k == len(chain) - 1 and low[1]); o += l
+            if r: d, zz, ends, sunk = (l - d)[::-1], zz[::-1], ends[::-1], sunk[::-1]
+            out[i] = dict(look=CA.style("lining", min(j for j, _ in chain), ways[id0][1], land(min(j for j, _ in chain))), hz=[(float(a), float(b)) for a, b in zip(d, zz)], open=ends, sunk=sunk)
     return out
 
 

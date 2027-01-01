@@ -58,7 +58,11 @@ bool ADkPolice::Sees(const ADkRoadCar* A, const APawn* Me) const
 }
 void ADkPolice::Report(EWhat W, bool bSeen)
 {
-	if (Jail >= 0) return; Count[W]++; const int32 w = W == Person ? (Count[W] > 2 ? 3 : 2) : 1; if (bSeen || Wanted) { if (Wanted < w) UE_LOG(LogTemp, Display, TEXT("DK police: wanted %d (kind %d)"), w, int32(W)); Wanted = FMath::Max(Wanted, w); Unseen = 0; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (PC) Last = PC->EN(); } else if (Call < 0) Call = W == Person ? 5 : 11; // somebody rings
+	if (Jail >= 0) return; if (auto* Q = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); Q && Q->Pilot.bOn && Q->InCar() && W != Theft)
+	{ // the autopilot is a careful driver whom nobody hunts: an accident is for the insurance, or one comes back to a car that stands and waits
+		UE_LOG(LogTemp, Display, TEXT("DK police: accident on autopilot (kind %d), no chase"), int32(W)); Q->Toast = TEXT("Uheld p\u00e5 autopilot: forsikringen ordner det"); Q->ToastT = 4; return;
+	}
+	Count[W]++; const int32 w = W == Person ? (Count[W] > 2 ? 3 : 2) : 1; if (bSeen || Wanted) { if (Wanted < w) UE_LOG(LogTemp, Display, TEXT("DK police: wanted %d (kind %d)"), w, int32(W)); Wanted = FMath::Max(Wanted, w); Unseen = 0; const auto* PC = Cast<ADkPlayerController>(GetWorld()->GetFirstPlayerController()); if (PC) Last = PC->EN(); } else if (Call < 0) Call = W == Person ? 5 : 11; // somebody rings
 }
 bool ADkPolice::Send(const FVector2D& To, bool bChase)
 { // a patrol car on a road out of sight, heading the way that leads here
@@ -106,11 +110,11 @@ void ADkPolice::Tick(float Dt)
 	if (PC->Traffic->Hits > Hits) { Hits = PC->Traffic->Hits; if (PC->Traffic->HitV > 2.5f) Report(Crash); } if (Car) { if (Car->Knocked < Knocked) Knocked = Car->Knocked; if (Car->Knocked > Knocked + 150) { Knocked = Car->Knocked; Report(House); } }
 	if (Call >= 0 && (Call -= Dt) < 0) { Call = -1; Wanted = FMath::Max(Wanted, Count[Person] > 2 ? 3 : Count[Person] ? 2 : 1); Unseen = 0; Last = P; PC->Toast = TEXT("Nogen har ringet til politiet"); PC->ToastT = 4; UE_LOG(LogTemp, Display, TEXT("DK police: somebody rang, wanted %d"), Wanted); }
 	TArray<ADkRoadCar*> L = Patrols(); L.RemoveAll([](const ADkRoadCar* A) { return A->Edge < 0; }); bSee = false; ADkRoadCar* N = nullptr; double nd = 1e9; for (ADkRoadCar* A : L) { const double d = FVector2D::Distance(A->EN, P); if (d < nd) { nd = d; N = A; } if (!fly && Sees(A, Me)) bSee = true; } for (const FCop& c : Cops) if (c.bSee && !fly) bSee = true;
-	if (Car && bSee && PC->Limit > 0 && !PC->bNoLimit) { const float raw = FMath::Abs(Car->Kmh()), v = raw - FMath::Max(3.f, raw * .03f); if (v > PC->Limit + 1 && (!FastLimit || v / PC->Limit > Fast / FastLimit)) { const bool first = !FastLimit; Fast = v; FastLimit = PC->Limit; if (first) { Report(Speeding, true); PC->Toast = FString::Printf(TEXT("Politiet har m\u00e5lt dig til %.0f km/t"), v); PC->ToastT = 4; for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) { if (G->bSeat) G->Say(TEXT("girl_fast")); break; } } } }
+	if (Car && bSee && !PC->Pilot.bOn && PC->Limit > 0 && !PC->bNoLimit) { const float raw = FMath::Abs(Car->Kmh()), v = raw - FMath::Max(3.f, raw * .03f); if (v > PC->Limit + 1 && (!FastLimit || v / PC->Limit > Fast / FastLimit)) { const bool first = !FastLimit; Fast = v; FastLimit = PC->Limit; if (first) { Report(Speeding, true); PC->Toast = FString::Printf(TEXT("Politiet har m\u00e5lt dig til %.0f km/t"), v); PC->ToastT = 4; for (TActorIterator<ADkGirl> G(GetWorld()); G; ++G) { if (G->bSeat) G->Say(TEXT("girl_fast")); break; } } } }
 	const bool send = (SendT -= Dt) <= 0; if (!Wanted) { if (send) { SendT = L.Num() ? 20 : 6; if (!L.Num() && !fly) if (Send(P, false)) SendT = 45; } return; }
 	// the chase
 	if (bSee) { Unseen = 0; Last = P; } else Unseen += nd < 150 ? Dt * .5f : Dt; /* they look longer when they are near */ if (Unseen > 40) { UE_LOG(LogTemp, Display, TEXT("DK police: lost")); PC->Toast = TEXT("Politiet har mistet dig"); PC->ToastT = 5; Clear(); return; }
-	if (bSee && V.Size() > 8 && nd < 60) bFled = true; const int32 want = Wanted; if (send) { SendT = 3; if (L.Num() < want) { if (Send(Last, true)) Tried = 0; else { Tried = FMath::Min(Tried + 1, 8); SendT = .5f; } } }
+	if (bSee && V.Size() > 8 && nd < 60 && !PC->Pilot.bOn /* it is pulling over */) bFled = true; const int32 want = Wanted; if (send) { SendT = 3; if (L.Num() < want) { if (Send(Last, true)) Tried = 0; else { Tried = FMath::Min(Tried + 1, 8); SendT = .5f; } } }
 	int32 i = 0; for (ADkRoadCar* A : L) { if (A->bOut) continue; A->Hunt(bSee ? P : Last); A->GoalV = bSee ? V : FVector2D::ZeroVector; const double d = FVector2D::Distance(A->EN, A->Goal); if (!A->bFree && bSee && d < 38 && Sees(A, Me)) A->FreeRun(true); else if (A->bFree && (d > 60 || !bSee || A->Block > 1.2f)) A->FreeRun(false); i++; }
 	for (ADkRoadCar* A : PC->Traffic->Cars) if (IsValid(A) && !A->bPolice) { A->bYield = false; for (const ADkRoadCar* q : L) if (FVector2D::Distance(A->EN, q->EN) < 55) A->bYield = true; if (Car && Car->bPolice && Car->bBlue && FVector2D::Distance(A->EN, P) < 60) A->bYield = true; }
 	const bool still = V.Size() < (Car ? 1.2f : 2.2f); Near = N && nd < (Car ? 15 : 9) && still && !fly ? Near + Dt : 0; if (Near > 9 || bGrab) Stopped(PC); /* the officers are normally there before that */

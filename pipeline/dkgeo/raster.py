@@ -4,7 +4,7 @@ import numpy as np
 import shapely
 import shapely.ops
 from PIL import Image, ImageDraw
-from scipy import ndimage as ndi
+from scipy import ndimage as ndi, spatial
 from concurrent.futures import ThreadPoolExecutor
 from .region import TO_LL
 from .fetch import dem_file
@@ -95,6 +95,22 @@ def dig(grid, hgt, tubes):
         q = np.asarray(line.coords)[:, :2]
         for m, o, n in ((ends[0], q[0], q[1]), (ends[1], q[-1], q[-2])):
             u = (o - n) / max(.1, math.dist(o, n)); m and (lambda f: out.__setitem__(f, np.minimum(out, hgt)[f]))(grid.mask([shapely.LineString([o + u * 40, o - u * 4]).buffer(w / 2 + 1.6, cap_style="flat")]))
+    lane = getattr(grid, "lane", None); grid.free = []
+    if lane is not None: out = np.where(lane, np.minimum(out, hgt), out)
+    for line, w, hz, ends in tubes:   # where an open way down lies against a tube, the tube stands free: ground that falls from its lid to the lane would pass right through it
+        b = line.buffer(w / 2 + 2.6, cap_style="flat"); x0, y0, x1, y1 = b.bounds; (cx0, cx1), (cy0, cy1) = [np.sort(v) for v in grid.px(np.array([x0, x1]), np.array([y0, y1]))]; i0, i1, j0, j1 = max(0, int(cy0)), min(grid.h, int(cy1) + 2), max(0, int(cx0)), min(grid.w, int(cx1) + 2); L = line.length
+        if i1 <= i0 or j1 <= j0: continue
+        v = out[i0:i1, j0:j1]; I, J = np.nonzero(grid.mask([b])[i0:i1, j0:j1])
+        if not len(I): continue
+        P = shapely.points(grid.x0 + (J + j0) * RES, grid.y0 + (I + i0) * RES); s = shapely.line_locate_point(line, P); d = shapely.distance(P, line); z = np.interp(s, *np.array(hz).T); g = v[I, J]; far = ((s > 9) | (not ends[0])) & ((s < L - 9) | (not ends[1])); n = (s // 2).astype(int)
+        free = np.zeros(int(L // 2) + 3, bool); free[n[far & (g < z + 5) & (d < w / 2 + .7)]] = True
+        if not free.any(): continue
+        free = ndi.binary_dilation(ndi.binary_closing(np.pad(free, 4), iterations=3)[4:-4]); k = far & free[n] & ((g > z + 5) | (d < w / 2 + .7)); v[I[k], J[k]] = np.minimum(g[k], z[k] - .12)
+        t = np.flatnonzero(np.diff(np.concatenate([[0], free.astype(int), [0]])))   # the stretches: where they begin and end, in pieces of 2 m
+        for a, b in zip(t[::2] * 2., t[1::2] * 2.):   # no ground where it climbs back onto the lid, across the tube, and no paving on it either
+            for e in (a, b):
+                if 4 < e < L - 4: q = far & (np.abs(s - e) < 3.2) & (d < w / 2 + .7); hole[i0:i1, j0:j1][I[q], J[q]] = True
+            grid.free.append(shapely.ops.substring(line, max(0, a - 5), min(L, b + 5)).buffer(w / 2 + 1.2, cap_style="flat"))
     return out, hole
 
 
@@ -225,7 +241,7 @@ def below(lines, S, Z, verts, decks, stop, reach=110, fall=.05, most=6.):
     return n
 
 
-def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=()):
+def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=(), sunk={}):
     """Flatten terrain across each carriageway to a smoothed longitudinal profile. gaps: the ends of bridges, mouths: of tunnels, decks: bridges, (line, width)."""
     if not roads: return dtm.astype(np.float32)   # a small island
     num = np.zeros(dtm.size); den = np.zeros(dtm.size); near = np.full(dtm.size, np.inf, np.float32)
@@ -237,6 +253,7 @@ def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=()):
         C.append(c); Z.append(np.array(grid.sample(dtm, c[:, 0], c[:, 1]), dtype=float))
     if gaps: print("  %d roads mended towards bridges" % approaches(C, Z, gaps))
     if mouths: print("  %d roads mended towards tunnels" % approaches(C, Z, mouths, -1))
+    if sunk: sink(C, Z, mouths, sunk)
     if decks: print("  %d places where a road passes under a bridge made even" % below(C, S, Z, V, decks, set(gaps) | set(mouths)))
     for r, c, z in zip(roads, C, Z): acc.append((c, ndi.gaussian_filter1d(z, 7, mode="nearest"), width(r.t) / 2))
     P = np.concatenate([a[0] for a in acc]); Z = np.concatenate([a[1] for a in acc]); HW = np.concatenate([np.full(len(a[1]), a[2]) for a in acc])
@@ -253,33 +270,58 @@ def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=()):
     return trenches(grid, out, acc, mouths) if mouths else out
 
 
-def trenches(grid, hgt, acc, mouths, far=150):
-    """A way down to a tunnel close beside a street at ground level: inside its own lane only its own height counts, so that the
-    slope up to the street stands beside the lane and not in it. acc: [(points about 1 m apart, heights, half width)]."""
-    key = lambda c: (round(c[0], 1), round(c[1], 1)); at = {}; P = []; H = []; W = []; F = []
-    for i, (c, _, _) in enumerate(acc):
+def outward(lines, mouths, far):
+    """The road that leads away from each mouth, over several ways if they are short: (mouth, [(way, order of its points, metres from the mouth)])."""
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); at = {}
+    for i, c in enumerate(lines):
         for e in (0, -1): at.setdefault(key(c[e]), []).append((i, e))
     for g in mouths:
         for i, e in at.get(g, []):
-            used = {i}; s = 0.
+            used = {i}; s = 0.; way = []
             while True:
-                o = slice(None) if e == 0 else slice(None, None, -1); c, z, hw = acc[i][0][o], acc[i][1][o], acc[i][2]; d = s + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); k = d < far
-                P.append(c[k]); H.append(z[k]); W.append(np.full(k.sum(), hw)); F.append(np.clip((far - d[k]) / 40, 0, 1)); s = d[-1]; end = key(c[-1])
+                o = np.arange(len(lines[i])) if e == 0 else np.arange(len(lines[i]))[::-1]; c = lines[i][o]; d = s + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); way.append((i, o, d)); s = d[-1]; end = key(c[-1])
                 if s > far or end in mouths: break
                 q = c[-1] - c[max(0, len(c) - 6)]; q = q / max(np.hypot(*q), .01); nx = []
                 for j, f in at.get(end, []):
                     if j in used: continue
-                    b = acc[j][0] if f == 0 else acc[j][0][::-1]; r = b[min(5, len(b) - 1)] - b[0]; nx.append((float(q @ r) / max(np.hypot(*r), .01), j, f))
+                    b = lines[j] if f == 0 else lines[j][::-1]; r = b[min(5, len(b) - 1)] - b[0]; nx.append((float(q @ r) / max(np.hypot(*r), .01), j, f))
                 if not nx or max(nx)[0] < .8: break
                 _, i, e = max(nx); used.add(i)
-    if not P: return hgt
-    P, H, W, F = np.concatenate(P), np.concatenate(H), np.concatenate(W), np.concatenate(F); cx, cy = grid.px(P[:, 0], P[:, 1]); ix, iy = np.rint(cx).astype(int), np.rint(cy).astype(int); R = int(np.ceil((W.max() + 1.3) / RES)) + 1; K = []; D = []; I = []
-    for dy in range(-R, R + 1):
-        for dx in range(-R, R + 1):
-            x, y = ix + dx, iy + dy; d = np.hypot(x - cx, y - cy) * RES; ok = (x >= 0) & (y >= 0) & (x < grid.w) & (y < grid.h) & (d < W + 1.3); K.append(y[ok] * grid.w + x[ok]); D.append(d[ok]); I.append(np.nonzero(ok)[0])
-    K, D, I = np.concatenate(K), np.concatenate(D), np.concatenate(I); cell, K = np.unique(K, return_inverse=True); lo = np.full(len(cell), np.inf); np.minimum.at(lo, K, D); w = np.exp(lo[K] ** 2 - D ** 2); t = np.bincount(K, w); z = np.bincount(K, w * H[I]) / t; f = np.bincount(K, w * F[I]) / t
-    out = hgt.copy().ravel(); out[cell] = out[cell] * (1 - f) + z * f; print("  ways down to %d tunnels: up to %.1f m of slope taken out of the lane" % (len(mouths), np.abs(out[cell] - hgt.ravel()[cell]).max())); return out.reshape(hgt.shape).astype(np.float32)
+            yield g, way
 
+
+def sink(lines, Z, mouths, sunk, far=90):
+    """A mouth beside another tube has to lie as deep as that one: the road outside is led down to it. sunk: {mouth: height}."""
+    for g, way in outward(lines, mouths, far):
+        if g not in sunk: continue
+        drop = float(Z[way[0][0]][way[0][1][0]]) - sunk[g]; L = min(far, way[-1][2][-1])
+        if drop < .1 or L < 15: continue
+        for i, o, d in way: t = np.clip(1 - d / L, 0, 1); Z[i][o] -= drop * t * t * (3 - 2 * t)
+
+
+def trenches(grid, hgt, acc, mouths, far=150):
+    """A way down to a tunnel close beside a street at ground level: inside its own lane only its own height counts, so that the
+    slope up to the street stands beside the lane and not in it. acc: [(points about 1 m apart, heights, half width)]."""
+    P = []; H = []; W = []; F = []; own = set()
+    for g, way in outward([a[0] for a in acc], mouths, far):
+        for i, o, d in way: k = d < far; c, z = acc[i][0][o][k], acc[i][1][o][k]; own.add(i); P.append(c); H.append(z); W.append(np.full(len(c), acc[i][2])); F.append(np.clip((far - d[k]) / 40, 0, 1))
+        i, o, _ = way[0]; c = acc[i][0][o]
+        if len(c) > 1: u = (c[0] - c[1]) / max(.1, np.hypot(*(c[0] - c[1]))); P.append(c[0] + u * np.arange(1, 5)[:, None]); H.append(np.full(4, acc[i][1][o[0]])); W.append(np.full(4, acc[i][2])); F.append(np.ones(4))   # a little way in
+    if not P: return hgt
+    P, H, W, F = np.concatenate(P), np.concatenate(H), np.concatenate(W), np.concatenate(F); O = np.concatenate([a[0] for i, a in enumerate(acc) if i not in own] or [np.zeros((0, 2))]); OW = np.concatenate([np.full(len(a[0]), a[2]) for i, a in enumerate(acc) if i not in own] or [np.zeros(0)])
+    def cells(P, W, more):
+        cx, cy = grid.px(P[:, 0], P[:, 1]); ix, iy = np.rint(cx).astype(int), np.rint(cy).astype(int); R = int(np.ceil((W.max() + more) / RES)) + 1; K = []; D = []; I = []
+        for dy in range(-R, R + 1):
+            for dx in range(-R, R + 1):
+                x, y = ix + dx, iy + dy; d = np.hypot(x - cx, y - cy) * RES; ok = (x >= 0) & (y >= 0) & (x < grid.w) & (y < grid.h) & (d < W + more); K.append(y[ok] * grid.w + x[ok]); D.append(d[ok]); I.append(np.nonzero(ok)[0])
+        return np.concatenate(K), np.concatenate(D), np.concatenate(I)
+    K, D, I = cells(P, W, 2.6); cell, K = np.unique(K, return_inverse=True); lo = np.full(len(cell), np.inf); np.minimum.at(lo, K, D); edge = np.full(len(cell), np.inf); np.minimum.at(edge, K, D - W[I]); other = np.full(len(cell), np.inf)
+    if len(O):   # cells of 2 m: a lane is only flat to its edge if the next cells are too, unless they are well inside the other street, which is wider and gives way
+        near = spatial.cKDTree(P).query(O, distance_upper_bound=25)[0] < 25
+        if near.any(): k, d, i = cells(O[near], OW[near], 2.6); q = np.searchsorted(cell, k); ok = (q < len(cell)) & (cell[np.minimum(q, len(cell) - 1)] == k); np.minimum.at(other, q[ok], (d - OW[near][i])[ok])
+    w = np.exp(lo[K] ** 2 - D ** 2); t = np.bincount(K, w); z = np.bincount(K, w * H[I]) / t; f = np.bincount(K, w * F[I]) / t * ((edge < 1.3) | (edge < other + 1.4))
+    lane = np.zeros(hgt.size, bool); lane[cell[(edge < 1.3) & (f > 0)]] = True; grid.lane = lane.reshape(hgt.shape)   # never covered again, see dig
+    out = hgt.copy().ravel(); out[cell] = out[cell] * (1 - f) + z * f; return out.reshape(hgt.shape).astype(np.float32)
 
 def leads(grid, hgt, lines, ends):
     """Height of the streets and tracks that lead to a bridge, where they meet it. What lies beside or below the end of the bridge

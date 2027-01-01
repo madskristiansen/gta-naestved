@@ -86,6 +86,16 @@ void FDkNav::Add(const FDkNavPart& N)
 	for (const FDkEdge& e : N.Edges) { const int32 i = Edges.Add(e); Edges[i].A = At[e.A]; Edges[i].B = At[e.B]; Put(i); } Mend(TArray<int32>(At), At); for (int32 n : At) { const bool far = OutFar.IsValidIndex(n) && OutFar[n].Num(); /* a junction of the main roads of the large map: from there one gets everywhere, also when home is 800 km away and nothing between is here */ if (Fw[n] || far) F.Add(n); if (Bw[n] || far) B.Add(n); } Grow(F, false); Grow(B, true); Flags(); Places.Append(N.Places); Version++;
 }
 
+bool FDkNav::NoFoot(int32 Edge) const
+{
+	if (!Edges.IsValidIndex(Edge)) return true; const FDkEdge& E0 = Edges[Edge]; if (E0.Fast()) return true; auto Larger = [](const FDkEdge& E) { return E.Cls.StartsWith(TEXT("primary")) || E.Cls.StartsWith(TEXT("secondary")) || E.Cls.StartsWith(TEXT("tertiary")); }; if (!Larger(E0)) return false;
+	TArray<int32, TInlineAllocator<16>> Seen; Seen.Add(Edge); float tube = 0; for (int32 k = 0; k < Seen.Num() && Seen.Num() < 14; k++)
+	{
+		const FDkEdge& E = Edges[Seen[k]]; if (E.bTunnel) { tube += E.Len; if (tube > 60) return true; } if (E0.Name.IsEmpty() || k > 0 && !E.bTunnel && E.Len > 250) continue;
+		for (int32 n : { E.A, E.B }) for (const auto* L : { &Out, &In }) if (L->IsValidIndex(n)) for (int32 e : (*L)[n]) { const FDkEdge& Q = Edges[e]; if ((Q.bTunnel || E0.OneWay && Q.OneWay || E0.bTunnel) && Q.Name == E0.Name && Larger(Q)) Seen.AddUnique(e); }
+	}
+	return false;
+}
 bool FDkNav::Tunnel(const FVector2D& P, double Z) const
 {
 	TArray<int32> C; EdgesNear(P, 12, C); for (int32 e : C) { const FDkEdge& E = Edges[e]; if (!E.bTunnel || E.Deck.Num() < 2) continue; double l = 0, b = 1e18, at = 0; for (int32 k = 0; k + 1 < E.P.Num(); k++) { const FVector2D q = FMath::ClosestPointOnSegment2D(P, E.P[k], E.P[k + 1]); if ((q - P).Size() < b) { b = (q - P).Size(); at = l + (q - E.P[k]).Size(); } l += (E.P[k + 1] - E.P[k]).Size(); } if (b > E.Width / 2 + 1.5) continue;

@@ -52,7 +52,7 @@ def prep(reg):
     vis = [r for r in ground if R.CLASSES[r.t["highway"]][3] or r.t["highway"] in ("pedestrian", "cycleway")]
     allrail = [f for f in feats if f.kind == "line" and f.t.get("railway") == "rail" and f.t.get("tunnel") != "yes"]; isb = lambda f: f.t.get("bridge") not in (None, "no")
     spans = bridges + [f for f in allrail if isb(f)]; decks = [(r.g, R.width(r.t) if "highway" in r.t else 3.6) for r in spans];
-    hgt = T.condition_roads(grid, bed, vis, R.width, {(round(c[0], 1), round(c[1], 1)) for r in bridges if R.CLASSES[r.t["highway"]][3] for c in (r.g.coords[0], r.g.coords[-1])}, {(round(f.g.coords[e][0], 1), round(f.g.coords[e][1], 1)) for f in feats if f.kind == "line" and "highway" in f.t and f.id in getattr(reg, "bore", {}) for e in (0, -1) if reg.bore[f.id]["open"][e]}, decks); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
+    hgt = T.condition_roads(grid, bed, vis, R.width, {(round(c[0], 1), round(c[1], 1)) for r in bridges if R.CLASSES[r.t["highway"]][3] for c in (r.g.coords[0], r.g.coords[-1])}, {(round(f.g.coords[e][0], 1), round(f.g.coords[e][1], 1)) for f in feats if f.kind == "line" and "highway" in f.t and f.id in getattr(reg, "bore", {}) for e in (0, -1) if reg.bore[f.id]["open"][e]}, decks, {(round(f.g.coords[-e][0], 1), round(f.g.coords[-e][1], 1)): reg.bore[f.id]["hz"][-e][1] for f in feats if f.kind == "line" and "highway" in f.t and f.id in getattr(reg, "bore", {}) for e in (0, 1) if reg.bore[f.id].get("sunk", (0, 0))[e]}); hgt = np.where(wmask, bed, hgt); log(t0, "roads conditioned into terrain")
     ends, inner = T.bridge_ends(grid, hgt, decks, reg.known, [r.g for r in ground] + [f.g for f in allrail if not isb(f)])
     foot = ("footway", "path", "cycleway", "steps", "pedestrian", "bridleway"); high = T.lift_low(grid, hgt, decks, ends, [r.t.get("highway") in foot for r in spans], [(r.g, R.width(r.t)) for r in ground if r.t["highway"] not in foot]); high.update({i: reg.high[f.id] for i, f in enumerate(spans) if f.id in reg.high}); lay = [i for i in range(len(decks)) if i not in high]
     hgt, nu = T.clear_bridges(grid, hgt, [decks[i] for i in lay], [ends[i] for i in lay], inner, [(f.g, 2.4) for f in allrail if not isb(f)] + [(r.g, R.width(r.t) / 2 + .8) for r in ground]); hgt = np.where(wmask, np.minimum(hgt, bed), hgt); log(t0, len(decks), "bridge spans,", nu, "crossings kept level beneath them")
@@ -266,7 +266,15 @@ def prep(reg):
         z = []
         for i, f in way.items():
             q = np.asarray(f.g.coords)[:, :2]; z += [LineString([o, o - (o - n) / max(.1, math.dist(o, n)) * 9]).buffer(R.width(f.t) / 2 + 1.8, cap_style="flat") for m, o, n in ((reg.bore[i]["open"][0], q[0], q[1]), (reg.bore[i]["open"][1], q[-1], q[-2])) if m]
-        z = unary_union(z); shapely.prepare(z); surf = [[g.difference(z) if z.intersects(g) else g for g in l] for l in surf]
+        gate = {(round(f.g.coords[-e][0], 1), round(f.g.coords[-e][1], 1)) for i, f in way.items() for e in (0, 1) if reg.bore[i]["open"][e]}; L = [r for r in ground if R.CLASSES[r.t["highway"]][3]]
+        for _, run in T.outward([np.asarray(r.g.coords)[:, :2] for r in L], gate, 120):   # a pavement or street beside a way down hangs over the slope, and its edge would stick into the lane
+            for i, o_, d_ in run:
+                g = L[i].g; w = R.width(L[i].t) / 2; s = np.arange(0, g.length - 2, 2.); s = s[d_[0] + (s if o_[0] == 0 else g.length - s) < 120]; a, b = (np.array([g.interpolate(v).coords[0][:2] for v in q]) for q in (s, s + 2)) if len(s) else (np.zeros((0, 2)),) * 2
+                if not len(s): continue
+                u = (b - a) / np.maximum(.1, np.hypot(*(b - a).T))[:, None]; n = np.column_stack([-u[:, 1], u[:, 0]]); m = (a + b) / 2; h0 = grid.sample(hgt, m[:, 0], m[:, 1])
+                for sd in (-1, 1):
+                    q = m + n * sd * (w + 2.6); up = grid.sample(hgt, q[:, 0], q[:, 1]) > h0 + .8; z += [Polygon([a_ + n_ * sd * (w + .25) - u_ * .3, b_ + n_ * sd * (w + .25) + u_ * .3, b_ + n_ * sd * (w + 2.5) + u_ * .3, a_ + n_ * sd * (w + 2.5) - u_ * .3]) for a_, b_, n_, u_ in zip(a[up], b[up], n[up], u[up])]
+        z = unary_union(z + grid.free); shapely.prepare(z); surf = [[g.difference(z) if z.intersects(g) else g for g in l] for l in surf]
     pickle.dump(dict(surf=surf, med=med, wat=polys(wat.buffer(1.5).intersection(bx)), blds=blds, lin=lin, props=props, marks=marks), open(c / "prep.pkl", "wb"), protocol=5)
     log(t0, "prep done")
 
