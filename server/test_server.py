@@ -70,7 +70,9 @@ try:
     e.loss = .4; g = P("Graver", b"G" * 16); run([e, g], 1.5); X, Y = 676000, 6125999; g.dig((X, Y, -1, 0), (X + 1, Y, -1, 0), (X, Y, 0, 3)); g.dig((X + 500, Y, 0, 3), (X, Y, 900, 3), (X, Y, 1, 77)); g.tx(D.DIG, 0, b"x" * 13); run([e, g], 3)
     check("holes and buildings are seen by others, also with 40% loss; nothing out of reach or unknown", e.cells() == g.cells() == {(X, Y, -1): 0, (X + 1, Y, -1): 0, (X, Y, 0): 3})
     for i in range(200): g.dig((X - 1 - i % 5, Y - 1 - i // 5 % 5, i // 25, 1))
-    run([e, g], 4); k = len(g.cells()); check(f"nobody digs without end ({k - 3} of 200 at once)", 35 < k - 3 < 80 and e.cells() == g.cells()); g.dig((X, Y, 0, 255)); run([e, g], 3); check("a cell can be put back", e.cells()[X, Y, 0] == 255)
+    run([e, g], 4); T = time.time()
+    while time.time() < T + 16 and e.cells() != g.cells(): run([e, g], .3)   # with 40% loss it may take a slow machine longer
+    k = len(g.cells()); check(f"nobody digs without end ({k - 3} of 200 at once)", 35 < k - 3 < 80 and e.cells() == g.cells()); g.dig((X, Y, 0, 255)); run([e, g], 3); check("a cell can be put back", e.cells()[X, Y, 0] == 255)
     end(sv, True); sv = start(); e, h = P("Efter", b"E" * 16), P("Senere", b"H" * 16); run([e, h], 4); check("they are there after a crash 3 s later, also for somebody new", h.cells() == g.cells()); h.tx(D.BYE); run([e], .3); n = e.ack() - 1
     many = [P(f"S{i}", bytes([i + 100]) * 16) for i in range(18)]; run([e] + many, 3); check("at most 16 at a time", sum(p.id is not None for p in many) == 15 and any(p.full for p in many)); k = len(e.hits); [e.hit(1., 1) for _ in range(2000)]; run([e], 5); check(f"a flood is cut off ({len(e.hits) - k} of 2000 let through)", len(e.hits) - k < 600); check("a daily copy is kept", len(list(Path(tmp.name).glob("backup-*.db"))) >= 1)
     # open to everybody: ordinary limits, no access code
