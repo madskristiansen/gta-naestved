@@ -81,6 +81,12 @@ void FDkPilot::Drive(ADkPlayerController* PC, ADkCar* C, float Dt)
 			const FVector2D q = t.P + t.V * s; const double L = v * s; if (L > reach) break; if (v * s < 2.5 && v > 1.5) continue; /* already out there: get across */ FVector2D d; const FVector2D w = Way(L + nose, off, &d); if (FMath::Abs(t.V.GetSafeNormal() | d) > .8 || (w - q).Size() > t.R + 1.9 || ((t.P - P) | F) < 1) continue; if (Creep <= 0) { const double g = FMath::Max(0., L - 5.); if (g < Gap) { Gap = g; ahead = 0; fixed = false; bYield = true; } } break;
 		}
 	}
+	// whoever stands right before the bonnet: in a bend the way leads past them, but the car itself does not
+	if (Tr && Back <= 0) for (const auto& t : Tr->Things) if (t.R < 1 && t.Level(C->GetActorLocation().Z)) for (double s = 0; s < 1.3; s += .4)
+	{
+		const FVector2D d = t.P + t.V * s - P; const double x = d | F, y = d.X * F.Y - d.Y * F.X; if (x < nose * .6 || x > nose + 1.6 + v * .7 || FMath::Abs(y) > half + t.R + .35) continue;
+		const double g = FMath::Max(0., x - nose - t.R - .5); if (g < Gap) { Gap = g; ahead = 0; fixed = t.V.Size() < .4; bYield = false; } break;
+	}
 	// a roundabout: whoever is in it goes first
 	Ring -= v * Dt; if ((RingT -= Dt) < 0) { RingT = .3f; Ring = 1e4f; auto Is = [&](double L) { FVector2D d; const FVector2D q = Point(P, L, &d); const int32 r = W->Nav.Nearest(q, d, 3, true, false); return r >= 0 && W->Nav.Edges[r].bRoundabout; }; if (!Is(.01)) for (double L = 2; L < 45; L += 1.5) if (Is(L)) { Ring = L; break; } }
 	if (Ring < 45)
