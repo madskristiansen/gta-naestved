@@ -241,6 +241,60 @@ def spans(bridge, sail):
     return known, high, tracks
 
 
+def settle(made):
+    """Tubes that meet under ground get their floors together: as they were wished, but one floor while they are side by side
+    after a fork, the mouths kept, and no steeper than 9 % where the distance allows it. made: [.., line, tips, open, metres, heights, half width, highest floor with ground above it]"""
+    at = defaultdict(list); group = list(range(len(made)))
+    def top(i):
+        while group[i] != i: i = group[i]
+        return i
+    for i, m in enumerate(made):
+        for e in (0, 1):
+            if not m[5][e]: at[m[4][e]].append((i, e)); group[top(i)] = top(at[m[4][e]][0][0])
+    sets = defaultdict(list)
+    for i in range(len(made)): sets[top(i)].append(i)
+    for S in sets.values():
+        if len(S) < 2: continue
+        X = {i: np.linspace(0, made[i][3].length, max(3, int(made[i][3].length / 4) + 1)) for i in S}; o = dict(zip(S, np.cumsum([0] + [len(X[i]) for i in S]))); n = sum(len(x) for x in X.values()); want = np.concatenate([np.interp(X[i], made[i][6], made[i][7]) for i in S])
+        row, col, val, rhs = [], [], [], []; r = 0
+        def eq(w, b, *t):   # one equation: the sum of factor * height is b
+            nonlocal r
+            for a, f in t: row.append(r); col.append(a); val.append(f * w)
+            rhs.append(b * w); r += 1
+        tree = STRtree([made[i][3] for i in S]); tie = []
+        for i in S:
+            line, w, x, L = made[i][3], made[i][8], X[i], made[i][3].length; m = len(x)
+            for k in range(1, m - 1): eq(2, 0, (o[i] + k - 1, 1), (o[i] + k, -2), (o[i] + k + 1, 1))
+            for e in (0, 1):
+                a = o[i] + (m - 1) * e
+                if made[i][5][e]: eq(300, want[a], (a, 1)); continue
+                j, f = at[made[i][4][e]][0]; b = o[j] + (len(X[j]) - 1) * f
+                if a != b: eq(300, 0, (a, 1), (b, -1))
+                for k in (range(m - 2, 0, -1) if e else range(1, m - 1)):   # away from the fork until nothing is beside it any more
+                    if made[i][5][1 - e] and abs(x[k] - L * e) > L * .7: break
+                    c = line.interpolate(x[k]); near = []
+                    for j in (S[q] for q in tree.query(c.buffer(w + 12))):
+                        if j == i: continue
+                        d, v = made[j][3].distance(c), made[j][3].project(c)
+                        if d < w + made[j][8] + 1 and .05 < v < made[j][3].length - .05: near.append((d, j, v))
+                    if not near:
+                        if abs(x[k] - L * e) < 9: continue
+                        break
+                    for d, j, v in near: u = v / (X[j][1]); q = min(len(X[j]) - 2, int(u)); tie.append((o[i] + k, o[j] + q, u - q))
+        for a, b, u in set(tie): eq(250, 0, (a, 1), (b, u - 1), (b + 1, -u))
+        for a in range(n): eq(.06, want[a], (a, 1))
+        lid = np.concatenate([np.where((X[i] < 12) & made[i][5][0] | (X[i] > made[i][3].length - 12) & made[i][5][1], 1e6, np.interp(X[i], made[i][10], made[i][9]) + .5) for i in S])
+        from scipy.sparse import csr_matrix, diags; from scipy.sparse.linalg import spsolve
+        A = csr_matrix((val, (row, col)), (r, n)); B_ = np.array(rhs); pair = np.concatenate([o[i] + np.arange(len(X[i]) - 1) for i in S]); step = np.concatenate([np.diff(X[i]) for i in S]); N = A.T @ A; y = spsolve(N.tocsc(), A.T @ B_); over = np.zeros(n); hard = np.zeros(len(pair)); aim = np.zeros(len(pair))
+        for _ in range(25):   # what is too steep is pulled at, harder every time
+            g = (y[pair + 1] - y[pair]) / step; bad = np.abs(g) > .09
+            high = y > lid + .1
+            if not (np.abs(g) > .095).any() and not high.any(): break
+            over = np.where(high, np.minimum(over * 1.5 + .2, 2), over)
+            hard = np.where(bad, np.minimum(hard * 1.6 + 1, 70), hard); aim = np.where(bad, np.sign(g) * .088 * step, aim); k = np.flatnonzero(hard); q = np.arange(len(k)); G = csr_matrix((np.r_[hard[k], -hard[k]], (np.r_[q, q], np.r_[pair[k] + 1, pair[k]])), (len(k), n)); y = spsolve((N + G.T @ G + diags(over ** 2)).tocsc(), A.T @ B_ + G.T @ (hard[k] * aim[k]) + over ** 2 * np.minimum(lid, 1e5))
+        for i in S: made[i][6], made[i][7] = X[i], y[o[i]:o[i] + len(X[i])]
+
+
 def bores(main):
     """Floors of the tunnels on main roads: {way: dict(hz=[(metres, height)], open=(portal at the start, at the end))}. Down
     from the ground at the portals, at most 5.5 %, until there is room for the tube under the ground or the bottom of the sea."""
@@ -263,17 +317,35 @@ def bores(main):
     for _, _, _, line, tip, open_ in todo:
         for e in (0, 1):
             if not open_[e] and tip[e] not in deep: g = down(line.interpolate(e * line.length)); deep[tip[e]] = -13. if g < .7 else g - 6.8
-    mouth = lambda line, e: min(down(line.interpolate(abs(e * line.length - v))) for v in (0, 1))
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); gate = {key(l.coords[-e]): None for _, _, _, l, _, op in todo for e in (0, 1) if op[e]}   # the road outside is led down to the mouth, as raster.condition_roads does in the block
+    if gate:
+        xy = [en(w[3]) for w in main if w[0] not in ways and len(w[3]) > 1 and w[1].get("bridge") in (None, "no")]; near = STRtree([Point(k) for k in gate]); xy = [c for c in xy if len(near.query(LineString(c), "dwithin", 90))]
+        P_ = [np.array([LineString(c).interpolate(v).coords[0][:2] for v in np.linspace(0, LineString(c).length, max(2, int(LineString(c).length) + 1))]) for c in xy]; Z_ = [np.array([dem_at(TO_LL.transform(*q)) for q in c]) for c in P_]; T.approaches(P_, Z_, gate, -1)
+        for c, z in zip(P_, Z_):
+            z = T.ndi.gaussian_filter1d(z, 7, mode="nearest")
+            for e in (0, -1):
+                if key(c[e]) in gate: k = key(c[e]); v = float(z[min(3, len(z) - 1) if e == 0 else max(-4, -len(z))]); gate[k] = v if gate[k] is None else min(gate[k], v)
+    def mouth(line, e):
+        v = gate.get(key(line.coords[-e])); return v if v is not None else min(down(line.interpolate(abs(e * line.length - d))) for d in (0, 1))
     for _ in range(12 if deep else 0):   # as deep as the tube needs, but no steeper than 8 % from the mouths; the ground is brought up over what is left
         for _, _, _, line, tip, open_ in todo:
             for e in (0, 1):
                 if not open_[e]: deep[tip[e]] = max(deep[tip[e]], (mouth(line, 1 - e) if open_[1 - e] else deep[tip[1 - e]]) - .08 * line.length)
+    made = []
     for id0, chain, C, line, tip, open_ in todo:
         L = line.length
         if L < (60 if all(open_) else 3): continue
-        p = lambda q: down(line.interpolate(q)); za, zb = [mouth(line, e) if open_[e] else deep[tip[e]] for e in (0, 1)]; s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s]); k_ = max(.055, abs(zb - za) / L * 1.02)
-        room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - k_ * s, zb - k_ * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb; o = 0
-        say(f"  tunnel {ways[id0][1].get('name', '')} {ways[id0][1].get('ref', '')}: {L:.0f} m, {za:.0f} - {z.min():.0f} - {zb:.0f} m")
+        wide = R.width(ways[id0][1]) / 2 + 2
+        def p(q):   # the lowest ground over the whole width: where a ramp comes up beside the tube or across it, the roof must not stand in the ramp
+            a, b = line.interpolate(max(0, q - 1)), line.interpolate(min(L, q + 1)); c = line.interpolate(q); g = down(c); u = np.array([a.y - b.y, b.x - a.x]) / max(.1, math.hypot(b.x - a.x, b.y - a.y)) * wide
+            return g if g < .7 else min([g, *(h for v in (-1, -.5, .5, 1) if (h := down(Point(c.x + u[0] * v, c.y + u[1] * v))) >= .7)])
+        za, zb = [mouth(line, e) if open_[e] else deep[tip[e]] for e in (0, 1)]; s = np.linspace(0, L, max(5, int(L / 10))); g = np.array([p(q) for q in s]); k_ = max(.055, abs(zb - za) / L * 1.02)
+        room = np.where(g < .7, -13., g - 6.8); room[[0, -1]] = za, zb; want = np.minimum(za + (zb - za) * s / L, T.ndi.minimum_filter1d(room, 5)); z = np.maximum(want, np.maximum(za - k_ * s, zb - k_ * (L - s))); z = T.ndi.gaussian_filter1d(z, 3, mode="nearest"); z[0], z[-1] = za, zb
+        made.append([id0, chain, C, line, tip, open_, s, z, wide - 2, room, s])
+    settle(made)
+    for id0, chain, C, line, tip, open_, s, z, *_ in made:
+        L = line.length; o = 0
+        say(f"  tunnel {ways[id0][1].get('name', '')} {ways[id0][1].get('ref', '')}: {L:.0f} m, {z[0]:.0f} - {z.min():.0f} - {z[-1]:.0f} m")
         for k, ((i, r), c) in enumerate(zip(chain, C)):
             l = LineString(c).length; q = np.unique(np.concatenate([[o], s[(s > o + 1) & (s < o + l - 1)], [o + l]])); zz = np.interp(q, s, z); d = q - o; ends = (k == 0 and open_[0], k == len(chain) - 1 and open_[1]); o += l
             if r: d, zz, ends = (l - d)[::-1], zz[::-1], ends[::-1]

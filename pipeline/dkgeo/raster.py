@@ -249,8 +249,36 @@ def condition_roads(grid, dtm, roads, width, gaps=(), mouths=(), decks=()):
             num += np.bincount(k, w * Z[ok], dtm.size); den += np.bincount(k, w, dtm.size)
             np.minimum.at(near, k, (d[ok] - HW[ok]).astype(np.float32))
     a = np.clip((3.5 - near) / 2.5, 0, 1).reshape(dtm.shape); a = a * a * (3 - 2 * a)
-    zr = np.where(den > 0, num / np.maximum(den, 1e-12), 0).reshape(dtm.shape)
-    return (dtm * (1 - a) + zr * a).astype(np.float32)
+    zr = np.where(den > 0, num / np.maximum(den, 1e-12), 0).reshape(dtm.shape); out = (dtm * (1 - a) + zr * a).astype(np.float32)
+    return trenches(grid, out, acc, mouths) if mouths else out
+
+
+def trenches(grid, hgt, acc, mouths, far=150):
+    """A way down to a tunnel close beside a street at ground level: inside its own lane only its own height counts, so that the
+    slope up to the street stands beside the lane and not in it. acc: [(points about 1 m apart, heights, half width)]."""
+    key = lambda c: (round(c[0], 1), round(c[1], 1)); at = {}; P = []; H = []; W = []; F = []
+    for i, (c, _, _) in enumerate(acc):
+        for e in (0, -1): at.setdefault(key(c[e]), []).append((i, e))
+    for g in mouths:
+        for i, e in at.get(g, []):
+            used = {i}; s = 0.
+            while True:
+                o = slice(None) if e == 0 else slice(None, None, -1); c, z, hw = acc[i][0][o], acc[i][1][o], acc[i][2]; d = s + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(c, axis=0).T))]); k = d < far
+                P.append(c[k]); H.append(z[k]); W.append(np.full(k.sum(), hw)); F.append(np.clip((far - d[k]) / 40, 0, 1)); s = d[-1]; end = key(c[-1])
+                if s > far or end in mouths: break
+                q = c[-1] - c[max(0, len(c) - 6)]; q = q / max(np.hypot(*q), .01); nx = []
+                for j, f in at.get(end, []):
+                    if j in used: continue
+                    b = acc[j][0] if f == 0 else acc[j][0][::-1]; r = b[min(5, len(b) - 1)] - b[0]; nx.append((float(q @ r) / max(np.hypot(*r), .01), j, f))
+                if not nx or max(nx)[0] < .8: break
+                _, i, e = max(nx); used.add(i)
+    if not P: return hgt
+    P, H, W, F = np.concatenate(P), np.concatenate(H), np.concatenate(W), np.concatenate(F); cx, cy = grid.px(P[:, 0], P[:, 1]); ix, iy = np.rint(cx).astype(int), np.rint(cy).astype(int); R = int(np.ceil((W.max() + 1.3) / RES)) + 1; K = []; D = []; I = []
+    for dy in range(-R, R + 1):
+        for dx in range(-R, R + 1):
+            x, y = ix + dx, iy + dy; d = np.hypot(x - cx, y - cy) * RES; ok = (x >= 0) & (y >= 0) & (x < grid.w) & (y < grid.h) & (d < W + 1.3); K.append(y[ok] * grid.w + x[ok]); D.append(d[ok]); I.append(np.nonzero(ok)[0])
+    K, D, I = np.concatenate(K), np.concatenate(D), np.concatenate(I); cell, K = np.unique(K, return_inverse=True); lo = np.full(len(cell), np.inf); np.minimum.at(lo, K, D); w = np.exp(lo[K] ** 2 - D ** 2); t = np.bincount(K, w); z = np.bincount(K, w * H[I]) / t; f = np.bincount(K, w * F[I]) / t
+    out = hgt.copy().ravel(); out[cell] = out[cell] * (1 - f) + z * f; print("  ways down to %d tunnels: up to %.1f m of slope taken out of the lane" % (len(mouths), np.abs(out[cell] - hgt.ravel()[cell]).max())); return out.reshape(hgt.shape).astype(np.float32)
 
 
 def leads(grid, hgt, lines, ends):

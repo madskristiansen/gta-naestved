@@ -17,6 +17,7 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `road-step` | open | A main road changes height more steeply than 14 % (found by geometry) | - | - |
 | `unknown` | open | A value of bridge, tunnel, bridge:structure or highway that no rule knows | - | - |
 | `cable-stayed` | partly | Bridges with slanting cables | carriers: made, but not yet looked at in the game | Øresund |
+| `trench-beside-street` | partly | A narrow way down to a tunnel close beside a street at ground level: the slope between them ends as lumps in the lane | raster.trenches: on the last 150 m before a mouth only the lane's own height counts inside it; not yet driven | Bad Godesberger Tunnel |
 | `island` | partly | Small roads at the edge of the map lead nowhere | the autopilot says how far away the route begins; the road stays an island until more is made | Slagelse |
 | `pylon` | done | The outline of a pylon lies across the road it carries | carriers in atlas.py: the road is cut out, legs, beams and cables are left | Storebælt |
 | `pier` | done | Piers of a bridge are areas, or missing | carriers: mapped ones used, others added at even distances, never on a road | Storebælt |
@@ -37,6 +38,9 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `house-over-tunnel` | done | A house stands over a tunnel: its walls went down through the tube | mend.tubes: the part over the tube is a piece of its own that begins above the ceiling; paths inside the tube are cut | Cologne |
 | `parted-roof` | done | A house parted for a road kept its old roof, lying across the road | mend.piece makes a roof for each part | Cologne |
 | `tunnel-fork` | done | A tunnel divides under ground: taken for a mouth, so the ground came down into the tube | atlas.bores: such an end is no mouth, one depth for all three; build.shared: no wall where another tube is | Planie-Tunnel in Stuttgart |
+| `tunnel-step` | done | After a fork under ground the exit climbed while still inside the main tube: a step of 1 m across the lane | atlas.settle: the floors of all tubes that are joined are worked out together, with the heights at the mouths given | Luise-Kiesselbach-Tunnel in Munich |
+| `ramp-over-tube` | done | An open ramp beside or across a tube: the roof of the tube stood in the ramp | atlas.bores: the lowest ground over the whole width of the tube counts | Tiergarten tunnel in Berlin |
+| `tunnel-wedge` | done | Where a tunnel bends, daylight shone in through wedges between the pieces of its walls and floor | DkMesh: pieces share their corners; where another street takes over they overlap a little | Every bent tunnel, seen in Munich |
 | `tunnel-twins` | done | Several tubes side by side: the wall around one mouth stood across the next | build.prep: wings | The Elbe tunnel |
 | `bridge-fork` | done | Three bridges meet in the air where a motorway divides | raster.bridge_ends takes no ground there | A 49 at Kassel |
 | `bridge-tree` | done | A forest grows through a bridge | no forest within 3.5 m of a deck | Le Perthus |
