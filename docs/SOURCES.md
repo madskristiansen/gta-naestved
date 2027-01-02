@@ -19,7 +19,7 @@
 | Open-Meteo (api.open-meteo.com) | The weather right now; asked at start and every 15 minutes with the town's position only | CC BY 4.0, free for non-commercial use | "Weather data by Open-Meteo.com" |
 | Own models by script (`pipeline/craft_build.py`) | Aeroplane, boats, hangar, wind sock, rain and snow | own work | none |
 
-Not used: Dataforsyningen/Datafordeler services (orthophoto, DSM, BBR, cadastre). They need a personal token.
+Not used: orthophoto, BBR and cadastre of Dataforsyningen/Datafordeler. The surface model is, see the last section; whoever wants to fetch it needs a login of their own.
 Consequence: building heights, ages, materials and garden plot lines are mostly **inferred**; every building
 carries `src.height` / `src.style` and every line/prop `s` / `src` = `osm` or `inferred`.
 
@@ -57,3 +57,4 @@ Not in the published map yet.
 - **North Rhine-Westphalia**: Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/, Datenlizenz Deutschland Zero 2.0 (https://www.govdata.de/dl-de/zero-2-0); the licence as given by https://deukos.de/blog/lod2-gebaeudemodelle-deutschland, to be read at the source before publishing.
 - **Bavaria**: Datenquelle: Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (Daten veraendert), CC BY 4.0.
 - **Lower Saxony**: GeoBasis-DE/LGLN (2027), CC BY 4.0, changed.
+- **Denmark**: Danmarks Højdemodel - Overflade, Klimadatastyrelsen, through datafordeler.dk, CC BY 4.0; only heights of houses derived from it are in the map.
