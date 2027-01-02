@@ -4,7 +4,7 @@ python -m dkgeo.roofs --list <file with one address a line> <folder for the pack
 python -m dkgeo.roofs --land <folder with blocks> <new folder> <folder with packed models> [--workers n]: every block the models touch; only those that change are written
 The models give the height of every wall and the slope of every roof; the outline stays the one of OpenStreetMap, so that houses go on fitting their streets.
 A tower on a low building becomes two houses, each with its own height."""
-import argparse, collections, gzip, json, math, struct, zlib
+import argparse, collections, gzip, io, json, math, struct, zipfile, zlib
 from pathlib import Path
 from xml.etree.ElementTree import iterparse
 import numpy as np
@@ -115,7 +115,11 @@ def fetch(job):
             with tempfile.NamedTemporaryFile(dir="/dev/shm" if Path("/dev/shm").exists() else None, suffix=".gml", delete=False) as t:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "map-builder/1.0"}), timeout=90) as r:
                     while b := r.read(1 << 20): t.write(b)
-            try: d = keep(turn(read(t.name), zone))
+            try:
+                if zipfile.is_zipfile(t.name):
+                    with zipfile.ZipFile(t.name) as Z: q = [v for i in Z.infolist() if i.filename.lower().endswith((".gml", ".xml")) and i.file_size < 2 << 30 for v in read(io.BytesIO(Z.read(i)))]
+                else: q = read(t.name)
+                d = keep(turn(q, zone))
             finally: Path(t.name).unlink()
             q = dst.with_suffix(".part"); q.write_bytes(d); q.replace(dst); return 1
         except Exception as e: err = e; time.sleep(5 * 3 ** n)
@@ -186,7 +190,7 @@ def work(root, b, parts, done):
             r = h.get("ring")
             if not r or len(r) < 3 or h.get("tower") or h["use"] in ("church", "tank"): N.append(h); continue
             P = M.outline(h, o); done["houses"] += 1; L = [(parts[i][0].intersection(P).area, parts[i]) for i in T.query(P, predicate="intersects")]; L = [x for x in L if x[0] > 2]
-            if sum(x[0] for x in L) < .5 * P.area: N.append(h); continue
+            if not L or sum(x[0] for x in L) < .5 * P.area: N.append(h); continue
             L.sort(key=lambda x: x[1][2]); G = [[L[0]]]
             for x in L[1:]: G.append([x]) if x[1][2] - G[-1][-1][1][2] > SPLIT else G[-1].append(x)
             G = [g for g in G if sum(x[0] for x in g) > 45]; new = []

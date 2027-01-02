@@ -335,7 +335,7 @@ static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 		}
 		if (ri == 0 && Lod < 2 && !church && Use != TEXT("shed") && Use != TEXT("barn") && R.FRand() < .7f) { const V3 q = c + d * (hl * R.FRandRange(-.6f, .6f)) + z * (h + .3f); O.M.FindOrAdd(EDkMat::Brick).Box(q, V3(.28f, .28f, .75f), A, S(130, 72, 54)); O.M.FindOrAdd(EDkMat::Concrete).Box(q + z * .79f, V3(.34f, .34f, .05f), A, S(140, 138, 134)); }
 	}
-	if (const FString Nm = Str(b, TEXT("name")); b->TryGetArrayField(TEXT("tower"), m) && m->Num() == 5 && !Nm.Contains(TEXT("mosch")) && !Nm.Contains(TEXT("mosk")) && !Nm.Contains(TEXT("meczet")) && !Nm.Contains(TEXT("camii")) && !Nm.Contains(TEXT("synagog")))
+	if (const FString Nm = Str(b, TEXT("name")); b->TryGetArrayField(TEXT("tower"), m) && m->Num() == 5 && !Nm.Contains(TEXT("mosch")) && !Nm.Contains(TEXT("mosk")) && !Nm.Contains(TEXT("meczet")) && !Nm.Contains(TEXT("camii")) && !Nm.Contains(TEXT("synagog")) && !Nm.Contains(TEXT("islam")) && !Nm.Contains(TEXT("muzu")))
 	{
 		const V3 c((*m)[0]->AsNumber(), (*m)[1]->AsNumber(), 0); const float h = (*m)[2]->AsNumber(), A = (*m)[3]->AsNumber(), t = zf + (*m)[4]->AsNumber(); FDkSection& W = O.M.FindOrAdd(WM); W.Box(c + V3(0, 0, (zb + t) / 2), V3(h, h, (t - zb) / 2), A, WC); if (Lod == 0) CW.Box(c + V3(0, 0, (zb + t) / 2), V3(h, h, (t - zb) / 2), A, WC);
 		const V3 d(FMath::Cos(A), FMath::Sin(A), 0), y(-d.Y, d.X, 0), z(0, 0, 1); const float rh = h * 1.35f; const V3 e = c + z * t;
