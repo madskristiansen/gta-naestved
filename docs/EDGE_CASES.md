@@ -58,3 +58,5 @@ The world is made from data by rules. Where a rule goes wrong, the case goes int
 | `low-deck` | done | A bridge hangs so low over a road that no car gets under | mend.py: the road goes down under it | Copenhagen |
 | `house-on-minor-road` | done | A house, fence or hedge stands across a small road | mend.py: the house is parted, the others get a gap; a road that ends inside, as in a garage, is left | Lundby |
 | `road-in-water` | done | A road runs through what the map or the elevation model says is water | mend.py: raised to 0.6 m over it | Rødby |
+| `house-church` | done | A church, a castle or a town hall looks like no other house | Every face of the official 3D model where there is one (roofs.py); otherwise walls, roof and tower by country and latitude (ChurchStyle in DkMesh.cpp) | Cologne Cathedral |
+| `house-inside` | done | Towers and annexes of a church drawn as houses of their own in OpenStreetMap, perhaps in the next tile | Left out when they stand in a shape from a 3D model | Cologne Cathedral, north tower |

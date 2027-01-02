@@ -282,7 +282,9 @@ Traffic, police and road workers are put on a street at a place measured along i
 ### Real heights and roofs (begun 2027-01-01, not published)
 - `pipeline/dkgeo/roofs.py` puts heights and roofs from the official 3D models of buildings (CityGML LoD2) into blocks that are made already. Tried on 1,753 houses in Duesseldorf: the eaves were more than 1.1 m wrong for half of them and more than 5 m for a tenth; now 90% are within 0.7 m. 85% of the houses were found in the models. This measures against the same models, so it shows that they are used rightly, not that they are right.
 - Open without a login: North Rhine-Westphalia, Bavaria, Lower Saxony, Berlin, Saxony, Brandenburg; the other states are not looked at. Poland has such models for a part of the country and heights for all. Denmark has a surface model that needs a free key.
-- To do: the licence of every state into `docs/SOURCES.md` before anything is published; churches keep their rule.
+- Churches, chapels, mosques, synagogues, palaces, castles and town halls get every face of their official model (field `mesh` of a house: corners, walls, roofs, windows where a wall has room). Seen on Cologne Cathedral. Towers that OpenStreetMap has as houses of their own inside such a shape are left out. Such houses cannot be knocked to pieces. Older games draw them as before.
+- Without a model, churches outside Denmark are no longer Danish: brick in the north, stone or plaster farther south, slate or tile, and a pointed tower in place of the stepped gable. No tower on what is called a mosque or a synagogue. The materials are guessed; the pointed towers were only seen from a distance.
+- `--land` does a whole state: each block with the models that touch it. Tried on a hundred square kilometres of Cologne (100,722 houses, without shapes). `--zone 33` for the eastern states is not tried.
 
 ### Wanted after the map: strongholds and the history of a village
 - A mix of digging and building as it is now and a settlement that lives by itself, for those who feel like it; whoever does not can drive about and never notice. Nothing is demanded and nothing is lost by staying away.

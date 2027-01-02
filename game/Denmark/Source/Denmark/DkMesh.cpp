@@ -257,11 +257,46 @@ static void Holsted(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 	const float mu = (a0 + a1) / 2, mv = (b0 + b1) / 2; const struct { float u, v, du, dv; V3 n; } Fc[] = { { mu + .5f, b0, 1, 0, so }, { a1, mv, 0, 1, ea }, { mu, b1, 1, 0, no }, { a0, mv, 0, 1, we } }; for (const auto& f : Fc) { auto R = [&](FDkSection& X, float p, float q, float g, float h, float o, FColor k) { On(X, f.u + f.du * p, f.v + f.dv * p, f.u + f.du * q, f.v + f.dv * q, g, h, f.n, o, k); }; R(T, -.5f, .5f, 13, 16.5f, .015f, S(40, 42, 44)); if (Lod < 2) for (float z = 13.1f; z < 16.3f; z += .42f) R(T, -.44f, .44f, z, z + .3f, .05f, S(116, 118, 116)); if (Lod < 2) T.Box(P(f.u, f.v, 16.58f) + f.n * .25f, V3(f.du ? .65f : .3f, f.du ? .3f : .65f, .05f), an, Fr); }
 	On(T, 27.9f, b0, 28.9f, b0, 0, 2.5f, so, .02f, S(52, 58, 64)); // the tower's own door
 }
+/** What a church is built of where nobody has said it: brick in the north, farther south stone or plaster; the roof slate or tile. Denmark keeps its red brick and white lime. */
+static thread_local FString ChLand; static thread_local double ChN = 0;
+static void ChAt(const FDkTile& T) { ChLand = DkGeo::Land(FVector2D(T.X * 500. + 250, T.Y * 500. + 250)); ChN = T.Y * 500.; }
+static bool ChAbroad() { return !ChLand.IsEmpty() && ChLand != TEXT("dk"); }
+static void ChurchStyle(const TSharedPtr<FJsonObject>& b, EDkMat& WM, FColor& WC, EDkMat& RM, FColor& RC)
+{
+	const TSharedPtr<FJsonObject>* s = nullptr; if (!ChAbroad() || !b->TryGetObjectField(TEXT("src"), s) || Str(*s, TEXT("style")) != TEXT("inferred")) return;
+	const uint32 h = GetTypeHash((int32)Num(b, TEXT("seed"))) * 2654435761u >> 8; const float k = .9f + (h % 20) * .01f; const uint32 q = (h >> 5) % 10, t = (h >> 9) % 10;
+	if (ChN > 5820000 && q < 8) { WM = EDkMat::Brick; WC = q < 6 ? S(140, 74, 54, k) : S(116, 70, 54, k); }
+	else { static const FColor St[] = { S(176, 164, 140), S(160, 150, 132), S(188, 172, 138), S(138, 132, 122), S(158, 112, 88), S(222, 216, 200), S(226, 222, 212), S(214, 190, 140), S(170, 158, 136), S(150, 144, 134) }; WM = EDkMat::Plaster; WC = St[q]; const float g = float(h % 20) * .008f + .9f; WC = S(WC.R, WC.G, WC.B, g); }
+	RM = EDkMat::RoofTile; RC = t < (ChN > 5480000 && ChN < 5820000 ? 7u : 3u) ? S(66, 68, 74, k) : S(150, 80, 54, k);
+}
+/** A house with every face of its official model ("mesh", see pipeline/dkgeo/roofs.py), in metres over its floor. */
+static void Shape(const TArray<TSharedPtr<FJsonValue>>& J, float zb, float z0, int32 Lod, EDkMat WM, FColor WC, EDkMat RM, FColor RC, bool bChurch, FDkBuilt& O)
+{
+	const auto& v = J[0]->AsArray(); TArray<V3> V; for (int32 i = 0; i + 2 < v.Num(); i += 3) { const float z = v[i + 2]->AsNumber(); V.Add(V3(v[i]->AsNumber(), v[i + 1]->AsNumber(), z < .3f ? zb : z0 + z)); }
+	for (int32 k = 0; k < 2; k++)
+	{
+		const auto& I = J[1 + k]->AsArray(); FDkSection& D = O.M.FindOrAdd(k ? RM : WM); const FColor c = k ? RC : WC;
+		for (int32 i = 0; i + 2 < I.Num(); i += 3)
+		{
+			const int32 x = I[i]->AsNumber(), y = I[i + 1]->AsNumber(), w = I[i + 2]->AsNumber(); if (!V.IsValidIndex(x) || !V.IsValidIndex(y) || !V.IsValidIndex(w)) continue; const V3 a = V[x], e = V[y], f = V[w]; const V3 n = V3::CrossProduct(e - a, f - a).GetSafeNormal(); if (n.IsNearlyZero()) continue;
+			const V3 t = FMath::Abs(n.Z) > .99f ? V3(1, 0, 0) : V3(-n.Y, n.X, 0).GetSafeNormal(), u = V3::CrossProduct(n, t); auto Put = [&](FDkSection& X) { const int32 j = X.Vert(a, n, V2(a | t, a | u), c, t); X.Vert(e, n, V2(e | t, e | u), c, t); X.Vert(f, n, V2(f | t, f | u), c, t); X.Tri(j, j + 1, j + 2); }; Put(D); if (Lod == 0) Put(O.Walls);
+		}
+	}
+	if (Lod == 2) return; FDkSection& G = O.M.FindOrAdd(EDkMat::Glass); FDkSection& T = O.M.FindOrAdd(EDkMat::Trim);
+	for (const auto& q : J[3]->AsArray())
+	{
+		const auto& w = q->AsArray(); if (w.Num() < 6) continue; const float A = w[3]->AsNumber(), hw = w[4]->AsNumber() / 2, H = w[5]->AsNumber(); const V3 d(FMath::Cos(A), FMath::Sin(A), 0), n(d.Y, -d.X, 0), z(0, 0, 1), c = V3(w[0]->AsNumber(), w[1]->AsNumber(), z0 + w[2]->AsNumber());
+		const float s = bChurch ? H - hw * 1.7f : H; auto Pane = [&](FDkSection& X, float g, float off, FColor col) { const V3 o = c + n * off; const float b = hw + g; X.Quad(o - d * b - z * g, o + d * b - z * g, o + d * b + z * s, o - d * b + z * s, n, col); if (bChurch) { const int32 i = X.Vert(o - d * b + z * s, n, V2(-b, s), col, d); X.Vert(o + d * b + z * s, n, V2(b, s), col, d); X.Vert(o + z * (H + g), n, V2(0, H), col, d); X.Tri(i, i + 1, i + 2); } };
+		if (Lod == 0) Pane(T, .16f, .03f, S(150, 144, 130)); Pane(G, 0, .06f, S(38, 44, 52));
+		if (Lod == 0) T.Box(c + n * .07f + z * (s / 2), V3(.04f, .02f, s / 2), A, S(96, 92, 86));
+	}
+}
 static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 {
 	if (FDkAquaStore::Gone(b)) return; if (Str(b, TEXT("use")) == TEXT("holsted")) { Holsted(b, Lod, O); return; }
 	const FString Use = Str(b, TEXT("use")); const auto& Ring = b->GetArrayField(TEXT("ring")); if (Ring.Num() < 3) return; if (Lod == 2 && Use == TEXT("shed")) return;
-	FRandomStream R((int32)Num(b, TEXT("seed"))); EDkMat WM, RM; FColor WC, RC; WallStyle(Str(b, TEXT("wall")), R, WM, WC, Use == TEXT("town") || Seen(b), Seen(b)); RoofStyle(Str(b, TEXT("rmat")), R, RM, RC);
+	FRandomStream R((int32)Num(b, TEXT("seed"))); EDkMat WM, RM; FColor WC, RC; WallStyle(Str(b, TEXT("wall")), R, WM, WC, Use == TEXT("town") || Seen(b), Seen(b)); RoofStyle(Str(b, TEXT("rmat")), R, RM, RC); if (Use == TEXT("church")) ChurchStyle(b, WM, WC, RM, RC);
+	if (const TArray<TSharedPtr<FJsonValue>>* J; b->TryGetArrayField(TEXT("mesh"), J) && J->Num() == 4) { Shape(*J, Num(b, TEXT("zmin")) - .6f, Num(b, TEXT("z")), Lod, WM, WC, RM, RC, Use == TEXT("church"), O); return; }
 	const float zb = Num(b, TEXT("zmin")) - .6f, zf = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f), ev = zf + Num(b, TEXT("eave"), 3); const int32 fl = FMath::Clamp((int32)Num(b, TEXT("fl"), 1), 1, 20);
 	const FString Roof = Str(b, TEXT("roof")); const bool flat = Roof == TEXT("flat"); const float top = flat ? ev + .28f : ev; const float fh = fl > 1 ? (ev - zf - .2f) / fl : ev - zf;
 	bool win = Use != TEXT("shed") && Use != TEXT("tank") && Use != TEXT("hall") && Use != TEXT("barn"); FWin w; if (Use == TEXT("town")) { const uint32 h = GetTypeHash((int32)Num(b, TEXT("seed"))); static const FColor Sg[] = { S(38, 42, 40), S(32, 52, 46), S(58, 26, 26), S(210, 206, 196), S(34, 44, 66) }; w.W = 1.12f; w.H = 1.6f; w.Step = 2.1f + .2f * (h % 4); w.Old = true; w.Shop = (h >> 4) % 10 < 5; w.Sign = Sg[(h >> 9) % 5]; } if (Use == TEXT("apartments")) { w.W = 1.6f; w.H = 1.35f; w.Step = 3.2f; }
@@ -300,11 +335,17 @@ static void Building(const TSharedPtr<FJsonObject>& b, int32 Lod, FDkBuilt& O)
 		}
 		if (ri == 0 && Lod < 2 && !church && Use != TEXT("shed") && Use != TEXT("barn") && R.FRand() < .7f) { const V3 q = c + d * (hl * R.FRandRange(-.6f, .6f)) + z * (h + .3f); O.M.FindOrAdd(EDkMat::Brick).Box(q, V3(.28f, .28f, .75f), A, S(130, 72, 54)); O.M.FindOrAdd(EDkMat::Concrete).Box(q + z * .79f, V3(.34f, .34f, .05f), A, S(140, 138, 134)); }
 	}
-	if (b->TryGetArrayField(TEXT("tower"), m) && m->Num() == 5)
+	if (const FString Nm = Str(b, TEXT("name")); b->TryGetArrayField(TEXT("tower"), m) && m->Num() == 5 && !Nm.Contains(TEXT("mosch")) && !Nm.Contains(TEXT("mosk")) && !Nm.Contains(TEXT("meczet")) && !Nm.Contains(TEXT("camii")) && !Nm.Contains(TEXT("synagog")))
 	{
 		const V3 c((*m)[0]->AsNumber(), (*m)[1]->AsNumber(), 0); const float h = (*m)[2]->AsNumber(), A = (*m)[3]->AsNumber(), t = zf + (*m)[4]->AsNumber(); FDkSection& W = O.M.FindOrAdd(WM); W.Box(c + V3(0, 0, (zb + t) / 2), V3(h, h, (t - zb) / 2), A, WC); if (Lod == 0) CW.Box(c + V3(0, 0, (zb + t) / 2), V3(h, h, (t - zb) / 2), A, WC);
 		const V3 d(FMath::Cos(A), FMath::Sin(A), 0), y(-d.Y, d.X, 0), z(0, 0, 1); const float rh = h * 1.35f; const V3 e = c + z * t;
-		for (int32 s = -1; s <= 1; s += 2)
+		if (ChAbroad())
+		{ // stepped gables are Danish: elsewhere the tower ends in a point, slender in the north, lower in the south
+			const uint32 k = GetTypeHash((int32)Num(b, TEXT("seed"))) % 10; const float H = h * (ChN > 5480000 ? 3.f + .3f * k : 1.6f + .25f * k), g = h + .25f; FDkSection& X = O.M.FindOrAdd(RM); const V3 P[4] = { e + d * g + y * g, e - d * g + y * g, e - d * g - y * g, e + d * g - y * g };
+			for (int32 i = 0; i < 4; i++) X.Face(P[i], P[(i + 1) % 4], e + z * H, RC);
+			for (int32 s = 0; s < 4; s++) { const V3 q = s & 1 ? y * (s > 1 ? -1.f : 1.f) : d * (s > 1 ? -1.f : 1.f); O.M.FindOrAdd(EDkMat::Glass).Box(e + q * h - z * 3.f, V3(s & 1 ? h * .2f : .03f, s & 1 ? .03f : h * .2f, 1.3f), A, S(26, 26, 28)); }
+		}
+		else for (int32 s = -1; s <= 1; s += 2)
 		{
 			O.M.FindOrAdd(RM).Quad(e + y * (s * h) - d * h, e + y * (s * h) + d * h, e + z * rh + d * h, e + z * rh - d * h, (y * (s * rh / h) + z).GetSafeNormal(), RC);
 			const int32 st = 5; for (int32 i = 0; i < st; i++) { const float hw = h * (1 - (i + .0f) / st), z0 = t + rh * i / st; W.Box(V3(c.X, c.Y, z0 + rh / st / 2 + .15f) + d * (s * (h - .2f)), V3(.22f, hw, rh / st / 2 + .2f), A, WC); } // stepped gable (kamtakker)
@@ -449,7 +490,7 @@ int32 DkHitBuilding(const FDkTile& T, const V2& a, const V2& b, float& T01)
 {
 	int32 best = -1; T01 = 1; const V2 d = b - a; for (int32 i = 0; i < T.Bld.Num(); i++)
 	{
-		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open || o->HasField(TEXT("own")) || FDkAquaStore::Gone(o)) continue; /* shapes of their own do not break */ const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
+		const auto o = T.Bld[i]->AsObject(); bool open = false; o->TryGetBoolField(TEXT("open"), open); if (open || o->HasField(TEXT("own")) || o->HasField(TEXT("mesh")) || FDkAquaStore::Gone(o)) continue; /* shapes of their own do not break */ const auto& r = o->GetArrayField(TEXT("ring")); if (r.Num() < 3) continue; const V3 f = Pt(r[0]); if (FMath::Abs(f.X - a.X) + FMath::Abs(f.Y - a.Y) > 260) continue;
 		for (int32 k = 0; k < r.Num(); k++) { const V3 p = Pt(r[k]), q = Pt(r[(k + 1) % r.Num()]); const V2 e(q.X - p.X, q.Y - p.Y), w(p.X - a.X, p.Y - a.Y); const float x = d.X * e.Y - d.Y * e.X; if (FMath::Abs(x) < 1e-6f) continue; const float t = (w.X * e.Y - w.Y * e.X) / x, s = (w.X * d.Y - w.Y * d.X) / x; if (t >= 0 && t < T01 && s >= 0 && s <= 1) { T01 = t; best = i; } }
 	}
 	return best;
@@ -457,7 +498,7 @@ int32 DkHitBuilding(const FDkTile& T, const V2& a, const V2& b, float& T01)
 bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& H)
 {
 	if (!T.Bld.IsValidIndex(Index)) return false; const auto b = T.Bld[Index]->AsObject(); const auto& Ring = b->GetArrayField(TEXT("ring")); float per = 0; for (int32 i = 0; i < Ring.Num(); i++) { const V3 p = Pt(Ring[i]); H.Ring.Add(V2(p.X, p.Y)); per += (Pt(Ring[(i + 1) % Ring.Num()]) - p).Size(); }
-	const FString Use = Str(b, TEXT("use")); FRandomStream R((int32)Num(b, TEXT("seed"))); WallStyle(Str(b, TEXT("wall")), R, H.Wall, H.WallCol, Use == TEXT("town") || Seen(b), Seen(b)); const float zf = Num(b, TEXT("z")) + .28f; H.Eave = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f) + Num(b, TEXT("eave"), 3);
+	const FString Use = Str(b, TEXT("use")); FRandomStream R((int32)Num(b, TEXT("seed"))); WallStyle(Str(b, TEXT("wall")), R, H.Wall, H.WallCol, Use == TEXT("town") || Seen(b), Seen(b)); ChAt(T); if (Use == TEXT("church")) { EDkMat m; FColor c; ChurchStyle(b, H.Wall, H.WallCol, m, c); } const float zf = Num(b, TEXT("z")) + .28f; H.Eave = Num(b, TEXT("z")) + (Use == TEXT("shed") || Use == TEXT("barn") || Use == TEXT("hall") ? .05f : .28f) + Num(b, TEXT("eave"), 3);
 	const float area = per * (H.Eave - zf); const float sub = area < 900 ? .24f : area < 2500 ? .34f : .5f; FDkBuilt O; O.M.Reserve(64); for (EDkMat m : { H.Wall, EDkMat::Glass, EDkMat::Trim }) O.M.FindOrAdd(m).Sub = sub; Building(b, 0, O);
 	// inner leaf: a copy of every outer wall piece, moved inwards and turned round
 	H.Floor = -1e9f; V2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f); for (const V2& p : H.Ring) { H.Floor = FMath::Max(H.Floor, T.Height(p.X, p.Y)); lo = V2::Min(lo, p); hi = V2::Max(hi, p); } H.Floor += .05f; H.Low = H.Floor; for (const V2& p : H.Ring) H.Low = FMath::Min(H.Low, T.Height(p.X, p.Y)); const bool cellar = H.Floor - H.Low > .5f; // on a slope there is a room under the floor
@@ -491,6 +532,7 @@ bool DkBuildHouse(const FDkTile& T, int32 Index, FDkHouse& H)
 void DkBuildTile(const FDkTile& T, int32 Lod, FDkBuilt& O, const TSet<int32>* Skip, int32 Part, const TSet<int32>* Cut)
 {
 	O.M.Reserve(64); // sections are held by reference while others are added: the map must never move them
+	ChAt(T);
 	if (Part == 2) { for (int32 i = 0; i < T.Bld.Num(); i++) if (!Skip || !Skip->Contains(i)) Building(T.Bld[i]->AsObject(), Lod, O); for (auto It = O.M.CreateIterator(); It; ++It) { if (!It->Value.I.Num()) It.RemoveCurrent(); else O.Tris += It->Value.I.Num() / 3; } return; }
 	Terrain(T, Lod == 0 ? 1 : Lod == 1 ? 2 : 5, Lod == 0 ? .25f : Lod == 1 ? .4f : .9f, O.M.FindOrAdd(EDkMat::Terrain), Lod == 0 && Cut && Cut->Num() ? Cut : nullptr); if (Lod == 0 && Cut && Cut->Num()) { O.Cut = *Cut; FCutter Cu; Cu.S = 20; Cu.In = FBox2f(V2(0, 0), V2(500, 500)); Cu.Keep = [Cut](int32 x, int32 y) { return !Cut->Contains(x + 25 * y); }; Surfaces(T, Lod, O, &Cu); } else Surfaces(T, Lod, O);
 	if (Lod == 0) for (const auto& M : { EDkMat::Terrain, EDkMat::Asphalt, EDkMat::AsphaltLight, EDkMat::Cycle, EDkMat::Sidewalk, EDkMat::Gravel, EDkMat::Paving, EDkMat::Ballast, EDkMat::Driveway, EDkMat::Concrete }) if (const FDkSection* Q = O.M.Find(M)) { if (M == EDkMat::Terrain) O.GroundTris = Q->I.Num() / 3; O.Collision.Append(*Q); }

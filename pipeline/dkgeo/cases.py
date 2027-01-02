@@ -68,6 +68,8 @@ CASES = {
     "house-on-minor-road": ("done", "A house, fence or hedge stands across a small road", "mend.py: the house is parted, the others get a gap; a road that ends inside, as in a garage, is left", "Lundby", None),
     "road-in-water": ("done", "A road runs through what the map or the elevation model says is water", "mend.py: raised to 0.6 m over it", "Rødby", None),
     "road-step": ("open", "A main road changes height more steeply than 14 % (found by geometry)", "", "", None),
+    "house-church": ("done", "A church, a castle or a town hall looks like no other house", "Every face of the official 3D model where there is one (roofs.py); otherwise walls, roof and tower by country and latitude (ChurchStyle in DkMesh.cpp)", "Cologne Cathedral", None),
+    "house-inside": ("done", "Towers and annexes of a church drawn as houses of their own in OpenStreetMap, perhaps in the next tile", "Left out when they stand in a shape from a 3D model", "Cologne Cathedral, north tower", None),
     "unknown": ("open", "A value of bridge, tunnel, bridge:structure or highway that no rule knows", "", "", None),
 }
 KNOWN = {"bridge": {"yes", "no", "viaduct", "movable", "boardwalk", "aqueduct", "cantilever", "covered", "trestle", "low_water_crossing"}, "tunnel": {"yes", "no", "building_passage", "culvert", "covered", "avalanche_protector", "flooded"},

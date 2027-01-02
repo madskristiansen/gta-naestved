@@ -51,3 +51,9 @@ Google Street View is not used: its terms do not allow its pictures to be copied
 - **The code of this repository**: MIT, see `LICENSE`. It does not cover the models, sounds and map data above, which keep their own licences.
 - **Ferries and water parks**: lines, names, times of crossing and ground plans from OpenStreetMap (ODbL). Ships and slides are drawn by the code. What a large ferry has on board (restaurant, café, shop, children's corner, sun deck) follows what the operator of the crossing Rødby-Puttgarden tells about its ships (https://www.scandlines.com/on-the-ferry/); plans, dishes and prices are invented.
 - **Direction signs**: what they say from OpenStreetMap (ODbL); where the map does not say it, the nearest towns by road. Danish rules: BEK 426 of 2023, https://www.retsinformation.dk/eli/lta/2023/426. Colours by country: https://en.wikipedia.org/wiki/Comparison_of_European_road_signs. Lettering is Roboto, not the real alphabets.
+
+## Official 3D models of buildings (CityGML LoD2), for heights, roofs and shapes; changed by us
+Not in the published map yet.
+- **North Rhine-Westphalia**: Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/, Datenlizenz Deutschland Zero 2.0 (https://www.govdata.de/dl-de/zero-2-0); the licence as given by https://deukos.de/blog/lod2-gebaeudemodelle-deutschland, to be read at the source before publishing.
+- **Bavaria**: Datenquelle: Bayerische Vermessungsverwaltung - www.geodaten.bayern.de (Daten veraendert), CC BY 4.0.
+- **Lower Saxony**: GeoBasis-DE/LGLN (2027), CC BY 4.0, changed.
